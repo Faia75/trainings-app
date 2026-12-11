@@ -75,6 +75,13 @@ export interface FingerResult {
   curve?: number[] // auf 10 Hz verdichtete Kraftkurve in kg
 }
 
+export interface Lap {
+  sec: number // Bewegungszeit
+  distM: number
+  avgHr?: number
+  avgW?: number
+}
+
 export interface EnduranceData {
   sportType?: string // Original-Sporttyp von Strava
   distanceKm?: number
@@ -85,6 +92,7 @@ export interface EnduranceData {
   avgWatts?: number
   relativeEffort?: number // Strava Relative Effort
   calories?: number
+  laps?: Lap[]
   stravaId?: number
 }
 

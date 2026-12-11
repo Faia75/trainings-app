@@ -6,6 +6,7 @@ import { back, go } from '../lib/router'
 import { enduranceIntensity, gradeValue } from '../lib/stats'
 import { useStore } from '../lib/store'
 import type { FingerBlock, Session } from '../lib/types'
+import { LapsDetail } from '../components/Laps'
 
 export function SessionDetail({ id }: { id: string }) {
   const { get, save, remove, config } = useStore()
@@ -88,6 +89,8 @@ export function SessionDetail({ id }: { id: string }) {
           ))}
         </section>
       )}
+
+      {s.endurance?.laps && s.endurance.laps.length > 1 && <LapsDetail s={s} />}
 
       {s.endurance?.stravaId && (
         <p>

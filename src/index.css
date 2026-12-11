@@ -196,3 +196,6 @@ main { padding: 12px 14px; }
 .results { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .results th, .results td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
 @media (min-width: 700px) { .live .timer { font-size: 7rem; } .live-chart { height: 220px; } }
+.laps-chart { width: 100%; height: auto; display: block; background: var(--card); border-radius: 10px; padding: 4px; }
+.results.laps td { font-variant-numeric: tabular-nums; }
+.zone { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
