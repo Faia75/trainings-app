@@ -1,6 +1,9 @@
 import { addDays, weekStart } from './dates'
 import type { AppConfig, Intensity, Session, SessionType } from './types'
 
+/** Ab dieser Relative Effort pro Stunde gilt eine Einheit als hart (Schätzung). */
+export const RE_PER_HOUR_HARD = 40
+
 export const isDone = (s: Session) => s.status === 'done'
 
 /** Minuten pro Woche und Typ für die letzten n Wochen (inkl. aktueller). */
@@ -24,8 +27,12 @@ export function weeklyMinutes(sessions: Session[], weeks: number, endIso: string
 export function enduranceIntensity(s: Session, cfg: AppConfig): Intensity | undefined {
   if (s.intensity) return s.intensity
   const hr = s.endurance?.avgHr
-  if (!hr) return undefined
-  return hr <= cfg.hrEasyMax ? 'easy' : 'hard'
+  if (hr) return hr <= cfg.hrEasyMax ? 'easy' : 'hard'
+  // Ohne Puls: Schätzung über Strava Relative Effort pro Stunde
+  const re = s.endurance?.relativeEffort
+  const min = s.endurance?.movingTimeMin ?? s.durationMin
+  if (re && min) return (re / min) * 60 >= RE_PER_HOUR_HARD ? 'hard' : 'easy'
+  return undefined
 }
 
 /** Session-RPE-Last (Minuten × RPE). Ohne RPE wird 5 angenommen. */

@@ -55,6 +55,7 @@ export function SessionDetail({ id }: { id: string }) {
         {s.endurance?.movingTimeMin ? <Stat label="Bewegungszeit" value={fmtDuration(s.endurance.movingTimeMin)} /> : null}
         {s.endurance?.avgHr ? <Stat label="Ø Puls" value={`${Math.round(s.endurance.avgHr)}`} /> : null}
         {s.endurance?.maxHr ? <Stat label="Max Puls" value={`${Math.round(s.endurance.maxHr)}`} /> : null}
+        {s.endurance?.relativeEffort ? <Stat label="Relative Effort" value={`${s.endurance.relativeEffort}`} /> : null}
         {s.endurance?.avgWatts ? <Stat label="Ø Watt" value={`${Math.round(s.endurance.avgWatts)}`} /> : null}
       </div>
 

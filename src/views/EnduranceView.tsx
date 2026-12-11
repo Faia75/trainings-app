@@ -62,10 +62,10 @@ export function EnduranceView() {
             parts={[
               { label: 'Locker', value: easy, color: '#22c55e' },
               { label: 'Hart', value: hard, color: '#ef4444' },
-              { label: 'Ohne Puls', value: unknown, color: '#64748b' },
+              { label: 'Unbekannt', value: unknown, color: '#64748b' },
             ]}
           />
-          <span className="sub muted">Locker = Ø Puls ≤ {config.hrEasyMax}. Ziel für Grundlage: ~80 % locker.</span>
+          <span className="sub muted">Locker = Ø Puls ≤ {config.hrEasyMax}, ohne Puls geschätzt über Strava Relative Effort. Ziel für Grundlage: ~80 % locker.</span>
         </div>
         <LoadCard title="Belastung Ausdauer" v={acwr(all, today(), () => true)} />
       </section>

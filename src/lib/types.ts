@@ -83,6 +83,7 @@ export interface EnduranceData {
   avgHr?: number
   maxHr?: number
   avgWatts?: number
+  relativeEffort?: number // Strava Relative Effort
   stravaId?: number
 }
 
