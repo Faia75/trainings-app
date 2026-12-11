@@ -35,8 +35,22 @@ export function enduranceIntensity(s: Session, cfg: AppConfig): Intensity | unde
   return undefined
 }
 
-/** Session-RPE-Last (Minuten × RPE). Ohne RPE wird 5 angenommen. */
-export const sessionLoad = (s: Session) => (s.durationMin ?? 0) * (s.rpe ?? 5)
+/**
+ * Dichte-Faktor: Anteil "echter" Belastungszeit an der Session-Dauer.
+ * Eine Board-Session hat kaum Leerlauf, beim Spass-Bouldern wird viel geschaut, getüftelt und pausiert.
+ */
+export const DENSITY: Partial<Record<SessionType, number>> = {
+  board: 1,
+  finger: 1,
+  boulder: 0.6,
+  rope: 0.6,
+  strength: 0.8,
+  technique: 0.5,
+  mobility: 0.3,
+}
+
+/** Session-RPE-Last (Minuten × RPE × Dichte). Ohne RPE wird 5 angenommen. */
+export const sessionLoad = (s: Session) => (s.durationMin ?? 0) * (s.rpe ?? 5) * (DENSITY[s.type] ?? 1)
 
 /**
  * Akut-chronisch-Verhältnis (ACWR) der Last: 7-Tage-Summe vs. Wochenschnitt der letzten 28 Tage.

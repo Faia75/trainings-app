@@ -61,6 +61,10 @@ function Overview({ list }: { list: Session[] }) {
         <LoadCard title="Belastung gesamt" v={load} />
         <LoadCard title="Fingerbelastung" v={fingerLoad} hint="Board, Bouldern, Hangboard" />
       </section>
+      <p className="hint">
+        Last = Minuten × RPE × Dichte. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 %, Mobilität 30 % (weil eine
+        Board-Session kaum Pausen hat, eine Spass-Session viele).
+      </p>
       <section>
         <h3>Letzte 4 Wochen</h3>
         <div className="counts">
