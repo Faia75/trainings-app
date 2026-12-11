@@ -1,0 +1,82 @@
+import { useEffect } from 'react'
+import { useRoute, go, back } from './lib/router'
+import { useStore } from './lib/store'
+import { CalendarView } from './views/CalendarView'
+import { ClimbingView } from './views/ClimbingView'
+import { EnduranceView } from './views/EnduranceView'
+import { FingerTrainer } from './views/FingerTrainer'
+import { SessionDetail } from './views/SessionDetail'
+import { SessionEditor } from './views/SessionEditor'
+import { SettingsView } from './views/SettingsView'
+import type { SessionType } from './lib/types'
+
+const NAV = [
+  { key: 'kalender', label: 'Kalender', icon: '📅' },
+  { key: 'klettern', label: 'Klettern', icon: '🧗' },
+  { key: 'ausdauer', label: 'Ausdauer', icon: '🚴' },
+  { key: 'einstellungen', label: 'Mehr', icon: '⚙️' },
+]
+
+export default function App() {
+  const { parts, query } = useRoute()
+  const { loading, error, reload, backend } = useStore()
+  const [page, a] = parts
+  const top = NAV.some((n) => n.key === page) || !page
+
+  useEffect(() => {
+    if (!page) go('kalender')
+  }, [page])
+
+  let view
+  switch (page) {
+    case 'klettern':
+      view = <ClimbingView tab={a} />
+      break
+    case 'ausdauer':
+      view = <EnduranceView />
+      break
+    case 'einstellungen':
+      view = <SettingsView />
+      break
+    case 's':
+      view = <SessionDetail id={a} />
+      break
+    case 'neu':
+      view = <SessionEditor key={query.toString()} date={query.get('date') ?? undefined} type={(query.get('type') as SessionType) ?? undefined} />
+      break
+    case 'bearbeiten':
+      view = <SessionEditor key={a} id={a} />
+      break
+    case 'train':
+      view = <FingerTrainer key={a} id={a} />
+      break
+    case 'messen':
+      view = <FingerTrainer key="free" />
+      break
+    default:
+      view = <CalendarView />
+  }
+
+  return (
+    <div className="app">
+      <header>
+        {top ? <h1>Training</h1> : <button className="icon back" onClick={() => back()}>‹ Zurück</button>}
+        <span className="status">
+          {backend.kind === 'local' && <span className="pill warn" onClick={() => go('einstellungen')}>lokal</span>}
+          {loading && <span className="spinner" />}
+          <button className="icon" onClick={() => reload()} aria-label="Neu laden">⟳</button>
+        </span>
+      </header>
+      {error && <p className="error banner">{error}</p>}
+      <main>{view}</main>
+      <nav>
+        {NAV.map((n) => (
+          <button key={n.key} className={page === n.key ? "on" : ""} onClick={() => go(n.key)}>
+            <span>{n.icon}</span>
+            {n.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

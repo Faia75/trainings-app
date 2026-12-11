@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Progressor } from '@hangtime/grip-connect'
+
+// Verbindung zum Tindeq Progressor über Web Bluetooth (Chrome/Edge, auf iOS: Bluefy-Browser).
+
+export type DeviceStatus = 'idle' | 'connecting' | 'connected' | 'error'
+export interface Sample {
+  t: number // ms (performance.now)
+  kg: number
+}
+
+export const bluetoothAvailable = () => typeof navigator !== 'undefined' && 'bluetooth' in navigator
+
+export function useProgressor() {
+  const dev = useRef<Progressor | null>(null)
+  const [status, setStatus] = useState<DeviceStatus>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [battery, setBattery] = useState<string | null>(null)
+  const listeners = useRef(new Set<(s: Sample) => void>())
+  const last = useRef<Sample>({ t: 0, kg: 0 })
+
+  const connect = useCallback(async () => {
+    setError(null)
+    if (!bluetoothAvailable()) {
+      setError('Dieser Browser kann kein Bluetooth. Auf iPhone/iPad die App in Bluefy öffnen.')
+      setStatus('error')
+      return
+    }
+    setStatus('connecting')
+    const d = new Progressor()
+    dev.current = d
+    await d.connect(
+      async () => {
+        try {
+          // Akku zuerst lesen (geht nur, solange nicht gestreamt wird)
+          const b = await d.battery().catch(() => undefined)
+          if (b) setBattery(`${(Number(b) / 1000).toFixed(2)} V`)
+          d.notify((m) => {
+            const s = { t: performance.now(), kg: Math.max(0, m.current) }
+            last.current = s
+            listeners.current.forEach((fn) => fn(s))
+          }, 'kg')
+          await d.stream()
+          setStatus('connected')
+        } catch (e) {
+          setError(String((e as Error).message ?? e))
+          setStatus('error')
+        }
+      },
+      (e) => {
+        setError(e.message)
+        setStatus('error')
+      },
+    )
+  }, [])
+
+  const disconnect = useCallback(async () => {
+    const d = dev.current
+    if (!d) return
+    try {
+      await d.stop()
+    } catch {
+      /* ignore */
+    }
+    d.disconnect()
+    dev.current = null
+    setStatus('idle')
+  }, [])
+
+  /** Nullpunkt setzen (Gerät muss streamen und unbelastet hängen). */
+  const tare = useCallback(() => {
+    dev.current?.tare()
+  }, [])
+
+  const subscribe = useCallback((fn: (s: Sample) => void) => {
+    listeners.current.add(fn)
+    return () => {
+      listeners.current.delete(fn)
+    }
+  }, [])
+
+  useEffect(
+    () => () => {
+      const d = dev.current
+      if (d) {
+        d.stop().catch(() => {})
+        d.disconnect()
+      }
+    },
+    [],
+  )
+
+  return { status, error, battery, connect, disconnect, tare, subscribe, last }
+}
+
+/** Kurze Pieptöne für Countdown / Start / Ende. */
+let ctx: AudioContext | null = null
+export function beep(freq = 880, ms = 120) {
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') ctx.resume()
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.frequency.value = freq
+    g.gain.value = 0.15
+    o.connect(g).connect(ctx.destination)
+    o.start()
+    o.stop(ctx.currentTime + ms / 1000)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Bildschirm während des Trainings anlassen. */
+export function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {})
+    return () => {
+      lock?.release().catch(() => {})
+    }
+  }, [active])
+}

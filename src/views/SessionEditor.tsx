@@ -1,0 +1,347 @@
+import { useState } from 'react'
+import { CLIMB_TYPES, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
+import { today } from '../lib/dates'
+import { back, go } from '../lib/router'
+import { newId, useStore } from '../lib/store'
+import type { Exercise, FingerBlock, Grip, Hand, Intensity, Problem, Section, Session, SessionType, Status } from '../lib/types'
+import { FINGER_TEMPLATES } from '../lib/templates'
+
+const GRIPS: Grip[] = ['half crimp', 'open hand', 'full crimp', 'pinch', 'sloper', 'pocket', 'other']
+
+export const emptyBlock = (): FingerBlock => ({
+  name: 'Max Hangs',
+  mode: 'hang',
+  grip: 'half crimp',
+  edgeMm: 20,
+  hand: 'both',
+  hangSec: 10,
+  restSec: 180,
+  reps: 1,
+  sets: 5,
+  setRestSec: 0,
+})
+
+export function SessionEditor({ id, date, type }: { id?: string; date?: string; type?: SessionType }) {
+  const { get, save } = useStore()
+  const existing = id ? get(id) : undefined
+  const initType: SessionType = existing?.type ?? type ?? 'boulder'
+  const [s, setS] = useState<Session>(
+    () =>
+      existing ?? {
+        id: newId(),
+        date: date ?? today(),
+        section: typeInfo(initType).section,
+        type: initType,
+        status: (date ?? today()) > today() ? 'planned' : 'done',
+        title: typeInfo(initType).label,
+        source: 'app',
+      },
+  )
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  if (id && !existing) return <div className="page"><p className="muted">Einheit nicht gefunden.</p></div>
+
+  const set = <K extends keyof Session>(k: K, v: Session[K]) => setS((p) => ({ ...p, [k]: v }))
+  const setType = (t: SessionType) =>
+    setS((p) => ({
+      ...p,
+      type: t,
+      section: typeInfo(t).section as Section,
+      title: !p.title || p.title === typeInfo(p.type).label ? typeInfo(t).label : p.title,
+    }))
+
+  const submit = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      const clean: Session = { ...s }
+      if (clean.finger && clean.finger.blocks.length === 0 && !clean.finger.results?.length) delete clean.finger
+      if (clean.problems?.length === 0) delete clean.problems
+      if (clean.exercises?.length === 0) delete clean.exercises
+      await save(clean, existing)
+      go(`s/${encodeURIComponent(clean.id)}`)
+    } catch (e) {
+      setErr(String((e as Error).message ?? e))
+      setBusy(false)
+    }
+  }
+
+  const t = s.type
+  const showFinger = t === 'finger' || !!s.finger
+  const showProblems = t === 'board' || t === 'boulder' || !!s.problems
+  const showExercises = ['technique', 'mobility', 'strength', 'rope'].includes(t) || !!s.exercises
+
+  return (
+    <div className="page form">
+      <h2>{existing ? 'Einheit bearbeiten' : 'Neue Einheit'}</h2>
+
+      <label>Art</label>
+      <div className="type-grid">
+        {[...CLIMB_TYPES, ...ENDURANCE_TYPES].map((x) => (
+          <button
+            key={x}
+            className={`type-btn ${t === x ? 'on' : ''}`}
+            style={{ '--c': typeInfo(x).color } as React.CSSProperties}
+            onClick={() => setType(x)}
+          >
+            {typeInfo(x).icon} {typeInfo(x).label}
+          </button>
+        ))}
+      </div>
+
+      <label>
+        Titel
+        <input value={s.title} onChange={(e) => set('title', e.target.value)} />
+      </label>
+      <div className="row">
+        <label>
+          Datum
+          <input type="date" value={s.date} onChange={(e) => set('date', e.target.value)} />
+        </label>
+        <label>
+          Zeit
+          <input type="time" value={s.time ?? ''} onChange={(e) => set('time', e.target.value || undefined)} />
+        </label>
+      </div>
+      <div className="row">
+        <label>
+          Status
+          <select value={s.status} onChange={(e) => set('status', e.target.value as Status)}>
+            <option value="planned">Geplant</option>
+            <option value="done">Erledigt</option>
+            <option value="skipped">Ausgelassen</option>
+          </select>
+        </label>
+        <label>
+          Dauer (min)
+          <input type="number" inputMode="numeric" value={s.durationMin ?? ''} onChange={(e) => set('durationMin', num(e.target.value))} />
+        </label>
+      </div>
+      <div className="row">
+        <label>
+          RPE (1–10)
+          <input type="number" inputMode="numeric" min={1} max={10} value={s.rpe ?? ''} onChange={(e) => set('rpe', num(e.target.value))} />
+        </label>
+        <label>
+          Intensität
+          <select value={s.intensity ?? ''} onChange={(e) => set('intensity', (e.target.value || undefined) as Intensity | undefined)}>
+            <option value="">–</option>
+            <option value="easy">Locker</option>
+            <option value="moderate">Mittel</option>
+            <option value="hard">Hart</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        Ort
+        <input value={s.location ?? ''} onChange={(e) => set('location', e.target.value || undefined)} />
+      </label>
+      {t === 'board' && (
+        <div className="row">
+          <label>
+            Board
+            <input
+              list="boards"
+              value={s.board?.name ?? ''}
+              onChange={(e) => set('board', { ...s.board, name: e.target.value })}
+            />
+            <datalist id="boards">
+              <option>Tension Board 2</option>
+              <option>Tension Board 1</option>
+              <option>Kilter Board</option>
+              <option>Moonboard</option>
+            </datalist>
+          </label>
+          <label>
+            Winkel (°)
+            <input
+              type="number"
+              inputMode="numeric"
+              value={s.board?.angle ?? ''}
+              onChange={(e) => set('board', { name: s.board?.name ?? '', angle: num(e.target.value) })}
+            />
+          </label>
+        </div>
+      )}
+      <label>
+        Notizen
+        <textarea rows={3} value={s.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} />
+      </label>
+
+      {showFinger && <FingerEditor blocks={s.finger?.blocks ?? []} onChange={(blocks) => set('finger', { ...s.finger, blocks })} />}
+      {showProblems && <ProblemEditor problems={s.problems ?? []} onChange={(p) => set('problems', p)} />}
+      {showExercises && <ExerciseEditor items={s.exercises ?? []} onChange={(x) => set('exercises', x)} />}
+
+      {err && <p className="error">{err}</p>}
+      <div className="actions sticky">
+        <button className="btn" onClick={() => back()}>
+          Abbrechen
+        </button>
+        <button className="btn primary" disabled={busy || !s.title} onClick={submit}>
+          {busy ? 'Speichere…' : 'Speichern'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const num = (v: string) => (v === '' ? undefined : Number(v))
+
+function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void }) {
+  const upd = (i: number, p: Partial<FingerBlock>) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...p } : b)))
+  return (
+    <section>
+      <h3>Fingerkraft-Blöcke</h3>
+      <div className="row wrap">
+        <select
+          value=""
+          onChange={(e) => {
+            const tpl = FINGER_TEMPLATES.find((x) => x.name === e.target.value)
+            if (tpl) onChange([...blocks, ...tpl.blocks.map((b) => ({ ...b }))])
+          }}
+        >
+          <option value="">+ Vorlage einfügen…</option>
+          {FINGER_TEMPLATES.map((x) => (
+            <option key={x.name}>{x.name}</option>
+          ))}
+        </select>
+        <button className="btn small" onClick={() => onChange([...blocks, emptyBlock()])}>
+          + Leerer Block
+        </button>
+      </div>
+      {blocks.map((b, i) => (
+        <div key={i} className="card editor-block">
+          <div className="row">
+            <input value={b.name} onChange={(e) => upd(i, { name: e.target.value })} />
+            <button className="icon" onClick={() => onChange(blocks.filter((_, j) => j !== i))} aria-label="Block entfernen">
+              ✕
+            </button>
+          </div>
+          <div className="grid3">
+            <label>
+              Modus
+              <select value={b.mode} onChange={(e) => upd(i, { mode: e.target.value as FingerBlock['mode'] })}>
+                <option value="hang">Hang</option>
+                <option value="pull">No-Hang / Lift</option>
+              </select>
+            </label>
+            <label>
+              Griff
+              <select value={b.grip} onChange={(e) => upd(i, { grip: e.target.value as Grip })}>
+                {GRIPS.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Leiste mm
+              <input type="number" inputMode="numeric" value={b.edgeMm ?? ''} onChange={(e) => upd(i, { edgeMm: num(e.target.value) })} />
+            </label>
+            <label>
+              Hand
+              <select value={b.hand} onChange={(e) => upd(i, { hand: e.target.value as Hand })}>
+                <option value="both">Beide</option>
+                <option value="alternate">Abwechselnd L/R</option>
+                <option value="left">Links</option>
+                <option value="right">Rechts</option>
+              </select>
+            </label>
+            <label>
+              Sätze
+              <input type="number" inputMode="numeric" value={b.sets} onChange={(e) => upd(i, { sets: Number(e.target.value) || 1 })} />
+            </label>
+            <label>
+              Wdh.
+              <input type="number" inputMode="numeric" value={b.reps} onChange={(e) => upd(i, { reps: Number(e.target.value) || 1 })} />
+            </label>
+            <label>
+              Hang s
+              <input type="number" inputMode="numeric" value={b.hangSec} onChange={(e) => upd(i, { hangSec: Number(e.target.value) || 1 })} />
+            </label>
+            <label>
+              Pause s
+              <input type="number" inputMode="numeric" value={b.restSec} onChange={(e) => upd(i, { restSec: Number(e.target.value) || 0 })} />
+            </label>
+            <label>
+              Satzpause s
+              <input type="number" inputMode="numeric" value={b.setRestSec} onChange={(e) => upd(i, { setRestSec: Number(e.target.value) || 0 })} />
+            </label>
+            <label>
+              Ziel kg
+              <input type="number" inputMode="decimal" value={b.targetKg ?? ''} onChange={(e) => upd(i, { targetKg: num(e.target.value) })} />
+            </label>
+          </div>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function ProblemEditor({ problems, onChange }: { problems: Problem[]; onChange: (p: Problem[]) => void }) {
+  const upd = (i: number, p: Partial<Problem>) => onChange(problems.map((b, j) => (j === i ? { ...b, ...p } : b)))
+  return (
+    <section>
+      <h3>Boulder / Probleme</h3>
+      {problems.map((p, i) => (
+        <div key={i} className="row problem-edit">
+          <input className="grade-in" placeholder="7a" value={p.grade} onChange={(e) => upd(i, { grade: e.target.value })} />
+          <input placeholder="Name" value={p.name ?? ''} onChange={(e) => upd(i, { name: e.target.value || undefined })} />
+          <input
+            className="num-in"
+            type="number"
+            inputMode="numeric"
+            placeholder="Vers."
+            value={p.attempts ?? ''}
+            onChange={(e) => upd(i, { attempts: num(e.target.value) })}
+          />
+          <label className="check">
+            <input type="checkbox" checked={p.sent} onChange={(e) => upd(i, { sent: e.target.checked })} /> ✓
+          </label>
+          <button className="icon" onClick={() => onChange(problems.filter((_, j) => j !== i))} aria-label="Entfernen">
+            ✕
+          </button>
+        </div>
+      ))}
+      <button className="btn small" onClick={() => onChange([...problems, { grade: problems.at(-1)?.grade ?? '', sent: false }])}>
+        + Problem
+      </button>
+    </section>
+  )
+}
+
+function ExerciseEditor({ items, onChange }: { items: Exercise[]; onChange: (x: Exercise[]) => void }) {
+  const upd = (i: number, p: Partial<Exercise>) => onChange(items.map((b, j) => (j === i ? { ...b, ...p } : b)))
+  return (
+    <section>
+      <h3>Übungen</h3>
+      {items.map((x, i) => (
+        <div key={i} className="card editor-block">
+          <div className="row">
+            <input placeholder="Übung" value={x.name} onChange={(e) => upd(i, { name: e.target.value })} />
+            <button className="icon" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Entfernen">
+              ✕
+            </button>
+          </div>
+          <div className="grid3">
+            <label>
+              Sätze
+              <input type="number" inputMode="numeric" value={x.sets ?? ''} onChange={(e) => upd(i, { sets: num(e.target.value) })} />
+            </label>
+            <label>
+              Wdh.
+              <input type="number" inputMode="numeric" value={x.reps ?? ''} onChange={(e) => upd(i, { reps: num(e.target.value) })} />
+            </label>
+            <label>
+              Dauer s
+              <input type="number" inputMode="numeric" value={x.durationSec ?? ''} onChange={(e) => upd(i, { durationSec: num(e.target.value) })} />
+            </label>
+          </div>
+          <input placeholder="Last / Notiz" value={x.load ?? ''} onChange={(e) => upd(i, { load: e.target.value || undefined })} />
+        </div>
+      ))}
+      <button className="btn small" onClick={() => onChange([...items, { name: '' }])}>
+        + Übung
+      </button>
+    </section>
+  )
+}

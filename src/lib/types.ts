@@ -1,0 +1,115 @@
+// Datenmodell der Trainings-App.
+// Das gleiche Schema ist im Daten-Repo (trainings-daten/README.md) dokumentiert,
+// damit Pläne auch von aussen (z.B. von Claude) direkt eingetragen werden können.
+
+export type Section = 'climbing' | 'endurance'
+
+export type ClimbType =
+  | 'boulder' // Bouldern am Fels oder in der Halle
+  | 'board' // Tension-, Kilter-, Moonboard
+  | 'finger' // Hangboard / Tindeq / Fingerkraft
+  | 'technique' // Technik-Drills
+  | 'mobility' // Mobilität, Prävention, Physio-Übungen
+  | 'rope' // Seilklettern
+  | 'strength' // Kraft / Antagonisten / Rumpf
+
+export type EnduranceType =
+  | 'ride' // Rennrad / Velo
+  | 'run' // Laufen
+  | 'xcski' // Langlauf
+  | 'skitour' // Skitour / Skihochtour
+  | 'hike' // Wandern / Hochtour
+  | 'other'
+
+export type SessionType = ClimbType | EnduranceType
+
+export type Status = 'planned' | 'done' | 'skipped'
+export type Intensity = 'easy' | 'moderate' | 'hard'
+
+export interface Problem {
+  grade: string // z.B. "7a" oder "V6"
+  name?: string
+  attempts?: number
+  sent: boolean
+  style?: string // z.B. "crimpy", "Dachkante", "flash"
+}
+
+export interface Exercise {
+  name: string
+  sets?: number
+  reps?: number
+  durationSec?: number
+  load?: string // z.B. "+10 kg", "Band rot"
+  notes?: string
+  done?: boolean
+}
+
+export type Grip = 'half crimp' | 'open hand' | 'full crimp' | 'pinch' | 'sloper' | 'pocket' | 'other'
+export type Hand = 'both' | 'left' | 'right' | 'alternate'
+
+/** Ein Block eines Fingerkraft-Workouts (z.B. "Max Hangs 20 mm Half Crimp"). */
+export interface FingerBlock {
+  name: string
+  mode: 'hang' | 'pull' // hang = am Hangboard hängen, pull = No-Hang / Lift mit Progressor
+  grip: Grip
+  edgeMm?: number
+  hand: Hand
+  hangSec: number
+  restSec: number // Pause zwischen Wiederholungen
+  reps: number
+  sets: number
+  setRestSec: number // Pause zwischen Sätzen
+  targetKg?: number // Ziellast am Progressor (Zug in kg)
+  notes?: string
+}
+
+/** Messergebnis einer Wiederholung mit dem Progressor. */
+export interface FingerResult {
+  block: number // Index in blocks
+  set: number
+  rep: number
+  hand?: 'left' | 'right' | 'both'
+  peakKg: number
+  avgKg: number
+  durationSec: number
+  curve?: number[] // auf 10 Hz verdichtete Kraftkurve in kg
+}
+
+export interface EnduranceData {
+  sportType?: string // Original-Sporttyp von Strava
+  distanceKm?: number
+  elevationM?: number
+  movingTimeMin?: number
+  avgHr?: number
+  maxHr?: number
+  avgWatts?: number
+  stravaId?: number
+}
+
+export interface Session {
+  id: string
+  date: string // YYYY-MM-DD
+  time?: string // HH:MM
+  section: Section
+  type: SessionType
+  status: Status
+  title: string
+  durationMin?: number
+  rpe?: number // 1-10, Anstrengung (Session-RPE)
+  intensity?: Intensity
+  notes?: string
+  planName?: string // Name des Plans, aus dem die Einheit stammt
+  source?: 'app' | 'claude' | 'strava'
+  location?: string
+  finger?: { blocks: FingerBlock[]; results?: FingerResult[] }
+  problems?: Problem[] // board / boulder
+  board?: { name: string; angle?: number }
+  exercises?: Exercise[] // technique / mobility / strength
+  endurance?: EnduranceData
+}
+
+export interface AppConfig {
+  hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt
+}
+
+export const DEFAULT_CONFIG: AppConfig = { hrEasyMax: 150 }

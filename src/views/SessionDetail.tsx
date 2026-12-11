@@ -1,0 +1,209 @@
+import { useState } from 'react'
+import { ForceCurve } from '../components/Charts'
+import { INTENSITY_LABEL, STATUS_LABEL, typeInfo } from '../lib/categories'
+import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
+import { back, go } from '../lib/router'
+import { enduranceIntensity, gradeValue } from '../lib/stats'
+import { useStore } from '../lib/store'
+import type { FingerBlock, Session } from '../lib/types'
+
+export function SessionDetail({ id }: { id: string }) {
+  const { get, save, remove, config } = useStore()
+  const s = get(id)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  if (!s) return <div className="page"><p className="muted">Einheit nicht gefunden (evtl. noch am Laden).</p></div>
+
+  const t = typeInfo(s.type)
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await fn()
+    } catch (e) {
+      setErr(String((e as Error).message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const update = (patch: Partial<Session>) => run(() => save({ ...s, ...patch }, s))
+  const intensity = s.section === 'endurance' ? enduranceIntensity(s, config) : s.intensity
+
+  return (
+    <div className="page detail">
+      <div className="detail-head" style={{ borderColor: t.color }}>
+        <span className="type" style={{ color: t.color }}>
+          {t.icon} {t.label}
+        </span>
+        <h2>{s.title}</h2>
+        <p className="muted">
+          {dayLabel(s.date)}
+          {s.time ? `, ${s.time}` : ''} · {STATUS_LABEL[s.status]}
+          {s.planName ? ` · Plan: ${s.planName}` : ''}
+          {s.source === 'strava' ? ' · via Strava' : ''}
+        </p>
+      </div>
+
+      <div className="stats">
+        {s.durationMin ? <Stat label="Dauer" value={fmtDuration(s.durationMin)} /> : null}
+        {s.rpe ? <Stat label="RPE" value={`${s.rpe}/10`} /> : null}
+        {intensity ? <Stat label="Intensität" value={INTENSITY_LABEL[intensity]} /> : null}
+        {s.location ? <Stat label="Ort" value={s.location} /> : null}
+        {s.board ? <Stat label="Board" value={`${s.board.name}${s.board.angle ? ` ${s.board.angle}°` : ''}`} /> : null}
+        {s.endurance?.distanceKm ? <Stat label="Distanz" value={`${s.endurance.distanceKm.toFixed(1)} km`} /> : null}
+        {s.endurance?.elevationM ? <Stat label="Höhenmeter" value={`${Math.round(s.endurance.elevationM)} hm`} /> : null}
+        {s.endurance?.movingTimeMin ? <Stat label="Bewegungszeit" value={fmtDuration(s.endurance.movingTimeMin)} /> : null}
+        {s.endurance?.avgHr ? <Stat label="Ø Puls" value={`${Math.round(s.endurance.avgHr)}`} /> : null}
+        {s.endurance?.maxHr ? <Stat label="Max Puls" value={`${Math.round(s.endurance.maxHr)}`} /> : null}
+        {s.endurance?.avgWatts ? <Stat label="Ø Watt" value={`${Math.round(s.endurance.avgWatts)}`} /> : null}
+      </div>
+
+      {s.notes && <p className="notes">{s.notes}</p>}
+
+      {s.finger && <FingerDetail s={s} />}
+      {s.problems && s.problems.length > 0 && <ProblemsDetail s={s} />}
+      {s.exercises && s.exercises.length > 0 && (
+        <section>
+          <h3>Übungen</h3>
+          {s.exercises.map((e, i) => (
+            <label key={i} className="card exercise">
+              <input
+                type="checkbox"
+                checked={!!e.done}
+                disabled={busy}
+                onChange={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
+              />
+              <span>
+                <strong>{e.name}</strong>
+                <span className="sub">
+                  {[e.sets && `${e.sets} Sätze`, e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                {e.notes && <span className="sub">{e.notes}</span>}
+              </span>
+            </label>
+          ))}
+        </section>
+      )}
+
+      {s.endurance?.stravaId && (
+        <p>
+          <a href={`https://www.strava.com/activities/${s.endurance.stravaId}`} target="_blank" rel="noreferrer">
+            Auf Strava ansehen ↗
+          </a>
+        </p>
+      )}
+
+      {err && <p className="error">{err}</p>}
+      <div className="actions">
+        {s.finger && s.finger.blocks.length > 0 && (
+          <button className="btn primary" onClick={() => go(`train/${encodeURIComponent(s.id)}`)}>
+            ▶ Training starten
+          </button>
+        )}
+        {s.status === 'planned' && (
+          <button className="btn" disabled={busy} onClick={() => update({ status: 'done' })}>
+            ✓ Als erledigt markieren
+          </button>
+        )}
+        <button className="btn" onClick={() => go(`bearbeiten/${encodeURIComponent(s.id)}`)}>
+          Bearbeiten
+        </button>
+        {s.source !== 'strava' && (
+          <button
+            className="btn danger"
+            disabled={busy}
+            onClick={() => confirm('Einheit löschen?') && run(async () => (await remove(s), back()))}
+          >
+            Löschen
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <div className="stat">
+    <span className="label">{label}</span>
+    <span className="value">{value}</span>
+  </div>
+)
+
+export const blockSummary = (b: FingerBlock) =>
+  [
+    b.mode === 'pull' ? 'No-Hang' : 'Hang',
+    b.grip,
+    b.edgeMm && `${b.edgeMm} mm`,
+    b.hand !== 'both' && (b.hand === 'alternate' ? 'einarmig abwechselnd' : b.hand === 'left' ? 'links' : 'rechts'),
+    `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
+    b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
+    b.targetKg && `Ziel ${b.targetKg} kg`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+function FingerDetail({ s }: { s: Session }) {
+  const f = s.finger!
+  return (
+    <section>
+      <h3>Fingerkraft-Blöcke</h3>
+      {f.blocks.map((b, i) => {
+        const res = (f.results ?? []).filter((r) => r.block === i)
+        const peak = res.length ? Math.max(...res.map((r) => r.peakKg)) : 0
+        const avg = res.length ? res.reduce((a, r) => a + r.avgKg, 0) / res.length : 0
+        return (
+          <div key={i} className="card block">
+            <strong>{b.name}</strong>
+            <span className="sub">{blockSummary(b)}</span>
+            {b.notes && <span className="sub">{b.notes}</span>}
+            {res.length > 0 && (
+              <>
+                <span className="sub">
+                  Peak {peak.toFixed(1)} kg · Ø {avg.toFixed(1)} kg über {res.length} Wdh.
+                </span>
+                <div className="reps">
+                  {res.map((r, j) => (
+                    <div key={j} className="rep">
+                      {r.curve && <ForceCurve curve={r.curve} target={b.targetKg} height={40} />}
+                      <span>
+                        S{r.set + 1}/W{r.rep + 1}
+                        {r.hand && r.hand !== 'both' ? (r.hand === 'left' ? ' L' : ' R') : ''}: {r.peakKg.toFixed(1)} kg
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function ProblemsDetail({ s }: { s: Session }) {
+  const p = s.problems!
+  const sends = p.filter((x) => x.sent)
+  const top = [...sends].sort((a, b) => gradeValue(b.grade) - gradeValue(a.grade))[0]
+  return (
+    <section>
+      <h3>Boulder / Probleme</h3>
+      <p className="muted">
+        {sends.length} von {p.length} geschafft{top ? ` · Höchster: ${top.grade}` : ''}
+      </p>
+      {p.map((x, i) => (
+        <div key={i} className="card problem">
+          <span className={`grade ${x.sent ? 'sent' : ''}`}>{x.grade}</span>
+          <span>
+            {x.name || 'Ohne Namen'}
+            <span className="sub">
+              {[x.sent ? '✓ geschafft' : 'Projekt', x.attempts && `${x.attempts} Versuche`, x.style].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        </div>
+      ))}
+    </section>
+  )
+}
