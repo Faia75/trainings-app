@@ -170,12 +170,19 @@ export function CalendarView() {
                   {grid.map((d) => {
                     if (monthKey(d) !== m) return <i key={d} className="empty" />
                     const list = (byDay.get(d) ?? []).filter((s) => s.status !== 'skipped')
-                    const main = [...list].sort((a, b) => (b.durationMin ?? 0) - (a.durationMin ?? 0))[0]
+                    const doneList = list.filter((s) => s.status === 'done').sort((a, b) => (b.durationMin ?? 0) - (a.durationMin ?? 0))
+                    const main = doneList[0] ?? list[0]
+                    // Mehrere Einheiten: Kästchen in gleich breite Streifen teilen (max. 3, längste zuerst)
+                    const cols = [...new Set(doneList.map((s) => typeInfo(s.type).color))].slice(0, 3)
+                    const bg =
+                      cols.length > 1
+                        ? `linear-gradient(90deg, ${cols.map((c, i) => `${c} ${(i * 100) / cols.length}% ${((i + 1) * 100) / cols.length}%`).join(', ')})`
+                        : undefined
                     return (
                       <i
                         key={d}
-                        className={`${d === today() ? 'today' : ''} ${main?.status === 'planned' ? 'planned' : ''}`}
-                        style={main ? ({ '--c': typeInfo(main.type).color } as React.CSSProperties) : undefined}
+                        className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''}`}
+                        style={main ? ({ '--c': typeInfo(main.type).color, ...(bg ? { background: bg } : {}) } as React.CSSProperties) : undefined}
                         data-on={main ? '1' : undefined}
                         onClick={() => {
                           setSelected(d)
@@ -193,7 +200,7 @@ export function CalendarView() {
 
       <Legend series={legendTypes.filter((t) => present.has(t)).map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))} />
       <p className="hint">
-        {period === 'year' ? 'Farbe = längste Einheit des Tages. Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
+        {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
       </p>
 
       {period === 'month' && (
