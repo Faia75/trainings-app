@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { SplitBar, StackedBars } from '../components/Charts'
 import { SessionCard } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
+import { addDays, fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
-import { acwr, enduranceIntensity, weeklyMinutes } from '../lib/stats'
+import { acwr, enduranceIntensity } from '../lib/stats'
+import { PeriodSwitch, RECENT_DAYS, currentLabel, historyStart, perLabel, periodEnd, periodMinutes, periodStart, recentLabel, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
@@ -12,15 +13,17 @@ import { LoadCard } from './ClimbingView'
 export function EnduranceView() {
   const { sessions, ensureRange, config } = useStore()
   const [sport, setSport] = useState<EnduranceType | 'all'>('all')
+  const [period, setPeriod] = usePeriod()
   useEffect(() => {
-    ensureRange(addDays(today(), -180), addDays(today(), 60))
-  }, [ensureRange])
+    const h = historyStart(period)
+    ensureRange(h < addDays(today(), -180) ? h : addDays(today(), -180), addDays(today(), 60))
+  }, [ensureRange, period])
 
   const all = useMemo(() => sessions.filter((s) => s.section === 'endurance'), [sessions])
   const list = sport === 'all' ? all : all.filter((s) => s.type === sport)
-  const rows = weeklyMinutes(list, 12, today(), () => true)
+  const rows = periodMinutes(list, period)
 
-  const since = addDays(today(), -27)
+  const since = addDays(today(), 1 - RECENT_DAYS[period])
   const recent = list.filter((s) => s.status === 'done' && s.date >= since && s.date <= today())
   const minBy = (i: string | undefined) =>
     recent.filter((s) => (enduranceIntensity(s, config) ?? 'unknown') === i).reduce((a, s) => a + (s.durationMin ?? 0), 0)
@@ -28,8 +31,8 @@ export function EnduranceView() {
   const hard = minBy('hard') + minBy('moderate')
   const unknown = minBy('unknown')
 
-  const ws = weekStart(today())
-  const we = addDays(ws, 6)
+  const ws = periodStart(period, today())
+  const we = periodEnd(period, ws)
   const week = all.filter((s) => s.date >= ws && s.date <= we)
   const sports = ENDURANCE_TYPES.filter((t) => week.some((s) => s.type === t))
   const used = ENDURANCE_TYPES.filter((t) => all.some((s) => s.type === t))
@@ -47,17 +50,18 @@ export function EnduranceView() {
         ))}
       </div>
 
+      <PeriodSwitch value={period} onChange={setPeriod} />
       <section>
-        <h3>Stunden pro Woche</h3>
+        <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
-          rows={rows.map((r) => ({ label: shortDate(r.week), values: r.byType as Record<string, number> }))}
+          rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={ENDURANCE_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
         />
       </section>
 
       <section className="grid2">
         <div className="card">
-          <span className="label">Intensität (4 Wochen)</span>
+          <span className="label">Intensität ({recentLabel(period)})</span>
           <SplitBar
             parts={[
               { label: 'Locker', value: easy, color: '#22c55e' },
@@ -71,7 +75,7 @@ export function EnduranceView() {
       </section>
 
       <section>
-        <h3>Diese Woche: geplant vs. gemacht</h3>
+        <h3>{currentLabel(period)}: geplant vs. gemacht</h3>
         {sports.length ? (
           <table className="results">
             <thead>
@@ -98,7 +102,7 @@ export function EnduranceView() {
             </tbody>
           </table>
         ) : (
-          <p className="muted">Diese Woche noch nichts.</p>
+          <p className="muted">Noch nichts in diesem Zeitraum.</p>
         )}
         {week
           .filter((s) => s.status === 'planned')

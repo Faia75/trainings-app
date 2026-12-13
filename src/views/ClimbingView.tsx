@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { LineChart, StackedBars } from '../components/Charts'
 import { SessionCard } from '../components/SessionCard'
 import { CLIMB_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
+import { addDays, fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
-import { acwr, gradeValue, weeklyMinutes } from '../lib/stats'
+import { acwr, gradeValue } from '../lib/stats'
+import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recentLabel, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
 import { colorRank } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
@@ -23,9 +24,11 @@ const TABS: { key: string; label: string; type?: ClimbType }[] = [
 
 export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   const { sessions, ensureRange } = useStore()
+  const [period, setPeriod] = usePeriod()
   useEffect(() => {
-    ensureRange(addDays(today(), -365), addDays(today(), 60))
-  }, [ensureRange])
+    const h = historyStart(period)
+    ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
+  }, [ensureRange, period])
   const climb = useMemo(() => sessions.filter((s) => s.section === 'climbing'), [sessions])
   const cur = TABS.find((t) => t.key === tab) ?? TABS[0]
 
@@ -38,26 +41,27 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
           </button>
         ))}
       </div>
-      {cur.key === 'uebersicht' && <Overview list={climb} />}
+      {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} />}
+      {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
-      {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
-      {(cur.type === 'technique' || cur.type === 'mobility' || cur.type === 'rehab') && <TypeList type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {(cur.type === 'technique' || cur.type === 'mobility' || cur.type === 'rehab') && <TypeList period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
     </div>
   )
 }
 
-function Overview({ list }: { list: Session[] }) {
-  const rows = weeklyMinutes(list, 12, today(), () => true)
+function Overview({ list, period }: { list: Session[]; period: Period }) {
+  const rows = periodMinutes(list, period)
   const load = acwr(list, today(), () => true)
   const fingerLoad = acwr(list, today(), (s) => ['finger', 'board', 'boulder'].includes(s.type))
-  const last28 = list.filter((s) => s.status === 'done' && s.date >= addDays(today(), -27) && s.date <= today())
+  const last28 = list.filter((s) => s.status === 'done' && s.date >= addDays(today(), 1 - RECENT_DAYS[period]) && s.date <= today())
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
   return (
     <>
       <section>
-        <h3>Stunden pro Woche</h3>
+        <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
-          rows={rows.map((r) => ({ label: shortDate(r.week), values: r.byType as Record<string, number> }))}
+          rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={CLIMB_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
         />
       </section>
@@ -70,7 +74,7 @@ function Overview({ list }: { list: Session[] }) {
         Board-Session kaum Pausen hat, eine Spass-Session viele).
       </p>
       <section>
-        <h3>Letzte 4 Wochen</h3>
+        <h3>{recentLabel(period)}</h3>
         <div className="counts">
           {CLIMB_TYPES.map((t) => {
             const l = last28.filter((s) => s.type === t)
@@ -187,8 +191,8 @@ function FingerTab({ list }: { list: Session[] }) {
   )
 }
 
-function ProblemTab({ type, list }: { type: ClimbType; list: Session[] }) {
-  const since = addDays(today(), -90)
+function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; period: Period }) {
+  const since = addDays(today(), 1 - RECENT_DAYS[period])
   const recent = list.filter((s) => s.date >= since && s.status === 'done')
   const problems = recent.flatMap((s) => s.problems ?? [])
   const sent = problems.filter((p) => p.sent)
@@ -208,7 +212,7 @@ function ProblemTab({ type, list }: { type: ClimbType; list: Session[] }) {
         </button>
       </div>
       <section>
-        <h3>Letzte 90 Tage</h3>
+        <h3>{recentLabel(period)}</h3>
         {problems.length ? (
           <>
             <div className="trk-kpis">
@@ -236,8 +240,8 @@ function ProblemTab({ type, list }: { type: ClimbType; list: Session[] }) {
   )
 }
 
-function TypeList({ type, list }: { type: ClimbType; list: Session[] }) {
-  const rows = weeklyMinutes(list, 12, today(), () => true)
+function TypeList({ type, list, period }: { type: ClimbType; list: Session[]; period: Period }) {
+  const rows = periodMinutes(list, period)
   return (
     <>
       <div className="actions">
@@ -246,10 +250,10 @@ function TypeList({ type, list }: { type: ClimbType; list: Session[] }) {
         </button>
       </div>
       <section>
-        <h3>Minuten pro Woche</h3>
+        <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
           unit="h"
-          rows={rows.map((r) => ({ label: shortDate(r.week), values: r.byType as Record<string, number> }))}
+          rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={[{ key: type, label: typeInfo(type).label, color: typeInfo(type).color }]}
         />
       </section>
