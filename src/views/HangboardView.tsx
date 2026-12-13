@@ -2,12 +2,19 @@ import { useState } from 'react'
 import { fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
-import { HANG_TEMPLATES } from '../lib/templates'
+import { CRIMP_TEMPLATES, HANG_TEMPLATES } from '../lib/templates'
 import type { FingerBlock, HangRoutine, Session } from '../lib/types'
 import { FingerEditor } from './SessionEditor'
 import { HANG_DRAFT, buildSteps } from './FingerTrainer'
 
-// Hangboard: Routinen auswählen, speichern, bearbeiten und mit Timer (und optional Tindeq) durchgehen.
+// Hangboard und Crimpblock: Routinen auswählen, speichern, bearbeiten und mit Timer (oder Tindeq) durchgehen.
+
+export type Tool = 'hang' | 'crimp'
+const TOOL = {
+  hang: { title: '✋ Hangboard', route: 'hangboard', key: 'hangRoutines', templates: HANG_TEMPLATES, newName: 'Meine Hangboard-Routine', tool: 'hangboard' },
+  crimp: { title: '🧱 Crimpblock', route: 'crimpblock', key: 'crimpRoutines', templates: CRIMP_TEMPLATES, newName: 'Meine Crimpblock-Routine', tool: 'crimpblock' },
+} as const
+const HAND_SHORT: Record<string, string> = { both: '', left: ' L', right: ' R', alternate: ' L/R abw.', each: ' L+R', eachSet: ' L→R' }
 
 // Gleiche Schrittfolge wie im Trainer: Vorbereitung, Hängen, Pausen, Satzpausen und Blockpausen
 const durations = (blocks: FingerBlock[]) => {
@@ -20,9 +27,11 @@ const totalSec = (blocks: FingerBlock[]) => durations(blocks).total
 const fmtMin = (sec: number) => (sec < 60 ? `${sec} s` : fmtDuration(Math.round(sec / 60)))
 
 const summary = (blocks: FingerBlock[]) =>
-  blocks.map((b) => `${b.sets}×${b.reps} ${b.hangSec}s/${b.restSec}s${b.edgeMm ? ` ${b.edgeMm} mm` : ''}`).join(' · ')
+  blocks
+    .map((b) => `${b.sets}×${b.reps} ${b.hangSec}s/${b.restSec}s${b.edgeMm ? ` ${b.edgeMm} mm` : ''}${HAND_SHORT[b.hand] ?? ''}${b.mode === 'pull' ? ' · Tindeq' : b.mode === 'lift' ? ' · Gewicht' : ''}`)
+    .join(' · ')
 
-export function startHangSession(name: string, blocks: FingerBlock[]) {
+export function startHangSession(name: string, blocks: FingerBlock[], tool: Tool = 'hang') {
   const now = new Date()
   const s: Session = {
     id: newId(),
@@ -33,23 +42,29 @@ export function startHangSession(name: string, blocks: FingerBlock[]) {
     status: 'planned',
     title: name,
     source: 'app',
-    finger: { blocks: blocks.map((b) => ({ ...b })) },
+    finger: { tool: TOOL[tool].tool, blocks: blocks.map((b) => ({ ...b })) },
   }
   localStorage.setItem(HANG_DRAFT, JSON.stringify(s))
-  go(`hangtimer/${s.id}`)
+  // Mit Tindeq: Trainer mit Live-Kraftkurve, sonst Vollbild-Timer
+  go(`${blocks.some((b) => b.mode === 'pull') ? 'train' : 'hangtimer'}/${s.id}`)
 }
 
-export function HangboardView({ edit }: { edit?: string }) {
+export function HangboardView({ edit, tool = 'hang' }: { edit?: string; tool?: Tool }) {
   const { config } = useStore()
-  const own = config.hangRoutines ?? []
-  if (edit) return <RoutineEditor key={edit} routine={edit === 'neu' ? undefined : own.find((r) => r.id === edit)} />
+  const T = TOOL[tool]
+  const own = config[T.key] ?? []
+  if (edit) return <RoutineEditor key={edit} tool={tool} routine={edit === 'neu' ? undefined : own.find((r) => r.id === edit)} />
 
   return (
     <div className="page tracker">
-      <h2>✋ Hangboard</h2>
-      <p className="hint">Routine wählen, Zusatzgewicht einstellen und starten. Der Vollbild-Timer führt dich mit Farbe und Ton durch Hängen, Pausen und Satzpausen.</p>
+      <h2>{T.title}</h2>
+      <p className="hint">
+        {tool === 'hang'
+          ? 'Routine wählen, Zusatzgewicht einstellen und starten. Der Vollbild-Timer führt dich mit Farbe und Ton durch Hängen, Pausen und Satzpausen.'
+          : 'Einarmig, links und rechts getrennt. Mit Gewicht: Kilo pro Hand einstellen, der Vollbild-Timer zeigt gross, welche Hand dran ist. Mit Tindeq: Zielkraft pro Hand, live gemessen.'}
+      </p>
       <div className="row2">
-        <button className="btn primary" onClick={() => go('hangboard/neu')}>
+        <button className="btn primary" onClick={() => go(`${T.route}/neu`)}>
           + Neue Routine
         </button>
         <button className="btn" onClick={() => go('messen')}>
@@ -60,26 +75,27 @@ export function HangboardView({ edit }: { edit?: string }) {
       <div className="trk-label">Meine Routinen</div>
       {own.length === 0 && <p className="muted">Noch keine eigenen Routinen. Lege eine an oder speichere eine Vorlage als eigene.</p>}
       {own.map((r) => (
-        <RoutineCard key={r.id} name={r.name} blocks={r.blocks} onEdit={() => go(`hangboard/${r.id}`)} />
+        <RoutineCard key={r.id} tool={tool} name={r.name} blocks={r.blocks} onEdit={() => go(`${T.route}/${r.id}`)} />
       ))}
 
       <div className="trk-label">Vorlagen</div>
-      {HANG_TEMPLATES.map((t) => (
-        <RoutineCard key={t.name} name={t.name} blocks={t.blocks} template />
+      {T.templates.map((t) => (
+        <RoutineCard key={t.name} tool={tool} name={t.name} blocks={t.blocks} template />
       ))}
     </div>
   )
 }
 
-function RoutineCard({ name, blocks, onEdit, template }: { name: string; blocks: FingerBlock[]; onEdit?: () => void; template?: boolean }) {
+function RoutineCard({ name, blocks, onEdit, template, tool }: { name: string; blocks: FingerBlock[]; onEdit?: () => void; template?: boolean; tool: Tool }) {
+  const T = TOOL[tool]
   const { config, saveConfig } = useStore()
   const [busy, setBusy] = useState(false)
   const copy = async () => {
     setBusy(true)
     try {
       const r: HangRoutine = { id: newId(), name: `${name} (eigene)`, blocks: blocks.map((b) => ({ ...b })) }
-      await saveConfig({ ...config, hangRoutines: [...(config.hangRoutines ?? []), r] })
-      go(`hangboard/${r.id}`)
+      await saveConfig({ ...config, [T.key]: [...(config[T.key] ?? []), r] })
+      go(`${T.route}/${r.id}`)
     } finally {
       setBusy(false)
     }
@@ -91,11 +107,11 @@ function RoutineCard({ name, blocks, onEdit, template }: { name: string; blocks:
         <span className="sub">
           {summary(blocks)}
           <br />
-          {fmtMin(totalSec(blocks))} gesamt · davon {fmtMin(durations(blocks).work)} hängen, {fmtMin(durations(blocks).rest)} Pausen
+          {fmtMin(totalSec(blocks))} gesamt · davon {fmtMin(durations(blocks).work)} {tool === 'hang' ? 'hängen' : 'ziehen'}, {fmtMin(durations(blocks).rest)} Pausen
         </span>
       </div>
       <div className="routine-actions">
-        <button className="btn primary" onClick={() => startHangSession(name, blocks)}>
+        <button className="btn primary" onClick={() => startHangSession(name, blocks, tool)}>
           ▶ Start
         </button>
         {onEdit && (
@@ -113,20 +129,21 @@ function RoutineCard({ name, blocks, onEdit, template }: { name: string; blocks:
   )
 }
 
-function RoutineEditor({ routine }: { routine?: HangRoutine }) {
+function RoutineEditor({ routine, tool }: { routine?: HangRoutine; tool: Tool }) {
   const { config, saveConfig } = useStore()
-  const [name, setName] = useState(routine?.name ?? 'Meine Hangboard-Routine')
+  const T = TOOL[tool]
+  const [name, setName] = useState(routine?.name ?? T.newName)
   const [blocks, setBlocks] = useState<FingerBlock[]>(routine?.blocks ?? [])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const list = config.hangRoutines ?? []
+  const list = config[T.key] ?? []
 
   const persist = async (next: HangRoutine[]) => {
     setBusy(true)
     setErr('')
     try {
-      await saveConfig({ ...config, hangRoutines: next })
-      go('hangboard')
+      await saveConfig({ ...config, [T.key]: next })
+      go(T.route)
     } catch (e) {
       setErr(String(e))
       setBusy(false)
@@ -139,15 +156,15 @@ function RoutineEditor({ routine }: { routine?: HangRoutine }) {
 
   return (
     <div className="page form">
-      <h2>{routine ? 'Routine bearbeiten' : 'Neue Hangboard-Routine'}</h2>
+      <h2>{routine ? 'Routine bearbeiten' : tool === 'hang' ? 'Neue Hangboard-Routine' : 'Neue Crimpblock-Routine'}</h2>
       <label>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <FingerEditor blocks={blocks} onChange={setBlocks} />
+      <FingerEditor blocks={blocks} onChange={setBlocks} tool={tool} />
       {blocks.length > 0 && (
         <p className="hint">
-          Dauer {fmtMin(totalSec(blocks))} inkl. aller Pausen (davon {fmtMin(durations(blocks).work)} hängen, {fmtMin(durations(blocks).rest)} Pausen, Satzpausen, 2 min zwischen Blöcken und 5 s Vorbereitung)
+          Dauer {fmtMin(totalSec(blocks))} inkl. aller Pausen (davon {fmtMin(durations(blocks).work)} {tool === 'hang' ? 'hängen' : 'ziehen'}, {fmtMin(durations(blocks).rest)} Pausen, Satzpausen, Handwechsel, 2 min zwischen Blöcken und 5 s Vorbereitung)
         </p>
       )}
       {err && <p className="error">{err}</p>}
@@ -156,7 +173,7 @@ function RoutineEditor({ routine }: { routine?: HangRoutine }) {
           Speichern
         </button>
         {blocks.length > 0 && (
-          <button className="btn" onClick={() => startHangSession(name, blocks)}>
+          <button className="btn" onClick={() => startHangSession(name, blocks, tool)}>
             ▶ Ohne Speichern starten
           </button>
         )}

@@ -4,7 +4,7 @@ import { today } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { Exercise, FingerBlock, Grip, Hand, Intensity, Problem, Section, Session, SessionType, Status } from '../lib/types'
-import { FINGER_TEMPLATES } from '../lib/templates'
+import { CRIMP_TEMPLATES, FINGER_TEMPLATES } from '../lib/templates'
 
 const GRIPS: Grip[] = ['half crimp', 'open hand', 'full crimp', 'pinch', 'sloper', 'pocket', 'other']
 
@@ -20,6 +20,21 @@ export const emptyBlock = (): FingerBlock => ({
   sets: 5,
   setRestSec: 0,
 })
+
+const emptyCrimp = (): FingerBlock => ({
+  name: 'Max Lifts 20 mm',
+  mode: 'lift',
+  grip: 'half crimp',
+  edgeMm: 20,
+  hand: 'each',
+  hangSec: 10,
+  restSec: 120,
+  reps: 1,
+  sets: 5,
+  setRestSec: 0,
+  switchSec: 10,
+})
+const perHand = (b: FingerBlock) => b.mode === 'lift' || (b.mode === 'pull' && b.hand !== 'both')
 
 export function SessionEditor({ id, date, type, plan }: { id?: string; date?: string; type?: SessionType; plan?: string }) {
   const { get, save } = useStore()
@@ -214,7 +229,9 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
 
 const num = (v: string) => (v === '' ? undefined : Number(v))
 
-export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void }) {
+export function FingerEditor({ blocks, onChange, tool = 'hang' }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void; tool?: 'hang' | 'crimp' }) {
+  const crimp = tool === 'crimp'
+  const tpls = crimp ? CRIMP_TEMPLATES : [...FINGER_TEMPLATES, ...CRIMP_TEMPLATES]
   const upd = (i: number, p: Partial<FingerBlock>) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...p } : b)))
   const move = (i: number, d: number) => {
     const next = [...blocks]
@@ -228,16 +245,16 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
         <select
           value=""
           onChange={(e) => {
-            const tpl = FINGER_TEMPLATES.find((x) => x.name === e.target.value)
+            const tpl = tpls.find((x) => x.name === e.target.value)
             if (tpl) onChange([...blocks, ...tpl.blocks.map((b) => ({ ...b }))])
           }}
         >
           <option value="">+ Vorlage einfügen…</option>
-          {FINGER_TEMPLATES.map((x) => (
+          {tpls.map((x) => (
             <option key={x.name}>{x.name}</option>
           ))}
         </select>
-        <button className="btn small" onClick={() => onChange([...blocks, emptyBlock()])}>
+        <button className="btn small" onClick={() => onChange([...blocks, crimp ? emptyCrimp() : emptyBlock()])}>
           + Leerer Block
         </button>
       </div>
@@ -259,8 +276,9 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
             <label>
               Modus
               <select value={b.mode} onChange={(e) => upd(i, { mode: e.target.value as FingerBlock['mode'] })}>
-                <option value="hang">Hang</option>
-                <option value="pull">No-Hang / Lift</option>
+                {!crimp && <option value="hang">Hang</option>}
+                <option value="lift">{crimp ? 'Gewicht' : 'Crimpblock'}</option>
+                <option value="pull">Tindeq</option>
               </select>
             </label>
             <label>
@@ -278,7 +296,9 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
             <label>
               Hand
               <select value={b.hand} onChange={(e) => upd(i, { hand: e.target.value as Hand })}>
-                <option value="both">Beide</option>
+                {!crimp && <option value="both">Beide</option>}
+                <option value="each">L+R je Wdh.</option>
+                <option value="eachSet">Satz L, dann Satz R</option>
                 <option value="alternate">Abwechselnd L/R</option>
                 <option value="left">Links</option>
                 <option value="right">Rechts</option>
@@ -293,7 +313,7 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
               <input type="number" inputMode="numeric" value={b.reps} onChange={(e) => upd(i, { reps: Number(e.target.value) || 1 })} />
             </label>
             <label>
-              Hang s
+              {b.mode === 'hang' ? 'Hang s' : 'Zug s'}
               <input type="number" inputMode="numeric" value={b.hangSec} onChange={(e) => upd(i, { hangSec: Number(e.target.value) || 1 })} />
             </label>
             <label>
@@ -304,7 +324,24 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
               Satzpause s
               <input type="number" inputMode="numeric" value={b.setRestSec} onChange={(e) => upd(i, { setRestSec: Number(e.target.value) || 0 })} />
             </label>
-            {b.mode === 'hang' ? (
+            {(b.hand === 'each' || b.hand === 'eachSet') && (
+              <label>
+                Handwechsel s
+                <input type="number" inputMode="numeric" value={b.switchSec ?? 5} onChange={(e) => upd(i, { switchSec: Number(e.target.value) || 0 })} />
+              </label>
+            )}
+            {perHand(b) ? (
+              <>
+                <label>
+                  {b.mode === 'lift' ? 'kg links' : 'Ziel L kg'}
+                  <input type="number" inputMode="decimal" step="0.5" value={b.kgL ?? ''} onChange={(e) => upd(i, { kgL: num(e.target.value) })} />
+                </label>
+                <label>
+                  {b.mode === 'lift' ? 'kg rechts' : 'Ziel R kg'}
+                  <input type="number" inputMode="decimal" step="0.5" value={b.kgR ?? ''} onChange={(e) => upd(i, { kgR: num(e.target.value) })} />
+                </label>
+              </>
+            ) : b.mode === 'hang' ? (
               <label>
                 Zusatz kg
                 <input type="number" inputMode="decimal" step="0.5" value={b.addedKg ?? ''} placeholder="0" onChange={(e) => upd(i, { addedKg: num(e.target.value) })} />

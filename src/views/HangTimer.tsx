@@ -4,7 +4,7 @@ import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import type { FingerBlock, Session } from '../lib/types'
-import { HANG_DRAFT, buildSteps } from './FingerTrainer'
+import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 
 // Hangboard-Timer ohne Messgerät: Zusatzgewicht je Block, Vollbild in Phasenfarbe, früh beenden, Ausführung bewerten.
 
@@ -13,10 +13,17 @@ const PHASE = {
   work: { label: 'Hängen', bg: '#15803d' },
   rest: { label: 'Pause', bg: '#1d4ed8' },
   long: { label: 'Satzpause', bg: '#6d28d9' },
+  switch: { label: 'Hand wechseln', bg: '#0e7490' },
 }
 const QUALITY = ['Abgebrochen / sehr unsauber', 'Unsauber', 'Okay', 'Sauber', 'Perfekt']
 const handLabel = (h: string) => (h === 'left' ? 'Links' : h === 'right' ? 'Rechts' : 'Beide Hände')
 const kgLabel = (kg?: number) => (kg ? `${kg > 0 ? '+' : ''}${kg} kg` : 'Körpergewicht')
+/** Last-Anzeige für einen Zug: Hangboard = Zusatzgewicht, Crimpblock = Gewicht am Block der jeweiligen Hand. */
+const loadLabel = (b: FingerBlock, hand: string) => {
+  if (b.mode !== 'lift') return kgLabel(b.addedKg)
+  const kg = loadFor(b, hand)
+  return kg ? `${kg} kg am Block` : 'Gewicht ?'
+}
 
 export function HangTimer({ id }: { id: string }) {
   const { get } = useStore()
@@ -38,10 +45,12 @@ export function HangTimer({ id }: { id: string }) {
   const [doneReps, setDoneReps] = useState(0)
 
   if (!session) return <div className="page"><p className="muted">Training nicht gefunden.</p></div>
+  const crimp = session.finger?.tool === 'crimpblock' || blocks.some((b) => b.mode === 'lift')
   if (phase === 'setup')
     return (
       <Setup
         title={session.title}
+        crimp={crimp}
         blocks={blocks}
         setBlocks={setBlocks}
         onStart={() => {
@@ -54,6 +63,7 @@ export function HangTimer({ id }: { id: string }) {
     return (
       <Runner
         title={session.title}
+        crimp={crimp}
         blocks={blocks}
         onEnd={(reps) => {
           setDoneReps(reps)
@@ -62,40 +72,47 @@ export function HangTimer({ id }: { id: string }) {
         }}
       />
     )
-  return <Finish session={session} stored={stored} blocks={blocks} startedAt={startedAt} endedAt={endedAt} doneReps={doneReps} isDraft={!!draft} />
+  return <Finish crimp={crimp} session={session} stored={stored} blocks={blocks} startedAt={startedAt} endedAt={endedAt} doneReps={doneReps} isDraft={!!draft} />
 }
 
-function Setup({ title, blocks, setBlocks, onStart }: { title: string; blocks: FingerBlock[]; setBlocks: (b: FingerBlock[]) => void; onStart: () => void }) {
+function Setup({ title, blocks, setBlocks, onStart, crimp }: { title: string; blocks: FingerBlock[]; setBlocks: (b: FingerBlock[]) => void; onStart: () => void; crimp: boolean }) {
   const total = buildSteps(blocks).reduce((a, s) => a + s.sec, 0)
-  const setKg = (i: number, kg: number) => setBlocks(blocks.map((b, j) => (j === i ? { ...b, addedKg: Math.round(kg * 2) / 2 || undefined } : b)))
+  const setField = (i: number, k: 'addedKg' | 'kgL' | 'kgR', kg: number) =>
+    setBlocks(blocks.map((b, j) => (j === i ? { ...b, [k]: Math.max(k === 'addedKg' ? -100 : 0, Math.round(kg * 2) / 2) || undefined } : b)))
+  const stepper = (i: number, k: 'addedKg' | 'kgL' | 'kgR', label: string, v?: number) => (
+    <div className="trk-att" key={k}>
+      <button onClick={() => setField(i, k, (v ?? 0) - 2.5)}>−</button>
+      <div>
+        <input className="kg-in" type="number" inputMode="decimal" step="0.5" value={v ?? ''} placeholder="0" onChange={(e) => setField(i, k, Number(e.target.value))} />
+        <span>{label}</span>
+      </div>
+      <button onClick={() => setField(i, k, (v ?? 0) + 2.5)}>+</button>
+    </div>
+  )
+  const usesHand = (b: FingerBlock, h: 'left' | 'right') => b.hand === h || ['each', 'eachSet', 'alternate'].includes(b.hand)
   return (
     <div className="page tracker">
-      <h2>✋ {title}</h2>
-      <p className="muted">Dauer {fmtDuration(Math.round(total / 60))} inkl. Pausen. Zusatzgewicht pro Block einstellen (negativ = Entlastung mit Flaschenzug).</p>
+      <h2>{crimp ? '🧱' : '✋'} {title}</h2>
+      <p className="muted">
+        Dauer {fmtDuration(Math.round(total / 60))} inkl. Pausen.{' '}
+        {crimp ? 'Gewicht am Block pro Hand einstellen. Der Timer zeigt gross, welche Hand dran ist.' : 'Zusatzgewicht pro Block einstellen (negativ = Entlastung mit Flaschenzug).'}
+      </p>
       {blocks.map((b, i) => (
         <div key={i} className="card hang-block">
           <b>{b.name}</b>
           <span className="sub">
-            {b.sets}×{b.reps} · {b.hangSec}s hängen / {b.restSec}s Pause{b.sets > 1 ? ` · ${b.setRestSec || b.restSec}s Satzpause` : ''} · {b.grip}
+            {b.sets}×{b.reps} · {b.hangSec}s {b.mode === 'hang' ? 'hängen' : 'ziehen'} / {b.restSec}s Pause{b.sets > 1 ? ` · ${b.setRestSec || b.restSec}s Satzpause` : ''} · {b.grip}
             {b.edgeMm ? ` ${b.edgeMm} mm` : ''}
-            {b.hand !== 'both' ? ` · ${b.hand === 'alternate' ? 'einarmig abwechselnd' : handLabel(b.hand)}` : ''}
+            {b.hand !== 'both' ? ` · ${({ alternate: 'einarmig abwechselnd', each: 'L + R je Wdh.', eachSet: 'Satz L, dann R' } as Record<string, string>)[b.hand] ?? handLabel(b.hand)}` : ''}
           </span>
-          <div className="trk-att">
-            <button onClick={() => setKg(i, (b.addedKg ?? 0) - 2.5)}>−</button>
-            <div>
-              <input
-                className="kg-in"
-                type="number"
-                inputMode="decimal"
-                step="0.5"
-                value={b.addedKg ?? ''}
-                placeholder="0"
-                onChange={(e) => setKg(i, Number(e.target.value))}
-              />
-              <span>Zusatz kg</span>
+          {b.mode === 'lift' ? (
+            <div className="hand-kg">
+              {usesHand(b, 'left') && stepper(i, 'kgL', 'kg links', b.kgL)}
+              {usesHand(b, 'right') && stepper(i, 'kgR', 'kg rechts', b.kgR)}
             </div>
-            <button onClick={() => setKg(i, (b.addedKg ?? 0) + 2.5)}>+</button>
-          </div>
+          ) : (
+            stepper(i, 'addedKg', 'Zusatz kg', b.addedKg)
+          )}
         </div>
       ))}
       <button className="trk-save" onClick={onStart} disabled={!blocks.length}>
@@ -105,7 +122,7 @@ function Setup({ title, blocks, setBlocks, onStart }: { title: string; blocks: F
   )
 }
 
-function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]; onEnd: (doneReps: number) => void }) {
+function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: FingerBlock[]; onEnd: (doneReps: number) => void; crimp: boolean }) {
   const steps = useMemo(() => buildSteps(blocks), [blocks])
   const [idx, setIdx] = useState(0)
   const [endAt, setEndAt] = useState(() => Date.now() + (steps[0]?.sec ?? 0) * 1000)
@@ -147,7 +164,7 @@ function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]
   })
 
   if (!step) return null
-  const kind = step.kind === 'rest' && step.label !== 'Pause' ? 'long' : step.kind
+  const kind = step.kind === 'rest' && step.label === SWITCH ? 'switch' : step.kind === 'rest' && step.label !== 'Pause' ? 'long' : step.kind
   const ph = PHASE[kind]
   const block = step.kind === 'work' ? blocks[step.block] : undefined
   const nextWork = steps.slice(idx + 1).find((s) => s.kind === 'work')
@@ -159,10 +176,14 @@ function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]
       <div className="hang-top">
         <span>{title}</span>
         <span>
-          {doneReps}/{totalReps} Hangs
+          {doneReps}/{totalReps} {crimp ? 'Züge' : 'Hangs'}
         </span>
       </div>
-      <div className="hang-phase">{step.kind === 'rest' && kind === 'long' && step.label.startsWith('Pause vor') ? 'Blockpause' : ph.label}</div>
+      <div className="hang-phase">{step.kind === 'rest' && kind === 'long' && step.label.startsWith('Pause vor') ? 'Blockpause' : step.kind === 'work' && crimp ? 'Ziehen' : ph.label}</div>
+      {step.kind === 'work' && step.hand !== 'both' && <div className={`hang-hand ${step.hand}`}>{step.hand === 'left' ? '◀ LINKS' : 'RECHTS ▶'}</div>}
+      {step.kind !== 'work' && nextWork?.kind === 'work' && nextWork.hand !== 'both' && (
+        <div className={`hang-hand next ${nextWork.hand}`}>als Nächstes: {nextWork.hand === 'left' ? '◀ links' : 'rechts ▶'}</div>
+      )}
       <div className="hang-sec">{secLeft}</div>
       <div className="hang-bar">
         <i style={{ width: `${progress * 100}%` }} />
@@ -173,7 +194,7 @@ function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]
           <span>
             Satz {step.set + 1}/{block.sets} · Wdh. {step.rep + 1}/{block.reps} · {handLabel(step.hand)}
           </span>
-          <span className="hang-kg">{kgLabel(block.addedKg)}</span>
+          <span className="hang-kg">{loadLabel(block, step.hand)}</span>
         </div>
       )}
       {step.kind !== 'work' && nextBlock && nextWork?.kind === 'work' && (
@@ -184,7 +205,7 @@ function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]
             {handLabel(nextWork.hand)} · {nextBlock.grip}
             {nextBlock.edgeMm ? ` ${nextBlock.edgeMm} mm` : ''}
           </span>
-          <span className="hang-kg">{kgLabel(nextBlock.addedKg)}</span>
+          <span className="hang-kg">{loadLabel(nextBlock, nextWork.hand)}</span>
         </div>
       )}
       <div className="hang-ctrl">
@@ -201,6 +222,7 @@ function Runner({ title, blocks, onEnd }: { title: string; blocks: FingerBlock[]
 }
 
 function Finish({
+  crimp,
   session,
   stored,
   blocks,
@@ -209,6 +231,7 @@ function Finish({
   doneReps,
   isDraft,
 }: {
+  crimp: boolean
   session: Session
   stored?: Session
   blocks: FingerBlock[]
@@ -259,7 +282,7 @@ function Finish({
           <b>
             {doneReps}/{total}
           </b>
-          <span>Hangs</span>
+          <span>{crimp ? 'Züge' : 'Hangs'}</span>
         </div>
         <div>
           <b>{doneReps < total ? 'früher' : 'komplett'}</b>
@@ -295,7 +318,7 @@ function Finish({
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}
       </button>
-      <button className="btn" onClick={() => (isDraft && localStorage.removeItem(HANG_DRAFT), go('hangboard'))}>
+      <button className="btn" onClick={() => (isDraft && localStorage.removeItem(HANG_DRAFT), go(crimp ? 'crimpblock' : 'hangboard'))}>
         Verwerfen
       </button>
     </div>

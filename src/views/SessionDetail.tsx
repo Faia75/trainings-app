@@ -126,7 +126,7 @@ export function SessionDetail({ id }: { id: string }) {
         {s.finger && s.finger.blocks.length > 0 && (
           <button
             className="btn primary"
-            onClick={() => go(`${s.finger!.blocks.every((b) => b.mode === 'hang') ? 'hangtimer' : 'train'}/${encodeURIComponent(s.id)}`)}
+            onClick={() => go(`${s.finger!.blocks.some((b) => b.mode === 'pull') ? 'train' : 'hangtimer'}/${encodeURIComponent(s.id)}`)}
           >
             ▶ Training starten
           </button>
@@ -162,13 +162,15 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 
 export const blockSummary = (b: FingerBlock) =>
   [
-    b.mode === 'pull' ? 'No-Hang' : 'Hang',
+    b.mode === 'pull' ? 'Tindeq' : b.mode === 'lift' ? 'Crimpblock' : 'Hang',
     b.grip,
     b.edgeMm && `${b.edgeMm} mm`,
-    b.hand !== 'both' && (b.hand === 'alternate' ? 'einarmig abwechselnd' : b.hand === 'left' ? 'links' : 'rechts'),
+    b.hand !== 'both' &&
+      ({ alternate: 'einarmig abwechselnd', left: 'links', right: 'rechts', each: 'L + R je Wdh.', eachSet: 'Satz L, dann R' } as Record<string, string>)[b.hand],
     `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
     b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
     b.targetKg && `Ziel ${b.targetKg} kg`,
+    (b.kgL || b.kgR) && `${b.mode === 'pull' ? 'Ziel ' : ''}L ${b.kgL ?? '–'} kg / R ${b.kgR ?? '–'} kg`,
     b.addedKg ? `${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg Zusatz` : undefined,
   ]
     .filter(Boolean)

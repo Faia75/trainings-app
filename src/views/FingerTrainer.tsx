@@ -13,6 +13,11 @@ type Step =
   | { kind: 'rest'; sec: number; label: string }
 
 export const HANG_DRAFT = 'ta-hang-draft'
+export const SWITCH = 'Hand wechseln'
+
+/** Last für eine Hand: Crimpblock-Gewicht bzw. Tindeq-Ziel (pro Hand), sonst Zusatzgewicht. */
+export const loadFor = (b: FingerBlock, hand: string) =>
+  hand === 'left' ? (b.kgL ?? b.targetKg) : hand === 'right' ? (b.kgR ?? b.targetKg) : (b.targetKg ?? b.kgL)
 const PREP_SEC = 5
 const BLOCK_REST_SEC = 120
 
@@ -21,10 +26,30 @@ export function buildSteps(blocks: FingerBlock[]): Step[] {
   blocks.forEach((b, bi) => {
     if (bi > 0) steps.push({ kind: 'rest', sec: BLOCK_REST_SEC, label: `Pause vor: ${b.name}` })
     steps.push({ kind: 'prep', sec: PREP_SEC, label: b.name })
+    const sw = b.switchSec ?? 5
+    const swap = () => sw > 0 && steps.push({ kind: 'rest', sec: sw, label: SWITCH })
     for (let set = 0; set < b.sets; set++) {
+      if (b.hand === 'eachSet') {
+        // Satz komplett links, Handwechsel, Satz komplett rechts
+        for (const hand of ['left', 'right'] as const) {
+          for (let rep = 0; rep < b.reps; rep++) {
+            steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand })
+            if (rep < b.reps - 1 && b.restSec > 0) steps.push({ kind: 'rest', sec: b.restSec, label: 'Pause' })
+          }
+          if (hand === 'left') swap()
+        }
+        if (set < b.sets - 1) steps.push({ kind: 'rest', sec: b.setRestSec || b.restSec, label: 'Satzpause' })
+        continue
+      }
       for (let rep = 0; rep < b.reps; rep++) {
-        const hand = b.hand === 'alternate' ? (rep % 2 === 0 ? 'left' : 'right') : b.hand === 'both' ? 'both' : b.hand
-        steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand })
+        if (b.hand === 'each') {
+          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand: 'left' })
+          swap()
+          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand: 'right' })
+        } else {
+          const hand = b.hand === 'alternate' ? (rep % 2 === 0 ? 'left' : 'right') : b.hand === 'both' ? 'both' : b.hand
+          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand })
+        }
         const lastRep = rep === b.reps - 1
         const lastSet = set === b.sets - 1
         if (lastRep && lastSet) continue
@@ -115,7 +140,7 @@ export function FingerTrainer({ id }: { id?: string }) {
       durationSec: round1((samples[samples.length - 1].t - t0) / 1000),
       curve: Array.from(curve, (v) => round1(v ?? 0)),
     }
-    setResults((prev) => [...prev.filter((x) => !(x.block === r.block && x.set === r.set && x.rep === r.rep)), r])
+    setResults((prev) => [...prev.filter((x) => !(x.block === r.block && x.set === r.set && x.rep === r.rep && x.hand === r.hand)), r])
   }, [])
 
   const enter = useCallback(
@@ -156,7 +181,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         if (left <= 0) enter(stepIdx + 1)
       }
       setCurrent(dev.last.current.kg)
-      draw(canvas.current, history.current, step?.kind === 'work' ? blocks[step.block]?.targetKg : undefined)
+      draw(canvas.current, history.current, step?.kind === 'work' && blocks[step.block] ? loadFor(blocks[step.block], step.hand) : undefined)
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -208,7 +233,7 @@ export function FingerTrainer({ id }: { id?: string }) {
 
   const block = step?.kind === 'work' ? blocks[step.block] : undefined
   const nextWork = steps.slice(Math.max(0, stepIdx + 1)).find((s) => s.kind === 'work') as Extract<Step, { kind: 'work' }> | undefined
-  const target = block?.targetKg
+  const target = block && step?.kind === 'work' ? loadFor(block, step.hand) : undefined
   const pct = target ? Math.min(150, (current / target) * 100) : 0
   const workSteps = steps.filter((s) => s.kind === 'work').length
   const doneWork = steps.slice(0, Math.max(0, stepIdx)).filter((s) => s.kind === 'work').length
@@ -266,7 +291,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         {(step?.kind === 'rest' || step?.kind === 'prep') && nextWork && (
           <p className="muted">
             Als nächstes: {blocks[nextWork.block].name}, {handLabel(nextWork.hand)}
-            {blocks[nextWork.block].targetKg ? `, Ziel ${blocks[nextWork.block].targetKg} kg` : ''}
+            {loadFor(blocks[nextWork.block], nextWork.hand) ? `, Ziel ${loadFor(blocks[nextWork.block], nextWork.hand)} kg` : ''}
           </p>
         )}
         {steps.length > 0 && (

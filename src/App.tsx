@@ -19,10 +19,10 @@ import type { SessionType } from './lib/types'
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'hangtimer'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
-const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard']
+const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -49,7 +49,10 @@ export default function App() {
       view = <HangTimer key={a} id={a} />
       break
     case 'hangboard':
-      view = <HangboardView edit={a} />
+      view = <HangboardView key="hang" edit={a} />
+      break
+    case 'crimpblock':
+      view = <HangboardView key="crimp" tool="crimp" edit={a} />
       break
     case 'mobilitaet':
       view = <HealthView tab={a} />

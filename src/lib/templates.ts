@@ -58,3 +58,44 @@ export const HANG_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
     ],
   },
 ]
+
+/** Vorlagen für den Crimpblock: einarmig, links und rechts getrennt; Gewicht am Block oder Tindeq. */
+export const CRIMP_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
+  {
+    name: 'Aufwärmen Crimpblock',
+    blocks: [
+      { name: 'Aufwärmen 20 mm', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 7, restSec: 30, reps: 4, sets: 1, setRestSec: 0, switchSec: 5, notes: 'Gewicht pro Wdh. steigern, locker bleiben' },
+    ],
+  },
+  {
+    name: 'Max Lifts 10 s (einarmig)',
+    blocks: [
+      { name: 'Max Lifts 20 mm', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 10, restSec: 120, reps: 1, sets: 5, setRestSec: 0, switchSec: 10, notes: 'Gewicht so, dass ~2–3 s Reserve bleiben. Schulter aktiv, kein Schwung.' },
+    ],
+  },
+  {
+    name: 'Repeater Lifts 7/3 (einarmig)',
+    blocks: [
+      { name: 'Repeaters 20 mm', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'eachSet', hangSec: 7, restSec: 3, reps: 6, sets: 3, setRestSec: 120, switchSec: 20, notes: '~60–70 % des Max-Lifts' },
+    ],
+  },
+  {
+    name: 'Open Hand + Half Crimp Lifts',
+    blocks: [
+      { name: 'Half Crimp 20 mm', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 10, restSec: 90, reps: 1, sets: 3, setRestSec: 0, switchSec: 10 },
+      { name: 'Open Hand 20 mm', mode: 'lift', grip: 'open hand', edgeMm: 20, hand: 'each', hangSec: 10, restSec: 90, reps: 1, sets: 3, setRestSec: 0, switchSec: 10 },
+    ],
+  },
+  {
+    name: 'Tindeq No-Hang einarmig',
+    blocks: [
+      { name: 'No-Hang 20 mm (Tindeq)', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 10, restSec: 60, reps: 3, sets: 3, setRestSec: 180, switchSec: 10, notes: 'Ziel ~85 % des Max-Tests pro Hand, Live-Kraftkurve' },
+    ],
+  },
+  {
+    name: 'Tindeq Max-Test einarmig',
+    blocks: [
+      { name: 'Peak-Force-Test 20 mm', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 5, restSec: 120, reps: 3, sets: 1, setRestSec: 0, switchSec: 20, notes: 'Maximal ziehen, bester Wert pro Hand zählt' },
+    ],
+  },
+]

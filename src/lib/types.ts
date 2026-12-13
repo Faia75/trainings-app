@@ -60,12 +60,13 @@ export interface Exercise {
 }
 
 export type Grip = 'half crimp' | 'open hand' | 'full crimp' | 'pinch' | 'sloper' | 'pocket' | 'other'
-export type Hand = 'both' | 'left' | 'right' | 'alternate'
+// each = pro Wiederholung erst links, dann rechts; eachSet = pro Satz alle Wdh. links, dann rechts
+export type Hand = 'both' | 'left' | 'right' | 'alternate' | 'each' | 'eachSet'
 
 /** Ein Block eines Fingerkraft-Workouts (z.B. "Max Hangs 20 mm Half Crimp"). */
 export interface FingerBlock {
   name: string
-  mode: 'hang' | 'pull' // hang = am Hangboard hängen, pull = No-Hang / Lift mit Progressor
+  mode: 'hang' | 'pull' | 'lift' // hang = Hangboard, pull = Zug am Tindeq Progressor, lift = Crimpblock mit Gewicht
   grip: Grip
   edgeMm?: number
   hand: Hand
@@ -76,6 +77,9 @@ export interface FingerBlock {
   setRestSec: number // Pause zwischen Sätzen
   targetKg?: number // Ziellast am Progressor (Zug in kg)
   addedKg?: number // Zusatzgewicht am Hangboard (negativ = Entlastung)
+  kgL?: number // Crimpblock: Gewicht am Block bzw. Tindeq-Ziel für die linke Hand
+  kgR?: number // … für die rechte Hand
+  switchSec?: number // Pause zum Handwechsel (Standard 5 s)
   notes?: string
 }
 
@@ -160,7 +164,7 @@ export interface Session {
   planId?: string // id des Trainingsblocks (config.json planBlocks)
   source?: 'app' | 'claude' | 'strava'
   location?: string
-  finger?: { blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
+  finger?: { tool?: 'hangboard' | 'crimpblock'; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string }
@@ -176,6 +180,7 @@ export interface AppConfig {
   groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht
   campusRoutines?: CampusRoutine[]
   hangRoutines?: HangRoutine[]
+  crimpRoutines?: HangRoutine[] // Crimpblock-Routinen (gleiches Format)
   planBlocks?: PlanBlock[]
 }
 

@@ -184,6 +184,10 @@ function Setup({
           <span>✋</span>
           Hangboard
         </button>
+        <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('crimpblock')}>
+          <span>🧱</span>
+          Crimpblock
+        </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('messen')}>
           <span>📈</span>
           Kraft messen
