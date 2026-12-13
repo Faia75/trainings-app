@@ -129,6 +129,7 @@ export interface Session {
 
 export interface AppConfig {
   hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt
+  colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
 }
 
 export const DEFAULT_CONFIG: AppConfig = { hrEasyMax: 150 }

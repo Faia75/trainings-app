@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { SplitBar, StackedBars } from '../components/Charts'
 import { SessionCard } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
@@ -9,10 +9,11 @@ import { PeriodSwitch, RECENT_DAYS, currentLabel, historyStart, perLabel, period
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
+import { SectionNav } from '../components/SectionNav'
 
-export function EnduranceView() {
+export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const { sessions, ensureRange, config } = useStore()
-  const [sport, setSport] = useState<EnduranceType | 'all'>('all')
+  const sport: EnduranceType | 'all' = sportParam && sportParam !== 'alle' ? (sportParam as EnduranceType) : 'all'
   const [period, setPeriod] = usePeriod()
   useEffect(() => {
     const h = historyStart(period)
@@ -39,16 +40,7 @@ export function EnduranceView() {
 
   return (
     <div className="page">
-      <div className="tabs scroll">
-        <button className={sport === 'all' ? 'on' : ''} onClick={() => setSport('all')}>
-          Alle
-        </button>
-        {used.map((t) => (
-          <button key={t} className={sport === t ? 'on' : ''} onClick={() => setSport(t)}>
-            {typeInfo(t).icon} {typeInfo(t).label}
-          </button>
-        ))}
-      </div>
+      <SectionNav section="endurance" tab={sport === 'all' ? 'alle' : sport} sports={used} />
 
       <PeriodSwitch value={period} onChange={setPeriod} />
       <section>

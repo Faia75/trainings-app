@@ -12,18 +12,17 @@ import { SettingsView } from './views/SettingsView'
 import type { SessionType } from './lib/types'
 
 const NAV = [
-  { key: 'kalender', label: 'Kalender', icon: '📅' },
-  { key: 'klettern', label: 'Klettern', icon: '🧗' },
-  { key: 'tracker', label: 'Session', icon: '⏺️' },
-  { key: 'ausdauer', label: 'Ausdauer', icon: '🚴' },
-  { key: 'einstellungen', label: 'Mehr', icon: '⚙️' },
+  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 's', 'neu', 'bearbeiten'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen'] },
+  { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
+const TOP = ['kalender', 'klettern', 'ausdauer', 'tracker', 'einstellungen']
 
 export default function App() {
   const { parts, query } = useRoute()
   const { loading, error, reload, backend } = useStore()
   const [page, a] = parts
-  const top = NAV.some((n) => n.key === page) || !page
+  const top = TOP.includes(page) || !page
 
   useEffect(() => {
     if (!page) go('kalender')
@@ -38,7 +37,7 @@ export default function App() {
       view = <SessionTracker type={query.get('type') ?? undefined} />
       break
     case 'ausdauer':
-      view = <EnduranceView />
+      view = <EnduranceView sport={a} />
       break
     case 'einstellungen':
       view = <SettingsView />
@@ -76,7 +75,7 @@ export default function App() {
       <main>{view}</main>
       <nav>
         {NAV.map((n) => (
-          <button key={n.key} className={page === n.key ? "on" : ""} onClick={() => go(n.key)}>
+          <button key={n.key} className={n.pages.includes(page) ? 'on' : ''} onClick={() => go(n.key)}>
             <span>{n.icon}</span>
             {n.key === 'tracker' && localStorage.getItem('ta-live') && <i className="live-dot" />}
             {n.label}

@@ -5,10 +5,11 @@ import { CLIMB_TYPES, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
+import { SectionNav, loadSection, type SectionFilter } from '../components/SectionNav'
 import { useStore } from '../lib/store'
-import type { Section, Session } from '../lib/types'
+import type { Session } from '../lib/types'
 
-type Filter = 'all' | Section
+type Filter = SectionFilter
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 const sum = (l: Session[]) => l.reduce((a, s) => a + (s.durationMin ?? 0), 0)
@@ -39,9 +40,7 @@ export function CalendarView() {
   const { sessions, ensureRange } = useStore()
   const [period, setPeriod] = usePeriod()
   const [selected, setSelected] = useState(today())
-  const [filter, setFilter] = useState<Filter>(() => (localStorage.getItem('ta-cal-filter') as Filter) || 'all')
-
-  useEffect(() => localStorage.setItem('ta-cal-filter', filter), [filter])
+  const [filter, setFilter] = useState<Filter>(loadSection)
 
   const start = periodStart(period, selected)
   const end = periodEnd(period, start)
@@ -81,13 +80,7 @@ export function CalendarView() {
 
   return (
     <div className="page">
-      <div className="seg">
-        {(['all', 'climbing', 'endurance'] as Filter[]).map((f) => (
-          <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'Alle' : f === 'climbing' ? 'Klettern' : 'Ausdauer'}
-          </button>
-        ))}
-      </div>
+      <SectionNav section={filter} tab="kalender" onSection={setFilter} />
       <PeriodSwitch value={period} onChange={setPeriod} />
 
       <div className="cal-head">

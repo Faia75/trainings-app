@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
-import type { Session } from '../lib/types'
+import type { Session, SessionType } from '../lib/types'
+import { CLIMB_TYPES, DEFAULT_COLORS, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 
 export function SettingsView() {
   const { backend, config, saveConfig, sessions, save } = useStore()
@@ -101,6 +102,8 @@ export function SettingsView() {
         </button>
       </section>
 
+      <ColorSettings />
+
       <section>
         <h3>Tindeq Progressor</h3>
         <p className="muted">
@@ -126,5 +129,57 @@ export function SettingsView() {
       </section>
       {msg && <p className="hint">{msg}</p>}
     </div>
+  )
+}
+
+function ColorSettings() {
+  const { config, saveConfig } = useStore()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [preview, setPreview] = useState<Partial<Record<SessionType, string>>>({})
+  const timer = useRef<number | undefined>(undefined)
+  // Farbwähler feuert beim Ziehen laufend: erst nach kurzer Pause speichern
+  const pick = (t: SessionType, color: string) => {
+    setPreview((p) => ({ ...p, [t]: color }))
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => set(t, color).then(() => setPreview({})), 700)
+  }
+  const set = async (t: SessionType, color: string | undefined) => {
+    setBusy(t)
+    const colors = { ...config.colors }
+    if (!color || color.toLowerCase() === DEFAULT_COLORS[t].toLowerCase()) delete colors[t]
+    else colors[t] = color
+    try {
+      await saveConfig({ ...config, colors })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const row = (t: SessionType) => {
+    const custom = !!config.colors?.[t]
+    return (
+      <div key={t} className="color-row">
+        <label className="color-swatch" style={{ background: preview[t] ?? typeInfo(t).color }}>
+          <input type="color" value={preview[t] ?? typeInfo(t).color} onChange={(e) => pick(t, e.target.value)} aria-label={`Farbe ${typeInfo(t).label}`} />
+        </label>
+        <span>
+          {typeInfo(t).icon} {typeInfo(t).label}
+        </span>
+        {busy === t ? <span className="spinner" /> : custom && (
+          <button className="btn small" onClick={() => set(t, undefined)}>
+            Standard
+          </button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <section>
+      <h3>Farben der Kategorien</h3>
+      <p className="hint">Farbfeld antippen und neue Farbe wählen. Gilt auf allen Geräten.</p>
+      <div className="color-group">Klettern</div>
+      {CLIMB_TYPES.map(row)}
+      <div className="color-group">Ausdauer</div>
+      {ENDURANCE_TYPES.map(row)}
+    </section>
   )
 }

@@ -89,7 +89,7 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
   }
   return (
     <div className="page tracker">
-      <h2>Session starten</h2>
+      <h2>Aufzeichnen</h2>
       <div className="trk-types">
         {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
           <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
@@ -118,6 +118,17 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
       <button className="trk-save" onClick={start}>
         ▶ Los geht's
       </button>
+      <div className="trk-label" style={{ marginTop: 14 }}>
+        Fingertraining mit Tindeq
+      </div>
+      <div className="row2">
+        <button className="btn" onClick={() => go('neu?type=finger')}>
+          ✋ Einheit aus Vorlage
+        </button>
+        <button className="btn" onClick={() => go('messen')}>
+          📈 Kraft messen
+        </button>
+      </div>
     </div>
   )
 }

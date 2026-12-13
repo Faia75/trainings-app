@@ -27,6 +27,21 @@ export const TYPES: Record<SessionType, TypeInfo> = {
 export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'technique', 'mobility', 'rope', 'strength', 'rehab']
 export const ENDURANCE_TYPES: EnduranceType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'other']
 
+/** Standardfarben, falls eigene Farben zurückgesetzt werden. */
+export const DEFAULT_COLORS = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v.color])) as Record<SessionType, string>
+const COLORS_KEY = 'ta-colors'
+
+/** Eigene Farben anwenden (aus config.json, lokal zwischengespeichert für schnellen Start). */
+export function applyColors(colors: Partial<Record<SessionType, string>> = {}) {
+  for (const k of Object.keys(TYPES) as SessionType[]) TYPES[k].color = colors[k] ?? DEFAULT_COLORS[k]
+  localStorage.setItem(COLORS_KEY, JSON.stringify(colors))
+}
+try {
+  applyColors(JSON.parse(localStorage.getItem(COLORS_KEY) ?? '{}'))
+} catch {
+  /* ignorieren */
+}
+
 export const typeInfo = (t: SessionType): TypeInfo => TYPES[t] ?? TYPES.other
 
 export const STATUS_LABEL = { planned: 'Geplant', done: 'Erledigt', skipped: 'Ausgelassen' } as const

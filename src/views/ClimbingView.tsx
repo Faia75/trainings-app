@@ -10,17 +10,7 @@ import { useStore } from '../lib/store'
 import { colorRank } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
 import type { ClimbType, Session } from '../lib/types'
-
-const TABS: { key: string; label: string; type?: ClimbType }[] = [
-  { key: 'uebersicht', label: 'Übersicht' },
-  { key: 'finger', label: 'Finger', type: 'finger' },
-  { key: 'board', label: 'Board', type: 'board' },
-  { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
-  { key: 'seil', label: 'Seil', type: 'rope' },
-  { key: 'technik', label: 'Technik', type: 'technique' },
-  { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
-  { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
-]
+import { CLIMB_TABS, SectionNav } from '../components/SectionNav'
 
 export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   const { sessions, ensureRange } = useStore()
@@ -30,17 +20,11 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
     ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
   }, [ensureRange, period])
   const climb = useMemo(() => sessions.filter((s) => s.section === 'climbing'), [sessions])
-  const cur = TABS.find((t) => t.key === tab) ?? TABS[0]
+  const cur = CLIMB_TABS.find((t) => t.key === tab) ?? CLIMB_TABS[0]
 
   return (
     <div className="page">
-      <div className="tabs scroll">
-        {TABS.map((t) => (
-          <button key={t.key} className={t.key === cur.key ? 'on' : ''} onClick={() => go(`klettern/${t.key}`)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SectionNav section="climbing" tab={cur.key} />
       {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} />}
       {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}

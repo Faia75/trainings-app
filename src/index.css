@@ -276,3 +276,9 @@ nav button { padding: 4px 8px; position: relative; }
 .mini-cal i.today { outline: 1.5px solid var(--accent); }
 .type-break { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: .8rem; color: var(--muted); margin-top: 4px; }
 .type-break i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+.color-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.color-row > span:nth-child(2) { flex: 1; }
+.color-swatch { width: 40px; height: 32px; border-radius: 8px; position: relative; overflow: hidden; flex: none; border: 1px solid rgba(255,255,255,.2); }
+.color-swatch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; }
+.color-group { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 2px; }
+.sub-tabs { margin-top: 8px; }
