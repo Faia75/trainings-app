@@ -60,6 +60,7 @@ const emptyDraft = (): Problem => ({ grade: '', sent: true, result: 'top', attem
 export function SessionTracker({ type: initialType }: { type?: string }) {
   const [live, setLive] = useState<Live | null>(load)
   const [ending, setEnding] = useState(false)
+  const [menu, setMenu] = useState(false)
 
   useEffect(() => {
     if (live) localStorage.setItem(KEY, JSON.stringify(live))
@@ -67,12 +68,34 @@ export function SessionTracker({ type: initialType }: { type?: string }) {
   }, [live])
   useWakeLock(!!live)
 
-  if (!live) return <Setup initial={(initialType as LiveType) ?? 'boulder'} onStart={setLive} />
+  if (!live || menu)
+    return (
+      <Setup
+        initial={(initialType as LiveType) ?? 'boulder'}
+        live={live}
+        onResume={() => setMenu(false)}
+        onDiscard={() => (setLive(null), setMenu(false))}
+        onStart={(l) => (setLive(l), setMenu(false))}
+      />
+    )
   if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => setLive(null)} />
-  return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} />
+  return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} onBack={() => setMenu(true)} />
 }
 
-function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => void }) {
+function Setup({
+  initial,
+  onStart,
+  live,
+  onResume,
+  onDiscard,
+}: {
+  initial: LiveType
+  onStart: (l: Live) => void
+  live: Live | null
+  onResume: () => void
+  onDiscard: () => void
+}) {
+  const [campusLive, setCampusLive] = useState(() => !!localStorage.getItem('ta-live-campus'))
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
   const [location, setLocation] = useState(p.location ?? '')
@@ -93,6 +116,22 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
   return (
     <div className="page tracker">
       <h2>Aufzeichnen</h2>
+      {live && (
+        <ResumeCard
+          title={`${typeInfo(live.type).icon} ${typeInfo(live.type).label} läuft`}
+          sub={`${live.problems.length} erfasst · seit ${Math.round((Date.now() - live.startedAt) / 60000)} min`}
+          onResume={onResume}
+          onDiscard={onDiscard}
+        />
+      )}
+      {campusLive && (
+        <ResumeCard
+          title="🪜 Campus-Session läuft"
+          sub="Noch nicht beendet"
+          onResume={() => go('campus')}
+          onDiscard={() => (localStorage.removeItem('ta-live-campus'), setCampusLive(false))}
+        />
+      )}
       <div className="trk-types">
         {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
           <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
@@ -130,7 +169,7 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
           <input value={location} placeholder="z.B. Boulderhalle" onChange={(e) => setLocation(e.target.value)} />
         </label>
       )}
-      <button className="trk-save" onClick={start}>
+      <button className="trk-save" onClick={start} disabled={!!live}>
         ▶ Los geht's
       </button>
       <div className="trk-label" style={{ marginTop: 14 }}>
@@ -164,7 +203,7 @@ function useClock(startedAt: number) {
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 
-function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void }) {
+function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void; onBack: () => void }) {
   const clock = useClock(live.startedAt)
   const [edit, setEdit] = useState<number | null>(null)
   const [showMore, setShowMore] = useState(false)
@@ -217,6 +256,9 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live | null
   return (
     <div className="page tracker">
       <div className="trk-head">
+        <button className="trk-back" onClick={onBack} aria-label="Zurück">
+          ‹
+        </button>
         <b>
           {info.icon} {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
         </b>
@@ -519,5 +561,28 @@ export function SessionSummary({ problems, onlySent = true }: { problems: Proble
         </>
       )}
     </>
+  )
+}
+
+/** Hinweis auf eine laufende Aufzeichnung mit Fortsetzen / Verwerfen (Verwerfen braucht zweiten Tipp). */
+export function ResumeCard({ title, sub, onResume, onDiscard }: { title: string; sub: string; onResume: () => void; onDiscard: () => void }) {
+  const [sure, setSure] = useState(false)
+  return (
+    <div className="resume-card">
+      <div>
+        <b>
+          <i className="live-dot static" /> {title}
+        </b>
+        <span className="sub">{sub}</span>
+      </div>
+      <div className="row2">
+        <button className="btn primary" onClick={onResume}>
+          ▶ Fortsetzen
+        </button>
+        <button className={`btn ${sure ? 'danger' : ''}`} onClick={() => (sure ? onDiscard() : setSure(true))}>
+          {sure ? 'Wirklich verwerfen?' : 'Verwerfen'}
+        </button>
+      </div>
+    </div>
   )
 }

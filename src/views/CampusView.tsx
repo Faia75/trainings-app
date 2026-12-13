@@ -159,6 +159,9 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
   return (
     <div className="page tracker">
       <div className="trk-head">
+        <button className="trk-back" onClick={() => go('tracker')} aria-label="Zurück">
+          ‹
+        </button>
         <b>🪜 {r ? r.name : 'Campusboard'}</b>
         <span className="muted">Gesamt {clock}</span>
       </div>
