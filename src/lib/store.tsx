@@ -24,6 +24,7 @@ interface StoreValue {
   config: AppConfig
   ensureRange: (from: string, to: string) => Promise<void>
   save: (s: Session, previous?: Session) => Promise<void>
+  saveMany: (list: Session[], message: string) => Promise<void>
   remove: (s: Session) => Promise<void>
   reload: () => Promise<void>
   get: (id: string) => Session | undefined
@@ -161,6 +162,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [mutate],
   )
 
+  /** Viele Einheiten auf einmal (ein Commit pro Monat), z.B. neuen Trainingsblock anlegen. */
+  const saveMany = useCallback(
+    async (list: Session[], message: string) => {
+      const byMonth = new Map<string, Session[]>()
+      for (const s of list) byMonth.set(monthKey(s.date), [...(byMonth.get(monthKey(s.date)) ?? []), s])
+      for (const [m, items] of byMonth) {
+        await mutate(
+          m,
+          (l) => {
+            const ids = new Set(items.map((x) => x.id))
+            return [...l.filter((x) => !ids.has(x.id)), ...items].sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
+          },
+          message,
+        )
+      }
+    },
+    [mutate],
+  )
+
   const remove = useCallback(
     async (s: Session) => {
       await mutate(monthKey(s.date), (l) => l.filter((x) => x.id !== s.id), `Lösche ${s.date} ${s.title}`)
@@ -188,7 +208,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const get = useCallback((id: string) => sessions.find((s) => s.id === id), [sessions])
 
-  const value: StoreValue = { backend, sessions, loading, error, config, ensureRange, save, remove, reload, get, saveConfig }
+  const value: StoreValue = { backend, sessions, loading, error, config, ensureRange, save, saveMany, remove, reload, get, saveConfig }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

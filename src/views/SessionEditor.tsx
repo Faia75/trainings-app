@@ -21,7 +21,7 @@ export const emptyBlock = (): FingerBlock => ({
   setRestSec: 0,
 })
 
-export function SessionEditor({ id, date, type }: { id?: string; date?: string; type?: SessionType }) {
+export function SessionEditor({ id, date, type, plan }: { id?: string; date?: string; type?: SessionType; plan?: string }) {
   const { get, save } = useStore()
   const existing = id ? get(id) : undefined
   const initType: SessionType = existing?.type ?? type ?? 'boulder'
@@ -32,9 +32,10 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
         date: date ?? today(),
         section: typeInfo(initType).section,
         type: initType,
-        status: (date ?? today()) > today() ? 'planned' : 'done',
+        status: plan || (date ?? today()) > today() ? 'planned' : 'done',
         title: typeInfo(initType).label,
         source: 'app',
+        ...(plan ? { planId: plan } : {}),
       },
   )
   const [busy, setBusy] = useState(false)

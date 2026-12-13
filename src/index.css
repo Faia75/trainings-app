@@ -353,3 +353,51 @@ nav button { padding: 4px 8px; position: relative; }
 .trk-head b { flex: 1; }
 .resume-card { display: flex; flex-direction: column; gap: 10px; background: #3b0d0d; border: 1px solid #ef4444; border-radius: 14px; padding: 12px; }
 .live-dot.static { position: static; display: inline-block; vertical-align: 1px; }
+
+/* ---------- Planung ---------- */
+.plan { --plan-done: #22c55e; --plan-todo: #334155; }
+.small { font-size: .8rem; }
+.plan-title { display: flex; align-items: flex-start; gap: 6px; }
+.plan-tl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 18px; }
+.plan-w { position: relative; height: 32px; border-radius: 7px; border: 0; background: var(--plan-todo); color: var(--text); font-size: .8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.plan-w.deload { background: repeating-linear-gradient(45deg, #1e3a5f, #1e3a5f 5px, #23476f 5px, #23476f 10px); color: #93c5fd; }
+.plan-w.past { background: var(--plan-done); color: #05230f; }
+.plan-w.cur { outline: 2px solid #fff; }
+.plan-w.sel:not(.cur) { outline: 2px solid #64748b; }
+.plan-now { position: absolute; top: -15px; font-size: .65rem; color: #fff; font-weight: 600; white-space: nowrap; }
+.plan-bars { display: flex; align-items: flex-end; gap: 12px; height: 70px; margin-top: 10px; padding: 0 6px; }
+.plan-bar { flex: 1; display: flex; align-items: flex-end; gap: 3px; height: 100%; }
+.plan-bar i { flex: 1; border-radius: 3px 3px 0 0; min-height: 1px; }
+.plan-bar i.p { background: var(--plan-todo); border: 1px dashed #64748b; }
+.plan-bar i.p.deload { background: #1e3a5f; border-color: #3b82f6; }
+.plan-bar i.d { background: var(--plan-done); }
+.plan-leg { display: flex; gap: 12px; font-size: .7rem; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+.plan-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+.plan-leg i.p { background: var(--plan-todo); border: 1px dashed #64748b; }
+.plan-leg i.d { background: var(--plan-done); }
+.plan-kpi { display: flex; justify-content: space-between; font-size: .82rem; margin-top: 6px; }
+.plan-kpi b { font-size: 1rem; }
+.plan-row { padding: 4px 0; }
+.plan-row-t { display: flex; justify-content: space-between; font-size: .82rem; }
+.plan-mini { position: relative; height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; margin-top: 3px; }
+.plan-mini i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.plan-focus { margin: 6px 0 0 18px; padding: 0; font-size: .85rem; line-height: 1.5; }
+.plan-deload { border-color: #3b82f6; }
+.pill.deload { background: #1e3a8a; color: #bfdbfe; }
+.plan-warn summary { cursor: pointer; font-weight: 600; color: #fbbf24; }
+.plan-warn p { margin: 8px 0; }
+.plan-wk { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; }
+.plan-day { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.plan-d { width: 34px; flex: 0 0 34px; color: var(--muted); font-weight: 600; font-size: .85rem; display: flex; flex-direction: column; }
+.plan-d small { font-weight: 400; font-size: .68rem; }
+.plan-day.today .plan-d { color: #f59e0b; }
+.plan-ses { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.plan-s { text-align: left; border: 0; border-left: 3px solid; padding: 5px 8px; background: var(--card); border-radius: 6px; color: var(--text); display: flex; flex-direction: column; gap: 1px; }
+.plan-s.missed { opacity: .6; }
+.plan-s.extra { background: none; border-left-style: dashed; }
+.plan-s-t { display: flex; justify-content: space-between; gap: 6px; font-size: .85rem; }
+.plan-s-d { font-size: .74rem; color: var(--muted); }
+.plan-st { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.plan-st.done, .plan-st.extra { color: #22c55e; font-weight: 700; }
+.plan-st.missed { color: #ef4444; font-weight: 700; }
+.plan-add { align-self: flex-start; background: none; border: 1px dashed var(--line); color: var(--muted); border-radius: 6px; padding: 0 10px; font-size: .9rem; }

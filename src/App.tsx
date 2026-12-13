@@ -13,14 +13,16 @@ import { SessionDetail } from './views/SessionDetail'
 import { SessionEditor } from './views/SessionEditor'
 import { SessionTracker } from './views/SessionTracker'
 import { SettingsView } from './views/SettingsView'
+import { PlanView } from './views/PlanView'
 import type { SessionType } from './lib/types'
 
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
+  { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'hangtimer'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
-const TOP = ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard']
+const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -55,6 +57,9 @@ export default function App() {
     case 'ausdauer':
       view = <EnduranceView sport={a} />
       break
+    case 'planung':
+      view = <PlanView edit={a} />
+      break
     case 'einstellungen':
       view = <SettingsView />
       break
@@ -62,7 +67,7 @@ export default function App() {
       view = <SessionDetail id={a} />
       break
     case 'neu':
-      view = <SessionEditor key={query.toString()} date={query.get('date') ?? undefined} type={(query.get('type') as SessionType) ?? undefined} />
+      view = <SessionEditor key={query.toString()} date={query.get('date') ?? undefined} type={(query.get('type') as SessionType) ?? undefined} plan={query.get('plan') ?? undefined} />
       break
     case 'bearbeiten':
       view = <SessionEditor key={a} id={a} />

@@ -157,6 +157,7 @@ export interface Session {
   intensity?: Intensity
   notes?: string
   planName?: string // Name des Plans, aus dem die Einheit stammt
+  planId?: string // id des Trainingsblocks (config.json planBlocks)
   source?: 'app' | 'claude' | 'strava'
   location?: string
   finger?: { blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
@@ -175,6 +176,18 @@ export interface AppConfig {
   groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht
   campusRoutines?: CampusRoutine[]
   hangRoutines?: HangRoutine[]
+  planBlocks?: PlanBlock[]
+}
+
+/** 4-Wochen-Block: 3 Wochen Aufbau, dann Deload. Einheiten liegen in sessions/ mit planId. */
+export interface PlanBlock {
+  id: string
+  name: string // z.B. "Block 1 · Grundlage & Finger"
+  start: string // Montag, YYYY-MM-DD
+  goal?: string
+  focus?: string[] // Schwerpunkte, je eine Zeile
+  deloadWeek?: number // 0-basiert, Standard 3 (vierte Woche); kleiner = Deload vorgezogen
+  weekNotes?: string[] // Notiz pro Woche
 }
 
 /** Gruppen für die Alle-Ansicht. */
