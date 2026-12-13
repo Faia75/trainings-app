@@ -12,6 +12,7 @@ export type ClimbType =
   | 'mobility' // Mobilität, Prävention, Physio-Übungen
   | 'rope' // Seilklettern
   | 'strength' // Kraft / Antagonisten / Rumpf
+  | 'rehab' // Knie-Rehab: Physio, Blackroll, Reha-Übungen
 
 export type EnduranceType =
   | 'ride' // Rennrad / Velo

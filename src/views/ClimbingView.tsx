@@ -15,6 +15,7 @@ const TABS: { key: string; label: string; type?: ClimbType }[] = [
   { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
   { key: 'technik', label: 'Technik', type: 'technique' },
   { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
+  { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
 ]
 
 export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
@@ -37,7 +38,7 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
       {cur.key === 'uebersicht' && <Overview list={climb} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
       {(cur.type === 'board' || cur.type === 'boulder') && <ProblemTab type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
-      {(cur.type === 'technique' || cur.type === 'mobility') && <TypeList type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {(cur.type === 'technique' || cur.type === 'mobility' || cur.type === 'rehab') && <TypeList type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
     </div>
   )
 }

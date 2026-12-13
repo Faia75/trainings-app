@@ -15,6 +15,7 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   mobility: { label: 'Mobilität', color: '#10b981', section: 'climbing', icon: '🧘' },
   rope: { label: 'Seilklettern', color: '#f97316', section: 'climbing', icon: '🪢' },
   strength: { label: 'Kraft', color: '#94a3b8', section: 'climbing', icon: '🏋️' },
+  rehab: { label: 'Knie-Rehab', color: '#ec4899', section: 'climbing', icon: '🦵' },
   ride: { label: 'Rennrad', color: '#06b6d4', section: 'endurance', icon: '🚴' },
   run: { label: 'Laufen', color: '#84cc16', section: 'endurance', icon: '🏃' },
   xcski: { label: 'Langlauf', color: '#6366f1', section: 'endurance', icon: '⛷️' },
@@ -23,7 +24,7 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   other: { label: 'Sonstiges', color: '#78716c', section: 'endurance', icon: '•' },
 }
 
-export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'technique', 'mobility', 'rope', 'strength']
+export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'technique', 'mobility', 'rope', 'strength', 'rehab']
 export const ENDURANCE_TYPES: EnduranceType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'other']
 
 export const typeInfo = (t: SessionType): TypeInfo => TYPES[t] ?? TYPES.other

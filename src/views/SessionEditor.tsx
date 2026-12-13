@@ -69,7 +69,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
   const t = s.type
   const showFinger = t === 'finger' || !!s.finger
   const showProblems = t === 'board' || t === 'boulder' || !!s.problems
-  const showExercises = ['technique', 'mobility', 'strength', 'rope'].includes(t) || !!s.exercises
+  const showExercises = ['technique', 'mobility', 'strength', 'rope', 'rehab'].includes(t) || !!s.exercises
 
   return (
     <div className="page form">
