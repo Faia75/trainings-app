@@ -47,7 +47,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
           rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
-          series={ENDURANCE_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
+          series={[...ENDURANCE_TYPES, 'strength' as const].map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
         />
       </section>
 

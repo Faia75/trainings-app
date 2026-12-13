@@ -119,14 +119,20 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
         ▶ Los geht's
       </button>
       <div className="trk-label" style={{ marginTop: 14 }}>
-        Fingertraining mit Tindeq
+        Kraft & Fingertraining
       </div>
-      <div className="row2">
-        <button className="btn" onClick={() => go('neu?type=finger')}>
-          ✋ Einheit aus Vorlage
+      <div className="trk-types">
+        <button style={{ '--c': typeInfo('campus').color } as React.CSSProperties} onClick={() => go('campus')}>
+          <span>🪜</span>
+          Campus
         </button>
-        <button className="btn" onClick={() => go('messen')}>
-          📈 Kraft messen
+        <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('hangboard')}>
+          <span>✋</span>
+          Hangboard
+        </button>
+        <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('messen')}>
+          <span>📈</span>
+          Kraft messen
         </button>
       </div>
     </div>

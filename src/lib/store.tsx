@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, createBackend, type Backend } from './backend'
 import { monthKey, monthsBetween } from './dates'
-import { TYPES, applyColors } from './categories'
+import { TYPES, applyColors, applyGroupColors } from './categories'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
 // Ablage im Daten-Repo:
@@ -67,7 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (dir: Dir, month: string) => {
       const r = await backend.read<Session[]>(`${dir}/${month}.json`)
       // Bereich immer aus der Kategorie ableiten (z.B. Mobilität gehört seit 13.12. zu "Mobilität & Physio")
-      const fix = (l: Session[]) => l.map((s) => (TYPES[s.type] && TYPES[s.type].section !== s.section ? { ...s, section: TYPES[s.type].section } : s))
+      const fix = (l: Session[]) => l.map((s) => (TYPES[s.type] && s.type !== 'strength' && TYPES[s.type].section !== s.section ? { ...s, section: TYPES[s.type].section } : s))
       setMonth(dir, month, r ? { data: fix(r.data), sha: r.sha } : { data: [] })
     },
     [backend],
@@ -106,6 +106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then((r) => {
         if (r) {
           applyColors(r.data.colors)
+          applyGroupColors(r.data.groupColors)
           setConfig({ ...DEFAULT_CONFIG, ...r.data })
           configSha.current = r.sha
         }
@@ -171,6 +172,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (c: AppConfig) => {
       configSha.current = await backend.write('config.json', c, 'Einstellungen', configSha.current)
       applyColors(c.colors)
+      applyGroupColors(c.groupColors)
       setConfig(c)
     },
     [backend],

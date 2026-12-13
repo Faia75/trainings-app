@@ -58,6 +58,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
       if (clean.finger && clean.finger.blocks.length === 0 && !clean.finger.results?.length) delete clean.finger
       if (clean.problems?.length === 0) delete clean.problems
       if (clean.exercises?.length === 0) delete clean.exercises
+      if (clean.interval === undefined) delete clean.interval
       await save(clean, existing)
       go(`s/${encodeURIComponent(clean.id)}`)
     } catch (e) {
@@ -88,6 +89,31 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
           </button>
         ))}
       </div>
+
+      {t === 'strength' && (
+        <>
+          <label>Zählt zu</label>
+          <div className="seg">
+            {(['climbing', 'endurance'] as Section[]).map((x) => (
+              <button key={x} className={s.section === x ? 'on' : ''} onClick={() => set('section', x)}>
+                {x === 'climbing' ? 'Klettern' : 'Ausdauer'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {s.section === 'endurance' && t !== 'strength' && (
+        <>
+          <label>Intervall-Einheit (rot mit Power-Symbol)</label>
+          <div className="seg">
+            {([undefined, true, false] as (boolean | undefined)[]).map((x) => (
+              <button key={String(x)} className={s.interval === x ? 'on' : ''} onClick={() => set('interval', x)}>
+                {x === undefined ? 'Automatisch' : x ? 'Ja' : 'Nein'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <label>
         Titel
@@ -187,7 +213,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
 
 const num = (v: string) => (v === '' ? undefined : Number(v))
 
-function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void }) {
+export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void }) {
   const upd = (i: number, p: Partial<FingerBlock>) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...p } : b)))
   return (
     <section>

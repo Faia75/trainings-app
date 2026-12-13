@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Legend } from '../components/Charts'
-import { typeInfo, typesOf } from '../lib/categories'
+import { GROUPS, INTERVAL_COLOR, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
 import { SectionNav, loadSection, type SectionFilter } from '../components/SectionNav'
 import { useStore } from '../lib/store'
-import type { Session } from '../lib/types'
+import type { Group, Session } from '../lib/types'
 
 type Filter = SectionFilter
 
@@ -70,6 +70,8 @@ export function CalendarView() {
 
   const legendTypes = typesOf(filter)
   const present = new Set(inPeriod.map((s) => s.type))
+  const presentGroups = new Set(inPeriod.map((s) => groupOf(s)))
+  const hasInterval = inPeriod.some(isInterval)
 
   const jump = (n: number) => {
     const s = periodShift(period, start, n)
@@ -108,8 +110,10 @@ export function CalendarView() {
                 <span className="num">{fromISO(d).getDate()}</span>
                 <span className="chips">
                   {list.slice(0, 4).map((s) => (
-                    <span key={s.id} className={`chip ${s.status}`} style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} title={s.title}>
-                      <span className="chip-label">{typeInfo(s.type).label}</span>
+                    <span key={s.id} className={`chip ${s.status}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
+                      <span className="chip-label">
+                        {filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}
+                      </span>
                     </span>
                   ))}
                   {list.length > 4 && <span className="more">+{list.length - 4}</span>}
@@ -134,7 +138,7 @@ export function CalendarView() {
                   </button>
                 </div>
                 {list.map((s) => (
-                  <SessionCard key={s.id} s={s} />
+                  <SessionCard key={s.id} s={s} mode={filter} />
                 ))}
               </div>
             )
@@ -166,7 +170,7 @@ export function CalendarView() {
                     const doneList = list.filter((s) => s.status === 'done').sort((a, b) => (b.durationMin ?? 0) - (a.durationMin ?? 0))
                     const main = doneList[0] ?? list[0]
                     // Mehrere Einheiten: Kästchen in gleich breite Streifen teilen (max. 3, längste zuerst)
-                    const cols = [...new Set(doneList.map((s) => typeInfo(s.type).color))].slice(0, 3)
+                    const cols = [...new Set(doneList.map((s) => sessionColor(s, filter)))].slice(0, 3)
                     const bg =
                       cols.length > 1
                         ? `linear-gradient(90deg, ${cols.map((c, i) => `${c} ${(i * 100) / cols.length}% ${((i + 1) * 100) / cols.length}%`).join(', ')})`
@@ -175,7 +179,7 @@ export function CalendarView() {
                       <i
                         key={d}
                         className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''}`}
-                        style={main ? ({ '--c': typeInfo(main.type).color, ...(bg ? { background: bg } : {}) } as React.CSSProperties) : undefined}
+                        style={main ? ({ '--c': sessionColor(main, filter), ...(bg ? { background: bg } : {}) } as React.CSSProperties) : undefined}
                         data-on={main ? '1' : undefined}
                         onClick={() => {
                           setSelected(d)
@@ -191,7 +195,14 @@ export function CalendarView() {
         </div>
       )}
 
-      <Legend series={legendTypes.filter((t) => present.has(t)).map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))} />
+      <Legend
+        series={[
+          ...(filter === 'all'
+            ? GROUPS.filter((g) => presentGroups.has(g.key)).map((g) => ({ key: g.key, label: g.label, color: groupColor(g.key) }))
+            : legendTypes.filter((t) => present.has(t)).map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))),
+          ...(hasInterval ? [{ key: 'iv', label: 'Intervall (rot, mit Power-Symbol)', color: INTERVAL_COLOR }] : []),
+        ]}
+      />
       <p className="hint">
         {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
       </p>
@@ -204,7 +215,7 @@ export function CalendarView() {
               + Einheit
             </button>
           </div>
-          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} />) : <p className="muted">Nichts eingetragen.</p>}
+          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} />) : <p className="muted">Nichts eingetragen.</p>}
         </>
       )}
 
@@ -220,24 +231,29 @@ export function CalendarView() {
             Noch geplant: {planned.length}, {fmtDuration(sum(planned))}
           </span>
         )}
-        <TypeBreakdown list={done} />
+        <TypeBreakdown list={done} byGroup={filter === 'all'} />
       </div>
     </div>
   )
 }
 
 /** Stunden je Kategorie im Zeitraum. */
-function TypeBreakdown({ list }: { list: Session[] }) {
+function TypeBreakdown({ list, byGroup }: { list: Session[]; byGroup?: boolean }) {
   const by = new Map<string, number>()
-  for (const s of list) by.set(s.type, (by.get(s.type) ?? 0) + (s.durationMin ?? 0))
+  for (const s of list) {
+    const k = byGroup ? groupOf(s) : s.type
+    by.set(k, (by.get(k) ?? 0) + (s.durationMin ?? 0))
+  }
+  const info = (k: string) =>
+    byGroup ? { color: groupColor(k as Group), label: groupLabel(k as Group) } : { color: typeInfo(k as Session['type']).color, label: typeInfo(k as Session['type']).label }
   const rows = [...by.entries()].sort((a, b) => b[1] - a[1])
   if (rows.length < 2) return null
   return (
     <span className="type-break">
       {rows.map(([t, m]) => (
         <span key={t}>
-          <i style={{ background: typeInfo(t as Session['type']).color }} />
-          {typeInfo(t as Session['type']).label} {fmtDuration(m)}
+          <i style={{ background: info(t).color }} />
+          {info(t).label} {fmtDuration(m)}
         </span>
       ))}
     </span>

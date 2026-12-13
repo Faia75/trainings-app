@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
-import type { Session, SessionType } from '../lib/types'
-import { CLIMB_TYPES, DEFAULT_COLORS, ENDURANCE_TYPES, HEALTH_TYPES, typeInfo } from '../lib/categories'
+import type { Group, Session, SessionType } from '../lib/types'
+import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, INTERVAL_COLOR, groupColor, typeInfo } from '../lib/categories'
 
 export function SettingsView() {
   const { backend, config, saveConfig, sessions, save } = useStore()
@@ -135,13 +135,29 @@ export function SettingsView() {
 function ColorSettings() {
   const { config, saveConfig } = useStore()
   const [busy, setBusy] = useState<string | null>(null)
-  const [preview, setPreview] = useState<Partial<Record<SessionType, string>>>({})
+  const [preview, setPreview] = useState<Record<string, string>>({})
   const timer = useRef<number | undefined>(undefined)
   // Farbwähler feuert beim Ziehen laufend: erst nach kurzer Pause speichern
   const pick = (t: SessionType, color: string) => {
     setPreview((p) => ({ ...p, [t]: color }))
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => set(t, color).then(() => setPreview({})), 700)
+  }
+  const pickGroup = (g: Group, color: string) => {
+    setPreview((p) => ({ ...p, ['g:' + g]: color }))
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setGroup(g, color).then(() => setPreview({})), 700)
+  }
+  const setGroup = async (g: Group, color: string | undefined) => {
+    setBusy('g:' + g)
+    const groupColors = { ...config.groupColors }
+    if (!color || color.toLowerCase() === DEFAULT_GROUP_COLORS[g]) delete groupColors[g]
+    else groupColors[g] = color
+    try {
+      await saveConfig({ ...config, groupColors })
+    } finally {
+      setBusy(null)
+    }
   }
   const set = async (t: SessionType, color: string | undefined) => {
     setBusy(t)
@@ -176,6 +192,29 @@ function ColorSettings() {
     <section>
       <h3>Farben der Kategorien</h3>
       <p className="hint">Farbfeld antippen und neue Farbe wählen. Gilt auf allen Geräten.</p>
+      <div className="color-group">Alle-Ansicht (Gruppen)</div>
+      {GROUPS.map((g) => {
+        const custom = !!config.groupColors?.[g.key]
+        return (
+          <div key={g.key} className="color-row">
+            <label className="color-swatch" style={{ background: preview['g:' + g.key] ?? groupColor(g.key) }}>
+              <input type="color" value={preview['g:' + g.key] ?? groupColor(g.key)} onChange={(e) => pickGroup(g.key, e.target.value)} aria-label={`Farbe ${g.label}`} />
+            </label>
+            <span>
+              {g.icon} {g.label}
+            </span>
+            {busy === 'g:' + g.key ? <span className="spinner" /> : custom && (
+              <button className="btn small" onClick={() => setGroup(g.key, undefined)}>
+                Standard
+              </button>
+            )}
+          </div>
+        )
+      })}
+      <div className="color-row">
+        <span className="color-swatch" style={{ background: INTERVAL_COLOR }} />
+        <span>Intervall (Ausdauer, fix rot)</span>
+      </div>
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Ausdauer</div>

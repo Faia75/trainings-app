@@ -1,0 +1,534 @@
+import { useEffect, useRef, useState } from 'react'
+import { fmtDuration } from '../lib/dates'
+import { beep, useWakeLock } from '../lib/progressor'
+import { go } from '../lib/router'
+import { newId, useStore } from '../lib/store'
+import type { CampusEntry, CampusItem, CampusRoutine, CampusStyle, Session } from '../lib/types'
+
+// Campusboard: frei erfassen oder gespeicherte Routinen Satz für Satz mit Pausentimer durchgehen.
+
+const STYLES: { key: CampusStyle; label: string }[] = [
+  { key: 'ladder', label: 'Ladder' },
+  { key: 'double', label: 'Doubles' },
+  { key: 'bump', label: 'Bumps' },
+  { key: 'max', label: 'Max-Reach' },
+  { key: 'other', label: 'Andere' },
+]
+const styleLabel = (k: CampusStyle) => STYLES.find((s) => s.key === k)?.label ?? k
+const PRESETS = ['1-2-3-4-5', '1-3-5', '1-4-7', '1-5-9', '1-3-5-7', '1-4-6-8']
+const RUNGS = 9
+export const seqText = (seq: number[]) => seq.join('-')
+const parseSeq = (t: string) =>
+  t
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map(Number)
+    .filter((n) => n > 0 && n < 30)
+
+interface Live {
+  startedAt: number
+  routine?: CampusRoutine
+  item: number // aktuelle Übung der Routine
+  set: number // aktueller Satz (0-basiert)
+  restUntil?: number
+  entries: CampusEntry[]
+  draft: CampusEntry
+}
+const KEY = 'ta-live-campus'
+const loadLive = (): Live | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+const emptyDraft = (): CampusEntry => ({ seq: [], style: 'ladder', lead: 'R', reps: 1, ok: true })
+const leadFor = (it: CampusItem, set: number): 'L' | 'R' => (it.lead === 'alt' ? (set % 2 === 0 ? 'R' : 'L') : it.lead)
+
+export function CampusView({ sub, id }: { sub?: string; id?: string }) {
+  const { config } = useStore()
+  const [live, setLive] = useState<Live | null>(loadLive)
+  const [ending, setEnding] = useState(false)
+  useEffect(() => {
+    if (live) localStorage.setItem(KEY, JSON.stringify(live))
+    else localStorage.removeItem(KEY)
+  }, [live])
+  useWakeLock(!!live)
+
+  if (sub === 'routine') return <RoutineEditor key={id} routine={(config.campusRoutines ?? []).find((r) => r.id === id)} />
+  if (!live) return <Setup onStart={(routine) => setLive({ startedAt: Date.now(), routine, item: 0, set: 0, entries: [], draft: emptyDraft() })} />
+  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => setLive(null)} />
+  return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} />
+}
+
+function Setup({ onStart }: { onStart: (r?: CampusRoutine) => void }) {
+  const { config } = useStore()
+  const list = config.campusRoutines ?? []
+  return (
+    <div className="page tracker">
+      <h2>🪜 Campusboard</h2>
+      <button className="trk-save" onClick={() => onStart()}>
+        ▶ Freie Session
+      </button>
+      <div className="trk-label">Meine Routinen</div>
+      {list.length === 0 && <p className="muted">Noch keine Routinen. Lege eine an, oder speichere eine freie Session am Ende als Routine.</p>}
+      {list.map((r) => (
+        <div key={r.id} className="card routine">
+          <div className="routine-main">
+            <b>{r.name}</b>
+            <span className="sub">{r.items.map((it) => `${seqText(it.seq)} ${it.sets}×${it.reps}`).join(' · ')}</span>
+          </div>
+          <div className="routine-actions">
+            <button className="btn primary" onClick={() => onStart(r)}>
+              ▶ Start
+            </button>
+            <button className="btn" onClick={() => go(`campus/routine/${r.id}`)}>
+              ✎
+            </button>
+          </div>
+        </div>
+      ))}
+      <button className="btn" onClick={() => go('campus/routine/neu')}>
+        + Neue Routine
+      </button>
+      <p className="hint">
+        Tipp aus Physio-Sicht: Campus nur ausgeruht, gut aufgewärmt und nicht häufiger als 1–2× pro Woche. Bei Schmerzen in Fingern oder Ellbogen sofort aufhören.
+      </p>
+    </div>
+  )
+}
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    const t = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [active])
+  return now
+}
+
+function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => void; onEnd: () => void }) {
+  const now = useNow(true)
+  const el = Math.max(0, Math.floor((now - live.startedAt) / 1000))
+  const clock = `${Math.floor(el / 3600)}:${String(Math.floor(el / 60) % 60).padStart(2, '0')}:${String(el % 60).padStart(2, '0')}`
+  const r = live.routine
+  const it = r?.items[live.item]
+  const restLeft = live.restUntil ? Math.ceil((live.restUntil - now) / 1000) : 0
+  const beeped = useRef(-1)
+
+  // Countdown-Töne in den letzten 3 Sekunden der Pause
+  useEffect(() => {
+    if (!live.restUntil) return
+    if (restLeft <= 3 && restLeft >= 0 && beeped.current !== restLeft) {
+      beeped.current = restLeft
+      beep(restLeft === 0 ? 880 : 600, restLeft === 0 ? 350 : 120)
+    }
+    if (restLeft <= 0) setLive({ ...live, restUntil: undefined })
+  }, [restLeft, live, setLive])
+
+  const logRoutineSet = (ok: boolean) => {
+    if (!it) return
+    const entry: CampusEntry = { seq: it.seq, style: it.style, lead: leadFor(it, live.set), reps: it.reps, ok }
+    let item = live.item
+    let set = live.set + 1
+    if (set >= it.sets) {
+      item += 1
+      set = 0
+    }
+    const done = !r || item >= r.items.length
+    const rest = done ? 0 : it.restSec
+    setLive({ ...live, entries: [entry, ...live.entries], item, set, restUntil: rest ? Date.now() + rest * 1000 : undefined })
+  }
+  const skipItem = () => setLive({ ...live, item: live.item + 1, set: 0, restUntil: undefined })
+
+  const d = live.draft
+  const setDraft = (p: Partial<CampusEntry>) => setLive({ ...live, draft: { ...d, ...p } })
+  const saveFree = () => {
+    if (!d.seq.length) return
+    setLive({ ...live, entries: [{ ...d }, ...live.entries], draft: { ...d, ok: true } })
+  }
+  const again = (i: number) => setLive({ ...live, entries: [{ ...live.entries[i] }, ...live.entries] })
+  const del = (i: number) => setLive({ ...live, entries: live.entries.filter((_, j) => j !== i) })
+  const routineDone = r && live.item >= r.items.length
+
+  return (
+    <div className="page tracker">
+      <div className="trk-head">
+        <b>🪜 {r ? r.name : 'Campusboard'}</b>
+        <span className="trk-clock">⏱ {clock}</span>
+      </div>
+
+      {live.restUntil && restLeft > 0 && (
+        <div className="campus-rest" onClick={() => setLive({ ...live, restUntil: undefined })}>
+          <span>Pause</span>
+          <b>
+            {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
+          </b>
+          <span className="muted">antippen zum Überspringen</span>
+        </div>
+      )}
+
+      {r && it && !live.restUntil && (
+        <div className="campus-item">
+          <span className="muted">
+            Übung {live.item + 1}/{r.items.length} · Satz {live.set + 1}/{it.sets}
+          </span>
+          <b className="campus-seq">{it.seq.join(' → ')}</b>
+          <span>
+            {styleLabel(it.style)} · {it.reps}× · Start <b>{leadFor(it, live.set) === 'L' ? 'links' : 'rechts'}</b>
+            {it.note ? ` · ${it.note}` : ''}
+          </span>
+          <RungLadder highlight={it.seq} />
+          <div className="trk-results" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button style={{ background: '#22c55e', color: '#05230f' }} onClick={() => logRoutineSet(true)}>
+              ✓ Geschafft
+            </button>
+            <button style={{ background: '#475569', color: '#fff' }} onClick={() => logRoutineSet(false)}>
+              ✗ Nicht sauber
+            </button>
+          </div>
+          <button className="btn small" onClick={skipItem}>
+            Übung überspringen ⏭
+          </button>
+        </div>
+      )}
+      {routineDone && <p className="campus-done">Routine fertig 💪 Du kannst noch frei weiter erfassen oder die Session beenden.</p>}
+
+      {(!r || routineDone) && (
+        <>
+          <div className="trk-label">Sprossen antippen (Reihenfolge)</div>
+          <div className="campus-pad">
+            {Array.from({ length: RUNGS }, (_, i) => RUNGS - i).map((n) => (
+              <button key={n} className={d.seq.includes(n) ? 'on' : ''} onClick={() => setDraft({ seq: [...d.seq, n] })}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="campus-seqbar">
+            <b>{d.seq.length ? d.seq.join(' → ') : '–'}</b>
+            <button className="btn small" onClick={() => setDraft({ seq: d.seq.slice(0, -1) })} disabled={!d.seq.length}>
+              ⌫
+            </button>
+            <button className="btn small" onClick={() => setDraft({ seq: [] })} disabled={!d.seq.length}>
+              ✕
+            </button>
+          </div>
+          <div className="trk-chips">
+            {PRESETS.map((p) => (
+              <button key={p} className={seqText(d.seq) === p ? 'on' : ''} onClick={() => setDraft({ seq: parseSeq(p) })}>
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="trk-chips wrap">
+            {STYLES.map((s) => (
+              <button key={s.key} className={d.style === s.key ? 'on' : ''} onClick={() => setDraft({ style: s.key })}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="seg">
+            <button className={d.lead === 'L' ? 'on' : ''} onClick={() => setDraft({ lead: 'L' })}>
+              Start links
+            </button>
+            <button className={d.lead === 'R' ? 'on' : ''} onClick={() => setDraft({ lead: 'R' })}>
+              Start rechts
+            </button>
+          </div>
+          <div className="trk-att">
+            <button onClick={() => setDraft({ reps: Math.max(1, d.reps - 1) })}>−</button>
+            <div>
+              <b>{d.reps}</b>
+              <span>Wiederholungen</span>
+            </div>
+            <button onClick={() => setDraft({ reps: d.reps + 1 })}>+</button>
+          </div>
+          <div className="trk-results" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button className={d.ok ? 'sel' : ''} style={{ background: '#22c55e', color: '#05230f' }} onClick={() => setDraft({ ok: true })}>
+              ✓ Geschafft
+            </button>
+            <button className={!d.ok ? 'sel' : ''} style={{ background: '#475569', color: '#fff' }} onClick={() => setDraft({ ok: false })}>
+              ✗ Nicht sauber
+            </button>
+          </div>
+          <button className="trk-save" disabled={!d.seq.length} onClick={saveFree}>
+            + Speichern
+          </button>
+        </>
+      )}
+
+      <div className="trk-label">
+        Heute · {live.entries.length} Sätze · {live.entries.filter((e) => e.ok).length} sauber
+      </div>
+      {live.entries.map((e, i) => (
+        <CampusRow key={i} e={e} onAgain={() => again(i)} onDelete={() => del(i)} />
+      ))}
+      <button className="btn trk-end" onClick={onEnd}>
+        ■ Session beenden
+      </button>
+    </div>
+  )
+}
+
+/** Sprossen-Leiter von oben nach unten, die Zielsprossen hervorgehoben. */
+function RungLadder({ highlight }: { highlight: number[] }) {
+  return (
+    <div className="campus-ladder">
+      {Array.from({ length: RUNGS }, (_, i) => RUNGS - i).map((n) => {
+        const idx = highlight.indexOf(n)
+        return (
+          <div key={n} className={idx >= 0 ? 'on' : ''}>
+            <span>{n}</span>
+            <i />
+            {idx >= 0 && <em>{idx + 1}.</em>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function CampusRow({ e, onAgain, onDelete }: { e: CampusEntry; onAgain?: () => void; onDelete?: () => void }) {
+  return (
+    <div className="trk-row">
+      <span className="dot" style={{ background: e.ok ? '#22c55e' : '#475569' }} />
+      <span className="trk-row-main">
+        <b>{e.seq.join('-')}</b>
+        <span className="sub">
+          {styleLabel(e.style)} · {e.reps}× · Start {e.lead === 'L' ? 'links' : 'rechts'}
+          {e.note ? ` · ${e.note}` : ''}
+        </span>
+      </span>
+      <span className="trk-res" style={{ color: e.ok ? '#22c55e' : 'var(--muted)' }}>
+        {e.ok ? '✓' : '✗'}
+      </span>
+      {onAgain && (
+        <button className="icon trk-again" onClick={onAgain} aria-label="Nochmal">
+          ↻
+        </button>
+      )}
+      {onDelete && (
+        <button className="icon trk-again" onClick={onDelete} aria-label="Löschen">
+          ✕
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
+  const { save, config, saveConfig } = useStore()
+  const [rpe, setRpe] = useState(8)
+  const [notes, setNotes] = useState('')
+  const [asRoutine, setAsRoutine] = useState(false)
+  const [rName, setRName] = useState('Meine Campus-Routine')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [end] = useState(() => Date.now())
+  const min = Math.max(1, Math.round((end - live.startedAt) / 60000))
+  const entries = [...live.entries].reverse()
+
+  const submit = async () => {
+    setBusy(true)
+    setErr('')
+    const st = new Date(live.startedAt)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const s: Session = {
+      id: newId(),
+      date: `${st.getFullYear()}-${pad(st.getMonth() + 1)}-${pad(st.getDate())}`,
+      time: `${pad(st.getHours())}:${pad(st.getMinutes())}`,
+      section: 'climbing',
+      type: 'campus',
+      status: 'done',
+      title: live.routine?.name ?? 'Campusboard',
+      durationMin: min,
+      rpe,
+      source: 'app',
+      campus: { entries, ...(live.routine ? { routine: live.routine.name } : {}) },
+    }
+    if (notes) s.notes = notes
+    try {
+      if (asRoutine && entries.length) {
+        // Gleiche Sequenzen zu Sätzen zusammenfassen
+        const items: CampusItem[] = []
+        for (const e of entries) {
+          const last = items.at(-1)
+          if (last && seqText(last.seq) === seqText(e.seq) && last.style === e.style && last.reps === e.reps) last.sets++
+          else items.push({ seq: e.seq, style: e.style, lead: e.lead ?? 'R', reps: e.reps, sets: 1, restSec: 180 })
+        }
+        await saveConfig({ ...config, campusRoutines: [...(config.campusRoutines ?? []), { id: newId(), name: rName, items }] })
+      }
+      await save(s)
+      onDone()
+      go(`s/${s.id}`)
+    } catch (e) {
+      setErr(String(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="page tracker">
+      <div className="trk-head">
+        <b>Campus beenden</b>
+        <span className="trk-clock">{fmtDuration(min)}</span>
+      </div>
+      <div className="trk-kpis">
+        <div>
+          <b>{entries.length}</b>
+          <span>Sätze</span>
+        </div>
+        <div>
+          <b>{entries.filter((e) => e.ok).length}</b>
+          <span>sauber</span>
+        </div>
+        <div>
+          <b>{entries.reduce((a, e) => a + e.reps, 0)}</b>
+          <span>Wdh.</span>
+        </div>
+      </div>
+      <div className="trk-label">Wie hart war's? (RPE)</div>
+      <div className="trk-rpe">
+        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <label>
+        Notiz (optional)
+        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Finger, Ellbogen, Gefühl …" />
+      </label>
+      {!live.routine && entries.length > 0 && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={asRoutine} onChange={(e) => setAsRoutine(e.target.checked)} /> Als Routine speichern
+          </label>
+          {asRoutine && <input value={rName} onChange={(e) => setRName(e.target.value)} />}
+        </>
+      )}
+      {err && <p className="error">{err}</p>}
+      <button className="trk-save" disabled={busy} onClick={submit}>
+        {busy ? 'Speichere …' : '✓ Session speichern'}
+      </button>
+      <button className="btn" onClick={onBack}>
+        ‹ Zurück
+      </button>
+    </div>
+  )
+}
+
+function RoutineEditor({ routine }: { routine?: CampusRoutine }) {
+  const { config, saveConfig } = useStore()
+  const [name, setName] = useState(routine?.name ?? 'Campus Basis')
+  const [items, setItems] = useState<CampusItem[]>(routine?.items ?? [{ seq: [1, 3, 5], style: 'ladder', lead: 'alt', sets: 4, reps: 1, restSec: 180 }])
+  const [texts, setTexts] = useState(() => items.map((i) => seqText(i.seq)))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const list = config.campusRoutines ?? []
+  const upd = (i: number, p: Partial<CampusItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
+
+  const persist = async (next: CampusRoutine[]) => {
+    setBusy(true)
+    try {
+      await saveConfig({ ...config, campusRoutines: next })
+      go('campus')
+    } catch (e) {
+      setErr(String(e))
+      setBusy(false)
+    }
+  }
+  const saveIt = () => {
+    const r: CampusRoutine = { id: routine?.id ?? newId(), name: name.trim() || 'Routine', items: items.filter((i) => i.seq.length) }
+    persist(routine ? list.map((x) => (x.id === r.id ? r : x)) : [...list, r])
+  }
+
+  return (
+    <div className="page form">
+      <h2>{routine ? 'Campus-Routine bearbeiten' : 'Neue Campus-Routine'}</h2>
+      <label>
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      {items.map((it, i) => (
+        <div key={i} className="card editor-block">
+          <div className="row">
+            <b>Übung {i + 1}</b>
+            <button className="icon" onClick={() => (setItems(items.filter((_, j) => j !== i)), setTexts(texts.filter((_, j) => j !== i)))} aria-label="Entfernen">
+              ✕
+            </button>
+          </div>
+          <label>
+            Sprossen (z.B. 1-4-7)
+            <input
+              inputMode="numeric"
+              value={texts[i] ?? ''}
+              onChange={(e) => {
+                setTexts(texts.map((t, j) => (j === i ? e.target.value : t)))
+                upd(i, { seq: parseSeq(e.target.value) })
+              }}
+            />
+          </label>
+          <div className="grid3">
+            <label>
+              Art
+              <select value={it.style} onChange={(e) => upd(i, { style: e.target.value as CampusStyle })}>
+                {STYLES.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Starthand
+              <select value={it.lead} onChange={(e) => upd(i, { lead: e.target.value as CampusItem['lead'] })}>
+                <option value="alt">Abwechselnd</option>
+                <option value="R">Rechts</option>
+                <option value="L">Links</option>
+              </select>
+            </label>
+            <label>
+              Sätze
+              <input type="number" inputMode="numeric" value={it.sets} onChange={(e) => upd(i, { sets: Number(e.target.value) || 1 })} />
+            </label>
+            <label>
+              Wdh.
+              <input type="number" inputMode="numeric" value={it.reps} onChange={(e) => upd(i, { reps: Number(e.target.value) || 1 })} />
+            </label>
+            <label>
+              Pause s
+              <input type="number" inputMode="numeric" value={it.restSec} onChange={(e) => upd(i, { restSec: Number(e.target.value) || 0 })} />
+            </label>
+            <label>
+              Notiz
+              <input value={it.note ?? ''} onChange={(e) => upd(i, { note: e.target.value || undefined })} />
+            </label>
+          </div>
+        </div>
+      ))}
+      <button
+        className="btn small"
+        onClick={() => {
+          const last = items.at(-1)
+          setItems([...items, last ? { ...last } : { seq: [1, 3, 5], style: 'ladder', lead: 'alt', sets: 3, reps: 1, restSec: 180 }])
+          setTexts([...texts, last ? seqText(last.seq) : '1-3-5'])
+        }}
+      >
+        + Übung
+      </button>
+      {err && <p className="error">{err}</p>}
+      <div className="actions">
+        <button className="btn primary" disabled={busy || !items.some((i) => i.seq.length)} onClick={saveIt}>
+          Speichern
+        </button>
+        {routine && (
+          <button className="btn danger" disabled={busy} onClick={() => persist(list.filter((x) => x.id !== routine.id))}>
+            Löschen
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

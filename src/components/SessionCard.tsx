@@ -1,24 +1,27 @@
-import { STATUS_LABEL, typeInfo } from '../lib/categories'
+import { STATUS_LABEL, isInterval, sessionColor, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration } from '../lib/dates'
 import { go } from '../lib/router'
-import type { Session } from '../lib/types'
+import { Bolt } from './Bolt'
+import type { Section, Session } from '../lib/types'
 
-export function SessionCard({ s, showDate }: { s: Session; showDate?: boolean }) {
+export function SessionCard({ s, showDate, mode }: { s: Session; showDate?: boolean; mode?: 'all' | Section }) {
   const t = typeInfo(s.type)
+  const iv = isInterval(s)
   const e = s.endurance
   const sub: string[] = []
   if (showDate) sub.push(dayLabel(s.date))
-  sub.push(t.label)
+  sub.push(iv ? 'Intervall' : t.label)
   if (s.durationMin) sub.push(fmtDuration(s.durationMin))
   if (e?.distanceKm) sub.push(`${e.distanceKm.toFixed(1)} km`)
   if (e?.elevationM) sub.push(`${Math.round(e.elevationM)} hm`)
   if (s.rpe) sub.push(`RPE ${s.rpe}`)
   return (
     <button className={`card session ${s.status}`} onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
-      <span className="bar" style={{ background: t.color }} />
+      <span className="bar" style={{ background: sessionColor(s, mode) }} />
       <span className="body">
         <span className="title">
           {t.icon} {s.title}
+          {iv && <Bolt />}
         </span>
         <span className="sub">{sub.join(' · ')}</span>
       </span>

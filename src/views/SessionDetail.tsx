@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ForceCurve } from '../components/Charts'
-import { INTENSITY_LABEL, STATUS_LABEL, typeInfo } from '../lib/categories'
+import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
@@ -8,6 +8,8 @@ import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
 import type { FingerBlock, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
+import { CampusRow } from './CampusView'
+import { Bolt } from '../components/Bolt'
 
 export function SessionDetail({ id }: { id: string }) {
   const { get, save, remove, config } = useStore()
@@ -36,6 +38,11 @@ export function SessionDetail({ id }: { id: string }) {
       <div className="detail-head" style={{ borderColor: t.color }}>
         <span className="type" style={{ color: t.color }}>
           {t.icon} {t.label}
+          {isInterval(s) && (
+            <span className="power">
+              <Bolt /> Intervall
+            </span>
+          )}
         </span>
         <h2>{s.title}</h2>
         <p className="muted">
@@ -66,6 +73,17 @@ export function SessionDetail({ id }: { id: string }) {
 
       {s.finger && <FingerDetail s={s} />}
       {s.problems && s.problems.length > 0 && <ProblemsDetail s={s} />}
+      {s.campus && s.campus.entries.length > 0 && (
+        <section>
+          <h3>Campus{s.campus.routine ? ` · ${s.campus.routine}` : ''}</h3>
+          <p className="muted">
+            {s.campus.entries.length} Sätze, {s.campus.entries.filter((e) => e.ok).length} sauber
+          </p>
+          {s.campus.entries.map((e, i) => (
+            <CampusRow key={i} e={e} />
+          ))}
+        </section>
+      )}
       {s.exercises && s.exercises.length > 0 && (
         <section>
           <h3>Übungen</h3>

@@ -10,7 +10,8 @@ export type ClimbType =
   | 'finger' // Hangboard / Tindeq / Fingerkraft
   | 'technique' // Technik-Drills
   | 'rope' // Seilklettern
-  | 'strength' // Kraft / Antagonisten / Rumpf
+  | 'strength' // Kraft / Antagonisten / Rumpf (zählt standardmässig zu Klettern, umstellbar auf Ausdauer)
+  | 'campus' // Campusboard
 
 export type HealthType =
   | 'mobility' // Mobilität
@@ -108,6 +109,36 @@ export interface EnduranceData {
   calories?: number
   laps?: Lap[]
   stravaId?: number
+  workoutType?: number // Strava workout_type (Lauf 3 / Rad 12 = Workout)
+}
+
+export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
+export interface CampusEntry {
+  seq: number[] // Sprossen, z.B. [1, 4, 7]
+  style: CampusStyle
+  lead?: 'L' | 'R' // Starthand
+  reps: number
+  ok: boolean // sauber geschafft
+  note?: string
+}
+export interface CampusItem {
+  seq: number[]
+  style: CampusStyle
+  lead: 'L' | 'R' | 'alt'
+  sets: number
+  reps: number
+  restSec: number
+  note?: string
+}
+export interface CampusRoutine {
+  id: string
+  name: string
+  items: CampusItem[]
+}
+export interface HangRoutine {
+  id: string
+  name: string
+  blocks: FingerBlock[]
 }
 
 export interface Session {
@@ -127,6 +158,8 @@ export interface Session {
   location?: string
   finger?: { blocks: FingerBlock[]; results?: FingerResult[] }
   problems?: Problem[] // board / boulder
+  campus?: { entries: CampusEntry[]; routine?: string }
+  interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt
   board?: { name: string; angle?: number }
   exercises?: Exercise[] // technique / mobility / strength
   endurance?: EnduranceData
@@ -135,6 +168,12 @@ export interface Session {
 export interface AppConfig {
   hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt
   colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
+  groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht
+  campusRoutines?: CampusRoutine[]
+  hangRoutines?: HangRoutine[]
 }
+
+/** Gruppen für die Alle-Ansicht. */
+export type Group = 'climbing' | 'endurance' | 'health' | 'strength'
 
 export const DEFAULT_CONFIG: AppConfig = { hrEasyMax: 150 }

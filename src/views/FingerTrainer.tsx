@@ -12,6 +12,7 @@ type Step =
   | { kind: 'work'; sec: number; block: number; set: number; rep: number; hand: 'left' | 'right' | 'both' }
   | { kind: 'rest'; sec: number; label: string }
 
+export const HANG_DRAFT = 'ta-hang-draft'
 const PREP_SEC = 5
 const BLOCK_REST_SEC = 120
 
@@ -39,7 +40,18 @@ const handLabel = (h: string) => (h === 'left' ? 'Links' : h === 'right' ? 'Rech
 
 export function FingerTrainer({ id }: { id?: string }) {
   const { get, save } = useStore()
-  const session = id ? get(id) : undefined
+  const stored = id ? get(id) : undefined
+  // Hangboard-Routine direkt gestartet: Einheit existiert noch nicht, sie wird erst am Ende gespeichert
+  const [draft] = useState<Session | undefined>(() => {
+    if (stored || !id) return undefined
+    try {
+      const d = JSON.parse(localStorage.getItem(HANG_DRAFT) ?? 'null') as Session | null
+      return d?.id === id ? d : undefined
+    } catch {
+      return undefined
+    }
+  })
+  const session = stored ?? draft
   const blocks = useMemo(() => session?.finger?.blocks ?? [], [session])
   const steps = useMemo(() => buildSteps(blocks), [blocks])
   const dev = useProgressor()
@@ -184,7 +196,8 @@ export function FingerTrainer({ id }: { id?: string }) {
         finger: { blocks, results: [...results].sort((a, b) => a.block - b.block || a.set - b.set || a.rep - b.rep) },
       }
       if (!next.durationMin) next.durationMin = Math.round(steps.reduce((a, s) => a + s.sec, 0) / 60)
-      await save(next, session)
+      await save(next, stored)
+      if (draft) localStorage.removeItem(HANG_DRAFT)
       await dev.disconnect()
       go(`s/${encodeURIComponent(session.id)}`)
     } catch (e) {
