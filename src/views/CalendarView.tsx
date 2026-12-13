@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Legend } from '../components/Charts'
-import { GROUPS, INTERVAL_COLOR, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
+import { Bolt } from '../components/Bolt'
+import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
@@ -110,7 +111,7 @@ export function CalendarView() {
                 <span className="num">{fromISO(d).getDate()}</span>
                 <span className="chips">
                   {list.slice(0, 4).map((s) => (
-                    <span key={s.id} className={`chip ${s.status}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
+                    <span key={s.id} className={`chip ${s.status} ${isInterval(s) ? 'iv' : ''}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
                       <span className="chip-label">
                         {filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}
                       </span>
@@ -178,7 +179,7 @@ export function CalendarView() {
                     return (
                       <i
                         key={d}
-                        className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''}`}
+                        className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''} ${list.some(isInterval) ? 'iv' : ''}`}
                         style={main ? ({ '--c': sessionColor(main, filter), ...(bg ? { background: bg } : {}) } as React.CSSProperties) : undefined}
                         data-on={main ? '1' : undefined}
                         onClick={() => {
@@ -200,9 +201,13 @@ export function CalendarView() {
           ...(filter === 'all'
             ? GROUPS.filter((g) => presentGroups.has(g.key)).map((g) => ({ key: g.key, label: g.label, color: groupColor(g.key) }))
             : legendTypes.filter((t) => present.has(t)).map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))),
-          ...(hasInterval ? [{ key: 'iv', label: 'Intervall (rot, mit Power-Symbol)', color: INTERVAL_COLOR }] : []),
         ]}
       />
+      {hasInterval && (
+        <p className="hint">
+          <Bolt size={12} /> Roter Blitz = Intervall-Einheit
+        </p>
+      )}
       <p className="hint">
         {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
       </p>

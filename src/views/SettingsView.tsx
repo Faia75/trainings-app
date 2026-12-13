@@ -3,7 +3,7 @@ import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/ba
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
 import type { Group, Session, SessionType } from '../lib/types'
-import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, INTERVAL_COLOR, groupColor, typeInfo } from '../lib/categories'
+import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
 
 export function SettingsView() {
   const { backend, config, saveConfig, sessions, save } = useStore()
@@ -212,8 +212,8 @@ function ColorSettings() {
         )
       })}
       <div className="color-row">
-        <span className="color-swatch" style={{ background: INTERVAL_COLOR }} />
-        <span>Intervall (Ausdauer, fix rot)</span>
+        <span className="color-swatch iv-demo" style={{ background: groupColor('endurance') }} />
+        <span>Intervall: roter Blitz in der Kategoriefarbe</span>
       </div>
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}

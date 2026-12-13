@@ -104,7 +104,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
       )}
       {s.section === 'endurance' && t !== 'strength' && (
         <>
-          <label>Intervall-Einheit (rot mit Power-Symbol)</label>
+          <label>Intervall-Einheit (roter Blitz)</label>
           <div className="seg">
             {([undefined, true, false] as (boolean | undefined)[]).map((x) => (
               <button key={String(x)} className={s.interval === x ? 'on' : ''} onClick={() => set('interval', x)}>

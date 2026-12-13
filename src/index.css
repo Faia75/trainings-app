@@ -307,3 +307,12 @@ nav button { padding: 4px 8px; position: relative; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { width: auto; }
 .bolt { vertical-align: -2px; margin-left: 5px; } .power { color: #ef4444; font-weight: 700; margin-left: 6px; }
+/* Intervall: roter Blitz im farbigen Punkt / Kästchen */
+.chip.iv, .mini-cal i.iv { position: relative; }
+.chip.iv { width: 14px; height: 14px; }
+.chip.iv::after, .mini-cal i.iv::after, .iv-demo::after {
+  content: ''; position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l10-13h-6.8L13.5 1Z' fill='%23ef4444' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 85% no-repeat;
+}
+.iv-demo { position: relative; }
+@media (min-width: 700px) { .chip.iv { width: auto; height: auto; padding-left: 16px; } .chip.iv::after { right: auto; width: 14px; } }

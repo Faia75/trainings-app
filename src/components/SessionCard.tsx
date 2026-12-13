@@ -10,7 +10,7 @@ export function SessionCard({ s, showDate, mode }: { s: Session; showDate?: bool
   const e = s.endurance
   const sub: string[] = []
   if (showDate) sub.push(dayLabel(s.date))
-  sub.push(iv ? 'Intervall' : t.label)
+  sub.push(iv ? `${t.label} · Intervall` : t.label)
   if (s.durationMin) sub.push(fmtDuration(s.durationMin))
   if (e?.distanceKm) sub.push(`${e.distanceKm.toFixed(1)} km`)
   if (e?.elevationM) sub.push(`${Math.round(e.elevationM)} hm`)

@@ -109,9 +109,8 @@ export function isInterval(s: Session): boolean {
   return false
 }
 
-/** Farbe einer Einheit: in der Alle-Ansicht nach Gruppe, sonst nach Kategorie. Intervalle immer rot. */
+/** Farbe einer Einheit: in der Alle-Ansicht nach Gruppe, sonst nach Kategorie. Intervalle behalten ihre Farbe und bekommen einen roten Blitz. */
 export function sessionColor(s: Session, mode: 'all' | Section = 'climbing') {
-  if (isInterval(s)) return INTERVAL_COLOR
   return mode === 'all' ? groupColor(groupOf(s)) : typeInfo(s.type).color
 }
 
