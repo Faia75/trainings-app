@@ -30,6 +30,7 @@ interface Live {
   startedAt: number
   routine?: CampusRoutine
   item: number // aktuelle Übung der Routine
+  lapAt?: number // Start der Pausenuhr (seit letztem Satz)
   set: number // aktueller Satz (0-basiert)
   restUntil?: number
   entries: CampusEntry[]
@@ -44,6 +45,7 @@ const loadLive = (): Live | null => {
   }
 }
 const emptyDraft = (): CampusEntry => ({ seq: [], style: 'ladder', lead: 'R', reps: 1, ok: true })
+const fmtClock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 const leadFor = (it: CampusItem, set: number): 'L' | 'R' => (it.lead === 'alt' ? (set % 2 === 0 ? 'R' : 'L') : it.lead)
 
 export function CampusView({ sub, id }: { sub?: string; id?: string }) {
@@ -115,6 +117,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
   const clock = `${Math.floor(el / 3600)}:${String(Math.floor(el / 60) % 60).padStart(2, '0')}:${String(el % 60).padStart(2, '0')}`
   const r = live.routine
   const it = r?.items[live.item]
+  const lapSec = Math.max(0, Math.floor((now - (live.lapAt ?? live.startedAt)) / 1000))
   const restLeft = live.restUntil ? Math.ceil((live.restUntil - now) / 1000) : 0
   const beeped = useRef(-1)
 
@@ -139,7 +142,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
     }
     const done = !r || item >= r.items.length
     const rest = done ? 0 : it.restSec
-    setLive({ ...live, entries: [entry, ...live.entries], item, set, restUntil: rest ? Date.now() + rest * 1000 : undefined })
+    setLive({ ...live, entries: [entry, ...live.entries], item, set, restUntil: rest ? Date.now() + rest * 1000 : undefined, lapAt: Date.now() })
   }
   const skipItem = () => setLive({ ...live, item: live.item + 1, set: 0, restUntil: undefined })
 
@@ -147,7 +150,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
   const setDraft = (p: Partial<CampusEntry>) => setLive({ ...live, draft: { ...d, ...p } })
   const saveFree = () => {
     if (!d.seq.length) return
-    setLive({ ...live, entries: [{ ...d }, ...live.entries], draft: { ...d, ok: true } })
+    setLive({ ...live, entries: [{ ...d }, ...live.entries], draft: { ...d, ok: true }, lapAt: Date.now() })
   }
   const again = (i: number) => setLive({ ...live, entries: [{ ...live.entries[i] }, ...live.entries] })
   const del = (i: number) => setLive({ ...live, entries: live.entries.filter((_, j) => j !== i) })
@@ -157,8 +160,15 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
     <div className="page tracker">
       <div className="trk-head">
         <b>🪜 {r ? r.name : 'Campusboard'}</b>
-        <span className="trk-clock">⏱ {clock}</span>
+        <span className="muted">Gesamt {clock}</span>
       </div>
+      {!live.restUntil && (
+        <button className="lap-clock" onClick={() => setLive({ ...live, lapAt: Date.now() })} aria-label="Pausenuhr zurücksetzen">
+          <span>{live.entries.length ? 'Pause seit letztem Satz' : 'Stoppuhr'}</span>
+          <b>{fmtClock(lapSec)}</b>
+          <i className={lapSec < 2 ? 'spin' : ''}>↺</i>
+        </button>
+      )}
 
       {live.restUntil && restLeft > 0 && (
         <div className="campus-rest" onClick={() => setLive({ ...live, restUntil: undefined })}>

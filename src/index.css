@@ -342,3 +342,10 @@ nav button { padding: 4px 8px; position: relative; }
 .quality button { display: flex; align-items: center; gap: 12px; background: var(--card2); border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; text-align: left; }
 .quality button b { color: #facc15; width: 80px; }
 .quality button.on { border-color: #facc15; background: #3a3214; }
+.lap-clock { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; color: var(--text); }
+.lap-clock span { flex: 1; text-align: left; color: var(--muted); font-size: .85rem; }
+.lap-clock b { font-size: 1.9rem; font-variant-numeric: tabular-nums; color: var(--ok); }
+.lap-clock i { font-style: normal; font-size: 1.5rem; width: 40px; height: 40px; border-radius: 50%; background: var(--card2); display: grid; place-items: center; }
+.lap-clock i.spin { animation: lapspin .5s ease-out; }
+@keyframes lapspin { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
+.lap-clock { position: sticky; top: 40px; z-index: 2; box-shadow: 0 6px 14px rgba(0,0,0,.35); }

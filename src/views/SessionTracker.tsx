@@ -35,7 +35,7 @@ interface Live {
   draft: Problem
 }
 
-const BOARDS = ['Kilter Board', 'Tension Board 1', 'Tension Board 2', 'Moonboard 2016', 'Moonboard 2019', 'Moonboard 2024', 'Grasshopper', 'Decoy Board', 'Eigenes Board']
+const BOARDS = ['Tension Board', 'Kilter Board', 'Spray Wall', 'Japan Board']
 const ANGLES = [0, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70]
 
 const KEY = 'ta-live'
@@ -76,7 +76,7 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
   const [location, setLocation] = useState(p.location ?? '')
-  const [board, setBoard] = useState<{ name: string; angle?: number }>(p.board ?? { name: 'Tension Board 2', angle: 40 })
+  const [board, setBoard] = useState<{ name: string; angle?: number }>(p.board ?? { name: 'Tension Board', angle: 40 })
   const start = () => {
     const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
     localStorage.setItem(PREFS, JSON.stringify({ ...p, location, board: type === 'board' ? board : p.board }))
