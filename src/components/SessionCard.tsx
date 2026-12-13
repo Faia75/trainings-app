@@ -6,7 +6,7 @@ import type { Section, Session } from '../lib/types'
 
 export function SessionCard({ s, showDate, mode }: { s: Session; showDate?: boolean; mode?: 'all' | Section }) {
   const t = typeInfo(s.type)
-  const iv = isInterval(s)
+  const iv = mode !== 'all' && isInterval(s)
   const e = s.endurance
   const sub: string[] = []
   if (showDate) sub.push(dayLabel(s.date))

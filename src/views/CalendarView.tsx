@@ -72,7 +72,8 @@ export function CalendarView() {
   const legendTypes = typesOf(filter)
   const present = new Set(inPeriod.map((s) => s.type))
   const presentGroups = new Set(inPeriod.map((s) => groupOf(s)))
-  const hasInterval = inPeriod.some(isInterval)
+  const showIv = filter !== 'all' // In der Alle-Ansicht keine Intervall-Blitze
+  const hasInterval = showIv && inPeriod.some(isInterval)
 
   const jump = (n: number) => {
     const s = periodShift(period, start, n)
@@ -111,7 +112,7 @@ export function CalendarView() {
                 <span className="num">{fromISO(d).getDate()}</span>
                 <span className="chips">
                   {list.slice(0, 4).map((s) => (
-                    <span key={s.id} className={`chip ${s.status} ${isInterval(s) ? 'iv' : ''}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
+                    <span key={s.id} className={`chip ${s.status} ${showIv && isInterval(s) ? 'iv' : ''}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
                       <span className="chip-label">
                         {filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}
                       </span>
@@ -179,7 +180,7 @@ export function CalendarView() {
                     return (
                       <i
                         key={d}
-                        className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''} ${list.some(isInterval) ? 'iv' : ''}`}
+                        className={`${d === today() ? 'today' : ''} ${main && !doneList.length ? 'planned' : ''} ${showIv && list.some(isInterval) ? 'iv' : ''}`}
                         style={main ? ({ '--c': sessionColor(main, filter), ...(bg ? { background: bg } : {}) } as React.CSSProperties) : undefined}
                         data-on={main ? '1' : undefined}
                         onClick={() => {
