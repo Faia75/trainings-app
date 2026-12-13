@@ -35,6 +35,9 @@ interface Live {
   draft: Problem
 }
 
+const BOARDS = ['Kilter Board', 'Tension Board 1', 'Tension Board 2', 'Moonboard 2016', 'Moonboard 2019', 'Moonboard 2024', 'Grasshopper', 'Decoy Board', 'Eigenes Board']
+const ANGLES = [0, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70]
+
 const KEY = 'ta-live'
 const PREFS = 'ta-live-prefs'
 const load = (): Live | null => {
@@ -73,7 +76,7 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
   const [location, setLocation] = useState(p.location ?? '')
-  const [board, setBoard] = useState(p.board ?? { name: 'Tension Board', angle: 40 })
+  const [board, setBoard] = useState<{ name: string; angle?: number }>(p.board ?? { name: 'Tension Board 2', angle: 40 })
   const start = () => {
     const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
     localStorage.setItem(PREFS, JSON.stringify({ ...p, location, board: type === 'board' ? board : p.board }))
@@ -99,16 +102,28 @@ function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => 
         ))}
       </div>
       {type === 'board' ? (
-        <div className="row2">
+        <>
+          <div className="trk-label">Welches Board?</div>
+          <div className="trk-chips wrap">
+            {BOARDS.map((n) => (
+              <button key={n} className={board.name === n ? 'on' : ''} onClick={() => setBoard({ ...board, name: n })}>
+                {n}
+              </button>
+            ))}
+          </div>
           <label>
-            Board
+            Anderes Board / Bezeichnung
             <input value={board.name} onChange={(e) => setBoard({ ...board, name: e.target.value })} />
           </label>
-          <label>
-            Winkel °
-            <input inputMode="numeric" value={board.angle ?? ''} onChange={(e) => setBoard({ ...board, angle: Number(e.target.value) || undefined })} />
-          </label>
-        </div>
+          <div className="trk-label">Winkel</div>
+          <div className="trk-chips wrap">
+            {ANGLES.map((a) => (
+              <button key={a} className={board.angle === a ? 'on' : ''} onClick={() => setBoard({ ...board, angle: a })}>
+                {a}°
+              </button>
+            ))}
+          </div>
+        </>
       ) : (
         <label>
           Ort / Halle (optional)

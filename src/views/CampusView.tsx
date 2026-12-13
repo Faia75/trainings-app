@@ -15,6 +15,7 @@ const STYLES: { key: CampusStyle; label: string }[] = [
   { key: 'other', label: 'Andere' },
 ]
 const styleLabel = (k: CampusStyle) => STYLES.find((s) => s.key === k)?.label ?? k
+export const RUNG_TYPES = ['Henkel', '30 mm', '25 mm', '20 mm', '15 mm', '10 mm', 'Sloper', 'Pocket']
 const PRESETS = ['1-2-3-4-5', '1-3-5', '1-4-7', '1-5-9', '1-3-5-7', '1-4-6-8']
 const RUNGS = 9
 export const seqText = (seq: number[]) => seq.join('-')
@@ -129,7 +130,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
 
   const logRoutineSet = (ok: boolean) => {
     if (!it) return
-    const entry: CampusEntry = { seq: it.seq, style: it.style, lead: leadFor(it, live.set), reps: it.reps, ok }
+    const entry: CampusEntry = { seq: it.seq, style: it.style, lead: leadFor(it, live.set), reps: it.reps, ok, ...(it.rung ? { rung: it.rung } : {}) }
     let item = live.item
     let set = live.set + 1
     if (set >= it.sets) {
@@ -176,10 +177,11 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
           </span>
           <b className="campus-seq">{it.seq.join(' → ')}</b>
           <span>
+            {it.rung ? `${it.rung} · ` : ''}
             {styleLabel(it.style)} · {it.reps}× · Start <b>{leadFor(it, live.set) === 'L' ? 'links' : 'rechts'}</b>
             {it.note ? ` · ${it.note}` : ''}
           </span>
-          <RungLadder highlight={it.seq} />
+          <CampusBoard seq={it.seq} lead={leadFor(it, live.set)} rung={it.rung} />
           <div className="trk-results" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <button style={{ background: '#22c55e', color: '#05230f' }} onClick={() => logRoutineSet(true)}>
               ✓ Geschafft
@@ -197,14 +199,8 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
 
       {(!r || routineDone) && (
         <>
-          <div className="trk-label">Sprossen antippen (Reihenfolge)</div>
-          <div className="campus-pad">
-            {Array.from({ length: RUNGS }, (_, i) => RUNGS - i).map((n) => (
-              <button key={n} className={d.seq.includes(n) ? 'on' : ''} onClick={() => setDraft({ seq: [...d.seq, n] })}>
-                {n}
-              </button>
-            ))}
-          </div>
+          <div className="trk-label">Sprossen antippen (Reihenfolge) · Blau = links, Rot = rechts</div>
+          <CampusBoard seq={d.seq} lead={d.lead} onTap={(n) => setDraft({ seq: [...d.seq, n] })} rung={d.rung} />
           <div className="campus-seqbar">
             <b>{d.seq.length ? d.seq.join(' → ') : '–'}</b>
             <button className="btn small" onClick={() => setDraft({ seq: d.seq.slice(0, -1) })} disabled={!d.seq.length}>
@@ -221,6 +217,15 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
               </button>
             ))}
           </div>
+          <div className="trk-label">Sprossenart</div>
+          <div className="trk-chips wrap">
+            {RUNG_TYPES.map((r) => (
+              <button key={r} className={d.rung === r ? 'on' : ''} onClick={() => setDraft({ rung: d.rung === r ? undefined : r })}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <div className="trk-label">Art</div>
           <div className="trk-chips wrap">
             {STYLES.map((s) => (
               <button key={s.key} className={d.style === s.key ? 'on' : ''} onClick={() => setDraft({ style: s.key })}>
@@ -271,21 +276,65 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
   )
 }
 
-/** Sprossen-Leiter von oben nach unten, die Zielsprossen hervorgehoben. */
-function RungLadder({ highlight }: { highlight: number[] }) {
+/**
+ * Gezeichnetes Campusboard (Frontansicht, Sprosse 1 unten). Sprossen antippen fügt sie der Sequenz hinzu.
+ * Gewählte Sprossen zeigen Reihenfolge und Hand (abwechselnd, beginnend mit der Starthand).
+ */
+function CampusBoard({ seq, lead = 'R', onTap, rung }: { seq: number[]; lead?: 'L' | 'R'; onTap?: (n: number) => void; rung?: string }) {
+  const W = 300
+  const top = 26
+  const gap = 34
+  const H = top + gap * RUNGS + 18
+  const y = (n: number) => top + (RUNGS - n) * gap + gap / 2
+  const hands = seq.map((_, i) => (i % 2 === 0 ? lead : lead === 'L' ? 'R' : 'L'))
+  const hx = (h: string) => (h === 'L' ? 112 : 188)
   return (
-    <div className="campus-ladder">
-      {Array.from({ length: RUNGS }, (_, i) => RUNGS - i).map((n) => {
-        const idx = highlight.indexOf(n)
+    <svg className="campus-board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Campusboard">
+      <defs>
+        <linearGradient id="wood" x1="0" x2="1">
+          <stop offset="0" stopColor="#5b3a1e" />
+          <stop offset=".5" stopColor="#7a5230" />
+          <stop offset="1" stopColor="#5b3a1e" />
+        </linearGradient>
+      </defs>
+      <rect x="40" y="6" width={W - 80} height={H - 12} rx="10" fill="url(#wood)" />
+      {rung && (
+        <text x={W / 2} y="20" textAnchor="middle" className="cb-type">
+          {rung}
+        </text>
+      )}
+      {Array.from({ length: RUNGS }, (_, i) => i + 1).map((n) => {
+        const on = seq.includes(n)
         return (
-          <div key={n} className={idx >= 0 ? 'on' : ''}>
-            <span>{n}</span>
-            <i />
-            {idx >= 0 && <em>{idx + 1}.</em>}
-          </div>
+          <g key={n} onClick={onTap ? () => onTap(n) : undefined} className={onTap ? 'cb-tap' : ''}>
+            <rect x="0" y={y(n) - gap / 2} width={W} height={gap} fill="transparent" />
+            <rect x="54" y={y(n) - 6} width={W - 108} height="12" rx="4" fill={on ? '#f59e0b' : '#d6c2a1'} stroke="#3b2612" strokeWidth="1" />
+            <text x="22" y={y(n) + 5} textAnchor="middle" className={`cb-num ${on ? 'on' : ''}`}>
+              {n}
+            </text>
+          </g>
         )
       })}
-    </div>
+      {seq.length > 1 && (
+        <polyline
+          points={seq.map((n, i) => `${hx(hands[i])},${y(n)}`).join(' ')}
+          fill="none"
+          stroke="#fff"
+          strokeOpacity=".55"
+          strokeWidth="2"
+          strokeDasharray="4 4"
+        />
+      )}
+      {seq.map((n, i) => (
+        <g key={i} pointerEvents="none">
+          <circle cx={hx(hands[i])} cy={y(n)} r="12" fill={hands[i] === 'L' ? '#3b82f6' : '#ef4444'} stroke="#fff" strokeWidth="2" />
+          <text x={hx(hands[i])} y={y(n) + 4} textAnchor="middle" className="cb-hand">
+            {i + 1}
+            {hands[i]}
+          </text>
+        </g>
+      ))}
+    </svg>
   )
 }
 
@@ -296,7 +345,7 @@ export function CampusRow({ e, onAgain, onDelete }: { e: CampusEntry; onAgain?: 
       <span className="trk-row-main">
         <b>{e.seq.join('-')}</b>
         <span className="sub">
-          {styleLabel(e.style)} · {e.reps}× · Start {e.lead === 'L' ? 'links' : 'rechts'}
+          {[e.rung, styleLabel(e.style), `${e.reps}×`, `Start ${e.lead === 'L' ? 'links' : 'rechts'}`].filter(Boolean).join(' · ')}
           {e.note ? ` · ${e.note}` : ''}
         </span>
       </span>
@@ -354,8 +403,8 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
         const items: CampusItem[] = []
         for (const e of entries) {
           const last = items.at(-1)
-          if (last && seqText(last.seq) === seqText(e.seq) && last.style === e.style && last.reps === e.reps) last.sets++
-          else items.push({ seq: e.seq, style: e.style, lead: e.lead ?? 'R', reps: e.reps, sets: 1, restSec: 180 })
+          if (last && seqText(last.seq) === seqText(e.seq) && last.style === e.style && last.reps === e.reps && last.rung === e.rung) last.sets++
+          else items.push({ seq: e.seq, style: e.style, lead: e.lead ?? 'R', reps: e.reps, sets: 1, restSec: 180, ...(e.rung ? { rung: e.rung } : {}) })
         }
         await saveConfig({ ...config, campusRoutines: [...(config.campusRoutines ?? []), { id: newId(), name: rName, items }] })
       }
@@ -478,6 +527,15 @@ function RoutineEditor({ routine }: { routine?: CampusRoutine }) {
                   <option key={s.key} value={s.key}>
                     {s.label}
                   </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sprossen
+              <select value={it.rung ?? ''} onChange={(e) => upd(i, { rung: e.target.value || undefined })}>
+                <option value="">–</option>
+                {RUNG_TYPES.map((r) => (
+                  <option key={r}>{r}</option>
                 ))}
               </select>
             </label>

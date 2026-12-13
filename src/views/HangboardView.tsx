@@ -5,12 +5,19 @@ import { newId, useStore } from '../lib/store'
 import { FINGER_TEMPLATES } from '../lib/templates'
 import type { FingerBlock, HangRoutine, Session } from '../lib/types'
 import { FingerEditor } from './SessionEditor'
-import { HANG_DRAFT } from './FingerTrainer'
+import { HANG_DRAFT, buildSteps } from './FingerTrainer'
 
 // Hangboard: Routinen auswählen, speichern, bearbeiten und mit Timer (und optional Tindeq) durchgehen.
 
-const totalSec = (blocks: FingerBlock[]) =>
-  blocks.reduce((a, b) => a + b.sets * b.reps * (b.hangSec + b.restSec) + (b.sets - 1) * b.setRestSec, 0) + Math.max(0, blocks.length - 1) * 120
+// Gleiche Schrittfolge wie im Trainer: Vorbereitung, Hängen, Pausen, Satzpausen und Blockpausen
+const durations = (blocks: FingerBlock[]) => {
+  const steps = buildSteps(blocks)
+  const work = steps.filter((x) => x.kind === 'work').reduce((a, x) => a + x.sec, 0)
+  const total = steps.reduce((a, x) => a + x.sec, 0)
+  return { work, rest: total - work, total }
+}
+const totalSec = (blocks: FingerBlock[]) => durations(blocks).total
+const fmtMin = (sec: number) => (sec < 60 ? `${sec} s` : fmtDuration(Math.round(sec / 60)))
 
 const summary = (blocks: FingerBlock[]) =>
   blocks.map((b) => `${b.sets}×${b.reps} ${b.hangSec}s/${b.restSec}s${b.edgeMm ? ` ${b.edgeMm} mm` : ''}`).join(' · ')
@@ -82,7 +89,9 @@ function RoutineCard({ name, blocks, onEdit, template }: { name: string; blocks:
       <div className="routine-main">
         <b>{name}</b>
         <span className="sub">
-          {summary(blocks)} · ca. {fmtDuration(Math.round(totalSec(blocks) / 60))}
+          {summary(blocks)}
+          <br />
+          {fmtMin(totalSec(blocks))} gesamt · davon {fmtMin(durations(blocks).work)} hängen, {fmtMin(durations(blocks).rest)} Pausen
         </span>
       </div>
       <div className="routine-actions">
@@ -136,7 +145,11 @@ function RoutineEditor({ routine }: { routine?: HangRoutine }) {
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <FingerEditor blocks={blocks} onChange={setBlocks} />
-      {blocks.length > 0 && <p className="hint">Dauer ca. {fmtDuration(Math.round(totalSec(blocks) / 60))}</p>}
+      {blocks.length > 0 && (
+        <p className="hint">
+          Dauer {fmtMin(totalSec(blocks))} inkl. aller Pausen (davon {fmtMin(durations(blocks).work)} hängen, {fmtMin(durations(blocks).rest)} Pausen, Satzpausen, 2 min zwischen Blöcken und 5 s Vorbereitung)
+        </p>
+      )}
       {err && <p className="error">{err}</p>}
       <div className="actions">
         <button className="btn primary" disabled={busy || !blocks.length} onClick={saveIt}>

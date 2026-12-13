@@ -16,7 +16,7 @@ export const HANG_DRAFT = 'ta-hang-draft'
 const PREP_SEC = 5
 const BLOCK_REST_SEC = 120
 
-function buildSteps(blocks: FingerBlock[]): Step[] {
+export function buildSteps(blocks: FingerBlock[]): Step[] {
   const steps: Step[] = []
   blocks.forEach((b, bi) => {
     if (bi > 0) steps.push({ kind: 'rest', sec: BLOCK_REST_SEC, label: `Pause vor: ${b.name}` })

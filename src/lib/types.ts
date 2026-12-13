@@ -119,6 +119,7 @@ export interface CampusEntry {
   lead?: 'L' | 'R' // Starthand
   reps: number
   ok: boolean // sauber geschafft
+  rung?: string // Sprossenart: Henkel, 20 mm, Sloper …
   note?: string
 }
 export interface CampusItem {
@@ -128,6 +129,7 @@ export interface CampusItem {
   sets: number
   reps: number
   restSec: number
+  rung?: string
   note?: string
 }
 export interface CampusRoutine {
