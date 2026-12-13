@@ -122,7 +122,7 @@ main { padding: 12px 14px; }
 }
 
 /* Charts */
-.chart svg { width: 100%; height: auto; display: block; }
+.chart > svg { width: 100%; height: auto; display: block; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
 .chart .axis { fill: var(--muted); font-size: 9px; }
 .curve { width: 100%; height: 40px; display: block; }
@@ -401,3 +401,15 @@ nav button { padding: 4px 8px; position: relative; }
 .plan-st.done, .plan-st.extra { color: #22c55e; font-weight: 700; }
 .plan-st.missed { color: #ef4444; font-weight: 700; }
 .plan-add { align-self: flex-start; background: none; border: 1px dashed var(--line); color: var(--muted); border-radius: 6px; padding: 0 10px; font-size: .9rem; }
+.chart .axis-title { fill: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .02em; }
+.chart .axis.on { fill: var(--text); font-weight: 700; }
+.chart .bar-hit { cursor: pointer; transition: opacity .15s; }
+.chart .avg-line { stroke: #f8fafc; stroke-width: 1; stroke-dasharray: 4 3; opacity: .6; }
+.chart .axis.avg { fill: #f8fafc; }
+.chart-pick { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; color: var(--muted); margin-top: 8px; }
+.chart-pick b { width: 100%; color: var(--text); }
+.chart-pick i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.chart-detail { margin-top: 8px; }
+.chart-detail .kv { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--muted); margin: 4px 0 8px; }
+.chart-detail .kv b { color: var(--text); }
+.results tr.sel td { background: var(--card2); font-weight: 600; }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
-import { SplitBar, StackedBars } from '../components/Charts'
+import { BarChart, SplitBar, StackedBars } from '../components/Charts'
+import { hrColor } from '../components/Laps'
 import { SessionCard } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, today } from '../lib/dates'
+import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { acwr, enduranceIntensity } from '../lib/stats'
-import { PeriodSwitch, RECENT_DAYS, currentLabel, historyStart, perLabel, periodEnd, periodMinutes, periodStart, recentLabel, usePeriod } from '../lib/period'
+import { PERIOD_LABEL, PeriodSwitch, type Period, RECENT_DAYS, currentLabel, historyStart, perLabel, periodEnd, periodMinutes, periodStart, recentLabel, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
@@ -48,8 +49,11 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
         <StackedBars
           rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={[...ENDURANCE_TYPES, 'strength' as const].map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
+          xLabel={PERIOD_LABEL[period]}
         />
       </section>
+
+      {(sport === 'run' || sport === 'ride') && <PerfChart key={sport + period} sport={sport} list={list} period={period} />}
 
       <section className="grid2">
         <div className="card">
@@ -127,3 +131,116 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
 }
 
 const sumMin = (l: Session[]) => l.reduce((a, s) => a + (s.durationMin ?? 0), 0)
+
+// ---------- Pace (Laufen) bzw. Watt (Rennrad) pro Aktivität / Monat / Jahr ----------
+const timeMin = (s: Session) => s.endurance?.movingTimeMin ?? s.durationMin ?? 0
+const fmtPace = (sec: number) => fmtSec(sec).replace(' s', '')
+
+function PerfChart({ sport, list, period }: { sport: 'run' | 'ride'; list: Session[]; period: Period }) {
+  const done = list.filter((s) => s.status === 'done' && (s.endurance?.distanceKm ?? 0) > 0.5 && timeMin(s) > 0)
+  const hasW = sport === 'ride' && done.some((s) => s.endurance?.avgWatts)
+  const metric: 'pace' | 'watt' | 'speed' = sport === 'run' ? 'pace' : hasW ? 'watt' : 'speed'
+  const valid = done.filter((s) => (metric === 'watt' ? !!s.endurance?.avgWatts : true))
+  /** Kennzahl über mehrere Aktivitäten: Pace = Zeit/Distanz, Watt zeitgewichtet. */
+  const agg = (l: Session[]): number | null => {
+    if (!l.length) return null
+    const t = l.reduce((a, s) => a + timeMin(s), 0)
+    const d = l.reduce((a, s) => a + (s.endurance?.distanceKm ?? 0), 0)
+    if (metric === 'pace') return (t * 60) / d
+    if (metric === 'speed') return d / (t / 60)
+    return l.reduce((a, s) => a + (s.endurance!.avgWatts ?? 0) * timeMin(s), 0) / t
+  }
+  const fmt = (v: number) => (metric === 'pace' ? fmtPace(v) : metric === 'watt' ? `${Math.round(v)}` : v.toFixed(1))
+  const unit = metric === 'pace' ? '/km' : metric === 'watt' ? 'W' : 'km/h'
+  const yLabel = metric === 'pace' ? 'Pace (min/km)' : metric === 'watt' ? 'Ø Leistung (W)' : 'Ø Tempo (km/h)'
+  const color = typeInfo(sport).color
+
+  let groups: { key: string; x: string; title: string; items: Session[] }[]
+  let xLabel: string
+  if (period === 'week') {
+    const from = addDays(today(), -12 * 7)
+    groups = valid.filter((s) => s.date >= from).map((s) => ({ key: s.id, x: shortDate(s.date), title: s.title, items: [s] }))
+    xLabel = 'Aktivität (letzte 12 Wochen)'
+  } else if (period === 'month') {
+    groups = Array.from({ length: 12 }, (_, i) => {
+      const m = addMonths(monthKey(today()), -(11 - i))
+      return { key: m, x: monthLabel(m).slice(0, 3), title: monthLabel(m), items: valid.filter((s) => monthKey(s.date) === m) }
+    })
+    xLabel = 'Monat (Schnitt)'
+  } else {
+    const ys = [...new Set(valid.map((s) => s.date.slice(0, 4)))].sort().slice(-5)
+    groups = ys.map((y) => ({ key: y, x: y, title: y, items: valid.filter((s) => s.date.startsWith(y)) }))
+    xLabel = 'Jahr (Schnitt)'
+  }
+  const single = period === 'week'
+  const bars = groups.map((g) => ({
+    key: g.key,
+    x: g.x,
+    value: agg(g.items),
+    color: single ? hrColor(g.items[0].endurance?.avgHr) : color,
+  }))
+  const all = groups.flatMap((g) => g.items)
+
+  return (
+    <section>
+      <h3>{metric === 'pace' ? 'Pace' : metric === 'watt' ? 'Leistung' : 'Tempo'}</h3>
+      <BarChart
+        bars={bars}
+        yLabel={yLabel}
+        xLabel={xLabel}
+        fmt={fmt}
+        invert={metric === 'pace'}
+        avg={agg(all) ?? undefined}
+        detail={(i) => {
+          const g = groups[i]
+          const v = bars[i].value
+          const km = g.items.reduce((a, s) => a + (s.endurance?.distanceKm ?? 0), 0)
+          const hrs = g.items.filter((s) => s.endurance?.avgHr)
+          const hr = hrs.length ? hrs.reduce((a, s) => a + s.endurance!.avgHr! * timeMin(s), 0) / hrs.reduce((a, s) => a + timeMin(s), 0) : null
+          return (
+            <div className="card">
+              <b>{single ? `${g.title} · ${dayLabel(g.items[0].date)}` : g.title}</b>
+              <div className="kv">
+                <span>
+                  {metric === 'pace' ? 'Pace' : metric === 'watt' ? 'Ø Watt' : 'Tempo'} <b>{v ? `${fmt(v)} ${unit}` : '–'}</b>
+                </span>
+                <span>
+                  Distanz <b>{km.toFixed(1)} km</b>
+                </span>
+                <span>
+                  Zeit <b>{fmtDuration(g.items.reduce((a, s) => a + timeMin(s), 0)) || '–'}</b>
+                </span>
+                {hr && (
+                  <span>
+                    Ø Puls <b>{Math.round(hr)}</b>
+                  </span>
+                )}
+                {!single && (
+                  <span>
+                    Aktivitäten <b>{g.items.length}</b>
+                  </span>
+                )}
+                {single && g.items[0].endurance?.elevationM ? (
+                  <span>
+                    Höhe <b>{Math.round(g.items[0].endurance.elevationM)} hm</b>
+                  </span>
+                ) : null}
+              </div>
+              {single ? (
+                <button className="btn small" onClick={() => go(`s/${encodeURIComponent(g.items[0].id)}`)}>
+                  Aktivität öffnen ›
+                </button>
+              ) : (
+                g.items
+                  .slice(-5)
+                  .reverse()
+                  .map((s) => <SessionCard key={s.id} s={s} showDate />)
+              )}
+            </div>
+          )
+        }}
+      />
+      {single && <p className="hint">Farbe = Ø Puls-Zone (Z1 blau … Z5 rot). {metric === 'pace' ? 'Höhere Säule = schneller.' : ''}</p>}
+    </section>
+  )
+}
