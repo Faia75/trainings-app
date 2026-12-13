@@ -1,6 +1,6 @@
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { go } from '../lib/router'
-import type { ClimbType, EnduranceType, Section } from '../lib/types'
+import type { ClimbType, EnduranceType, HealthType, Section } from '../lib/types'
 
 export type SectionFilter = 'all' | Section
 const KEY = 'ta-cal-filter'
@@ -13,7 +13,14 @@ export const CLIMB_TABS: { key: string; label: string; type?: ClimbType }[] = [
   { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
   { key: 'seil', label: 'Seil', type: 'rope' },
   { key: 'technik', label: 'Technik', type: 'technique' },
+]
+
+export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = [
+  { key: 'uebersicht', label: 'Übersicht' },
   { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
+  { key: 'dehnen', label: 'Dehnen', type: 'stretch' },
+  { key: 'praevention', label: 'Prävention', type: 'prevention' },
+  { key: 'physio', label: 'Physio', type: 'physio' },
   { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
 ]
 
@@ -37,7 +44,7 @@ export function SectionNav({
     if (tab === 'kalender' || s === 'all') {
       if (tab === 'kalender' && onSection) onSection(s)
       else go('kalender')
-    } else go(s === 'climbing' ? 'klettern/uebersicht' : 'ausdauer/alle')
+    } else go(s === 'climbing' ? 'klettern/uebersicht' : s === 'health' ? 'mobilitaet/uebersicht' : 'ausdauer/alle')
   }
   const sub =
     section === 'climbing'
@@ -47,13 +54,15 @@ export function SectionNav({
             { key: 'alle', label: 'Übersicht', path: 'ausdauer/alle' },
             ...(sports ?? ENDURANCE_TYPES).map((t) => ({ key: t, label: `${typeInfo(t).icon} ${typeInfo(t).label}`, path: `ausdauer/${t}` })),
           ]
-        : []
+        : section === 'health'
+          ? HEALTH_TABS.map((t) => ({ key: t.key, label: t.label, path: `mobilitaet/${t.key}` }))
+          : []
   return (
     <>
       <div className="seg">
-        {(['all', 'climbing', 'endurance'] as SectionFilter[]).map((f) => (
+        {(['all', 'climbing', 'endurance', 'health'] as SectionFilter[]).map((f) => (
           <button key={f} className={section === f ? 'on' : ''} onClick={() => choose(f)}>
-            {f === 'all' ? 'Alle' : f === 'climbing' ? 'Klettern' : 'Ausdauer'}
+            {f === 'all' ? 'Alle' : f === 'climbing' ? 'Klettern' : f === 'endurance' ? 'Ausdauer' : 'Mobilität'}
           </button>
         ))}
       </div>

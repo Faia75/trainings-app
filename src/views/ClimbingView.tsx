@@ -9,7 +9,7 @@ import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recen
 import { useStore } from '../lib/store'
 import { colorRank } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
-import type { ClimbType, Session } from '../lib/types'
+import type { ClimbType, Session, SessionType } from '../lib/types'
 import { CLIMB_TABS, SectionNav } from '../components/SectionNav'
 
 export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
@@ -29,7 +29,7 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
       {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
       {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
-      {(cur.type === 'technique' || cur.type === 'mobility' || cur.type === 'rehab') && <TypeList period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {cur.type === 'technique' && <TypeList period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
     </div>
   )
 }
@@ -54,7 +54,7 @@ function Overview({ list, period }: { list: Session[]; period: Period }) {
         <LoadCard title="Fingerbelastung" v={fingerLoad} hint="Board, Bouldern, Hangboard" />
       </section>
       <p className="hint">
-        Last = Minuten × RPE × Dichte. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 %, Mobilität 30 % (weil eine
+        Last = Minuten × RPE × Dichte. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 % (weil eine
         Board-Session kaum Pausen hat, eine Spass-Session viele).
       </p>
       <section>
@@ -224,7 +224,7 @@ function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; 
   )
 }
 
-function TypeList({ type, list, period }: { type: ClimbType; list: Session[]; period: Period }) {
+export function TypeList({ type, list, period }: { type: SessionType; list: Session[]; period: Period }) {
   const rows = periodMinutes(list, period)
   return (
     <>

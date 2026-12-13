@@ -2,17 +2,22 @@
 // Das gleiche Schema ist im Daten-Repo (trainings-daten/README.md) dokumentiert,
 // damit Pläne auch von aussen (z.B. von Claude) direkt eingetragen werden können.
 
-export type Section = 'climbing' | 'endurance'
+export type Section = 'climbing' | 'endurance' | 'health'
 
 export type ClimbType =
   | 'boulder' // Bouldern am Fels oder in der Halle
   | 'board' // Tension-, Kilter-, Moonboard
   | 'finger' // Hangboard / Tindeq / Fingerkraft
   | 'technique' // Technik-Drills
-  | 'mobility' // Mobilität, Prävention, Physio-Übungen
   | 'rope' // Seilklettern
   | 'strength' // Kraft / Antagonisten / Rumpf
-  | 'rehab' // Knie-Rehab: Physio, Blackroll, Reha-Übungen
+
+export type HealthType =
+  | 'mobility' // Mobilität
+  | 'stretch' // Dehnen
+  | 'prevention' // Verletzungsprävention
+  | 'physio' // Physiotherapie
+  | 'rehab' // Knie-Rehab: Physio-Übungen, Blackroll
 
 export type EnduranceType =
   | 'ride' // Rennrad / Velo
@@ -22,7 +27,7 @@ export type EnduranceType =
   | 'hike' // Wandern / Hochtour
   | 'other'
 
-export type SessionType = ClimbType | EnduranceType
+export type SessionType = ClimbType | EnduranceType | HealthType
 
 export type Status = 'planned' | 'done' | 'skipped'
 export type Intensity = 'easy' | 'moderate' | 'hard'

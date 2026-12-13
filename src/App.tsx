@@ -4,6 +4,7 @@ import { useStore } from './lib/store'
 import { CalendarView } from './views/CalendarView'
 import { ClimbingView } from './views/ClimbingView'
 import { EnduranceView } from './views/EnduranceView'
+import { HealthView } from './views/HealthView'
 import { FingerTrainer } from './views/FingerTrainer'
 import { SessionDetail } from './views/SessionDetail'
 import { SessionEditor } from './views/SessionEditor'
@@ -12,11 +13,11 @@ import { SettingsView } from './views/SettingsView'
 import type { SessionType } from './lib/types'
 
 const NAV = [
-  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 's', 'neu', 'bearbeiten'] },
+  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
-const TOP = ['kalender', 'klettern', 'ausdauer', 'tracker', 'einstellungen']
+const TOP = ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -35,6 +36,9 @@ export default function App() {
       break
     case 'tracker':
       view = <SessionTracker type={query.get('type') ?? undefined} />
+      break
+    case 'mobilitaet':
+      view = <HealthView tab={a} />
       break
     case 'ausdauer':
       view = <EnduranceView sport={a} />

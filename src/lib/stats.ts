@@ -47,6 +47,9 @@ export const DENSITY: Partial<Record<SessionType, number>> = {
   strength: 0.8,
   technique: 0.5,
   mobility: 0.3,
+  stretch: 0.2,
+  prevention: 0.5,
+  physio: 0.3,
   rehab: 0.3,
 }
 

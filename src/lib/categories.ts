@@ -1,4 +1,4 @@
-import type { ClimbType, EnduranceType, Section, Session, SessionType } from './types'
+import type { ClimbType, EnduranceType, HealthType, Section, Session, SessionType } from './types'
 
 export interface TypeInfo {
   label: string
@@ -12,10 +12,13 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   board: { label: 'Board', color: '#ef4444', section: 'climbing', icon: '🟥' },
   finger: { label: 'Fingerkraft', color: '#a855f7', section: 'climbing', icon: '✋' },
   technique: { label: 'Technik', color: '#3b82f6', section: 'climbing', icon: '🎯' },
-  mobility: { label: 'Mobilität', color: '#facc15', section: 'climbing', icon: '🧘' },
   rope: { label: 'Seilklettern', color: '#f97316', section: 'climbing', icon: '🪢' },
   strength: { label: 'Kraft', color: '#94a3b8', section: 'climbing', icon: '🏋️' },
-  rehab: { label: 'Knie-Rehab', color: '#ec4899', section: 'climbing', icon: '🦵' },
+  mobility: { label: 'Mobilität', color: '#facc15', section: 'health', icon: '🧘' },
+  stretch: { label: 'Dehnen', color: '#e879f9', section: 'health', icon: '🤸' },
+  prevention: { label: 'Prävention', color: '#fbbf24', section: 'health', icon: '🛡️' },
+  physio: { label: 'Physio', color: '#7dd3fc', section: 'health', icon: '🩺' },
+  rehab: { label: 'Knie-Rehab', color: '#ec4899', section: 'health', icon: '🦵' },
   ride: { label: 'Rennrad', color: '#06b6d4', section: 'endurance', icon: '🚴' },
   run: { label: 'Laufen', color: '#84cc16', section: 'endurance', icon: '🏃' },
   xcski: { label: 'Langlauf', color: '#6366f1', section: 'endurance', icon: '⛷️' },
@@ -24,7 +27,8 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   other: { label: 'Sonstiges', color: '#78716c', section: 'endurance', icon: '•' },
 }
 
-export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'technique', 'mobility', 'rope', 'strength', 'rehab']
+export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'technique', 'rope', 'strength']
+export const HEALTH_TYPES: HealthType[] = ['mobility', 'stretch', 'prevention', 'physio', 'rehab']
 export const ENDURANCE_TYPES: EnduranceType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'other']
 
 /** Standardfarben, falls eigene Farben zurückgesetzt werden. */
@@ -48,7 +52,7 @@ export const STATUS_LABEL = { planned: 'Geplant', done: 'Erledigt', skipped: 'Au
 export const INTENSITY_LABEL = { easy: 'Locker', moderate: 'Mittel', hard: 'Hart' } as const
 
 /** Strava sport_type -> unsere Kategorien. */
-export function mapStravaSport(sport: string): EnduranceType | ClimbType {
+export function mapStravaSport(sport: string): SessionType {
   const s = sport.toLowerCase()
   if (s.includes('ride') || s.includes('cycl')) return 'ride'
   if (s.includes('run')) return 'run'
@@ -62,3 +66,8 @@ export function mapStravaSport(sport: string): EnduranceType | ClimbType {
 export function sessionColor(s: Session) {
   return typeInfo(s.type).color
 }
+
+export const ALL_TYPES: SessionType[] = [...CLIMB_TYPES, ...ENDURANCE_TYPES, ...HEALTH_TYPES]
+export const typesOf = (s: 'all' | Section): SessionType[] =>
+  s === 'climbing' ? CLIMB_TYPES : s === 'endurance' ? ENDURANCE_TYPES : s === 'health' ? HEALTH_TYPES : ALL_TYPES
+export const SECTION_LABEL: Record<Section, string> = { climbing: 'Klettern', endurance: 'Ausdauer', health: 'Mobilität & Physio' }

@@ -1,0 +1,84 @@
+import { useEffect, useMemo } from 'react'
+import { StackedBars } from '../components/Charts'
+import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
+import { HEALTH_TYPES, typeInfo } from '../lib/categories'
+import { addDays, fmtDuration, today } from '../lib/dates'
+import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recentLabel, usePeriod } from '../lib/period'
+import { go } from '../lib/router'
+import { useStore } from '../lib/store'
+import { TypeList } from './ClimbingView'
+import { SessionCard } from '../components/SessionCard'
+
+// Bereich "Mobilität & Physio": Mobilität, Dehnen, Verletzungsprävention, Physio, Knie-Rehab.
+export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
+  const { sessions, ensureRange } = useStore()
+  const [period, setPeriod] = usePeriod()
+  useEffect(() => {
+    const h = historyStart(period)
+    ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
+  }, [ensureRange, period])
+  const list = useMemo(() => sessions.filter((s) => s.section === 'health'), [sessions])
+  const cur = HEALTH_TABS.find((t) => t.key === tab) ?? HEALTH_TABS[0]
+
+  return (
+    <div className="page">
+      <SectionNav section="health" tab={cur.key} />
+      <PeriodSwitch value={period} onChange={setPeriod} />
+      {cur.type ? (
+        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)} />
+      ) : (
+        <Overview list={list} period={period} />
+      )}
+    </div>
+  )
+}
+
+function Overview({ list, period }: { list: import('../lib/types').Session[]; period: import('../lib/period').Period }) {
+  const rows = periodMinutes(list, period)
+  const since = addDays(today(), 1 - RECENT_DAYS[period])
+  const recent = list.filter((s) => s.status === 'done' && s.date >= since && s.date <= today())
+  const days = new Set(recent.map((s) => s.date)).size
+  const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
+  return (
+    <>
+      <div className="actions">
+        <button className="btn primary" onClick={() => go('neu?type=mobility')}>
+          + Einheit
+        </button>
+      </div>
+      <section>
+        <h3>Stunden {perLabel(period)}</h3>
+        <StackedBars
+          rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
+          series={HEALTH_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
+        />
+      </section>
+      <section>
+        <h3>{recentLabel(period)}</h3>
+        <p className="muted">
+          An {days} von {RECENT_DAYS[period]} Tagen etwas für Beweglichkeit und Prävention gemacht.
+        </p>
+        <div className="counts">
+          {HEALTH_TYPES.map((t) => {
+            const l = recent.filter((s) => s.type === t)
+            if (!l.length) return null
+            return (
+              <div key={t} className="count" style={{ borderColor: typeInfo(t).color }}>
+                <strong>{l.length}×</strong> {typeInfo(t).label}
+                <span className="muted">{fmtDuration(l.reduce((a, s) => a + (s.durationMin ?? 0), 0))}</span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+      {upcoming.length > 0 && (
+        <section>
+          <h3>Als Nächstes geplant</h3>
+          {upcoming.map((s) => (
+            <SessionCard key={s.id} s={s} showDate />
+          ))}
+        </section>
+      )}
+    </>
+  )
+}

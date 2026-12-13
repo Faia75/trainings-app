@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Legend } from '../components/Charts'
-import { CLIMB_TYPES, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
+import { typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
@@ -68,7 +68,7 @@ export function CalendarView() {
   const done = inPeriod.filter((s) => s.status === 'done')
   const planned = inPeriod.filter((s) => s.status === 'planned')
 
-  const legendTypes = filter === 'climbing' ? CLIMB_TYPES : filter === 'endurance' ? ENDURANCE_TYPES : [...CLIMB_TYPES, ...ENDURANCE_TYPES]
+  const legendTypes = typesOf(filter)
   const present = new Set(inPeriod.map((s) => s.type))
 
   const jump = (n: number) => {

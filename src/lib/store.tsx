@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, createBackend, type Backend } from './backend'
 import { monthKey, monthsBetween } from './dates'
-import { applyColors } from './categories'
+import { TYPES, applyColors } from './categories'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
 // Ablage im Daten-Repo:
@@ -66,7 +66,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loadMonth = useCallback(
     async (dir: Dir, month: string) => {
       const r = await backend.read<Session[]>(`${dir}/${month}.json`)
-      setMonth(dir, month, r ? { data: r.data, sha: r.sha } : { data: [] })
+      // Bereich immer aus der Kategorie ableiten (z.B. Mobilität gehört seit 13.12. zu "Mobilität & Physio")
+      const fix = (l: Session[]) => l.map((s) => (TYPES[s.type] && TYPES[s.type].section !== s.section ? { ...s, section: TYPES[s.type].section } : s))
+      setMonth(dir, month, r ? { data: fix(r.data), sha: r.sha } : { data: [] })
     },
     [backend],
   )

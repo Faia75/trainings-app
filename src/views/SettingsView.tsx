@@ -3,7 +3,7 @@ import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/ba
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
 import type { Session, SessionType } from '../lib/types'
-import { CLIMB_TYPES, DEFAULT_COLORS, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
+import { CLIMB_TYPES, DEFAULT_COLORS, ENDURANCE_TYPES, HEALTH_TYPES, typeInfo } from '../lib/categories'
 
 export function SettingsView() {
   const { backend, config, saveConfig, sessions, save } = useStore()
@@ -180,6 +180,8 @@ function ColorSettings() {
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Ausdauer</div>
       {ENDURANCE_TYPES.map(row)}
+      <div className="color-group">Mobilität & Physio</div>
+      {HEALTH_TYPES.map(row)}
     </section>
   )
 }

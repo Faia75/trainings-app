@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CLIMB_TYPES, ENDURANCE_TYPES, typeInfo } from '../lib/categories'
+import { ALL_TYPES, typeInfo } from '../lib/categories'
 import { today } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
@@ -69,7 +69,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
   const t = s.type
   const showFinger = t === 'finger' || !!s.finger
   const showProblems = t === 'board' || t === 'boulder' || !!s.problems
-  const showExercises = ['technique', 'mobility', 'strength', 'rope', 'rehab'].includes(t) || !!s.exercises
+  const showExercises = ['technique', 'mobility', 'strength', 'rope', 'rehab', 'stretch', 'prevention', 'physio'].includes(t) || !!s.exercises
 
   return (
     <div className="page form">
@@ -77,7 +77,7 @@ export function SessionEditor({ id, date, type }: { id?: string; date?: string; 
 
       <label>Art</label>
       <div className="type-grid">
-        {[...CLIMB_TYPES, ...ENDURANCE_TYPES].map((x) => (
+        {ALL_TYPES.map((x) => (
           <button
             key={x}
             className={`type-btn ${t === x ? 'on' : ''}`}
