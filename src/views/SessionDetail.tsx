@@ -3,7 +3,8 @@ import { ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
-import { enduranceIntensity, gradeValue } from '../lib/stats'
+import { enduranceIntensity } from '../lib/stats'
+import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
 import type { FingerBlock, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
@@ -191,24 +192,17 @@ function FingerDetail({ s }: { s: Session }) {
 function ProblemsDetail({ s }: { s: Session }) {
   const p = s.problems!
   const sends = p.filter((x) => x.sent)
-  const top = [...sends].sort((a, b) => gradeValue(b.grade) - gradeValue(a.grade))[0]
+  const unit = s.type === 'rope' ? 'Routen' : 'Boulder'
   return (
     <section>
-      <h3>Boulder / Probleme</h3>
+      <h3>{unit}</h3>
       <p className="muted">
-        {sends.length} von {p.length} geschafft{top ? ` · Höchster: ${top.grade}` : ''}
+        {sends.length} von {p.length} geschafft
       </p>
       {p.map((x, i) => (
-        <div key={i} className="card problem">
-          <span className={`grade ${x.sent ? 'sent' : ''}`}>{x.grade}</span>
-          <span>
-            {x.name || 'Ohne Namen'}
-            <span className="sub">
-              {[x.sent ? '✓ geschafft' : 'Projekt', x.attempts && `${x.attempts} Versuche`, x.style].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-        </div>
+        <ProblemRow key={i} p={x} />
       ))}
+      {p.length > 1 && <SessionSummary problems={p} />}
     </section>
   )
 }

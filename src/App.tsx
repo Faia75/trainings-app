@@ -7,12 +7,14 @@ import { EnduranceView } from './views/EnduranceView'
 import { FingerTrainer } from './views/FingerTrainer'
 import { SessionDetail } from './views/SessionDetail'
 import { SessionEditor } from './views/SessionEditor'
+import { SessionTracker } from './views/SessionTracker'
 import { SettingsView } from './views/SettingsView'
 import type { SessionType } from './lib/types'
 
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅' },
   { key: 'klettern', label: 'Klettern', icon: '🧗' },
+  { key: 'tracker', label: 'Session', icon: '⏺️' },
   { key: 'ausdauer', label: 'Ausdauer', icon: '🚴' },
   { key: 'einstellungen', label: 'Mehr', icon: '⚙️' },
 ]
@@ -31,6 +33,9 @@ export default function App() {
   switch (page) {
     case 'klettern':
       view = <ClimbingView tab={a} />
+      break
+    case 'tracker':
+      view = <SessionTracker type={query.get('type') ?? undefined} />
       break
     case 'ausdauer':
       view = <EnduranceView />
@@ -73,6 +78,7 @@ export default function App() {
         {NAV.map((n) => (
           <button key={n.key} className={page === n.key ? "on" : ""} onClick={() => go(n.key)}>
             <span>{n.icon}</span>
+            {n.key === 'tracker' && localStorage.getItem('ta-live') && <i className="live-dot" />}
             {n.label}
           </button>
         ))}

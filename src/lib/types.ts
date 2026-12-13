@@ -27,12 +27,20 @@ export type SessionType = ClimbType | EnduranceType
 export type Status = 'planned' | 'done' | 'skipped'
 export type Intensity = 'easy' | 'moderate' | 'hard'
 
+export type Steepness = 'slab' | 'vertical' | 'slight' | 'overhang'
+export type ClimbResult = 'flash' | 'top' | 'project' | 'onsight' | 'redpoint'
+
 export interface Problem {
-  grade: string // z.B. "7a" oder "V6"
+  grade: string // Fb/französisch, z.B. "7a" (bei Hallenfarbe optional: eigene Einschätzung)
+  color?: string // Hallenfarbe, z.B. "rot" (siehe GYM_COLORS)
   name?: string
   attempts?: number
   sent: boolean
-  style?: string // z.B. "crimpy", "Dachkante", "flash"
+  result?: ClimbResult
+  steepness?: Steepness
+  rope?: 'lead' | 'toprope' // nur Seilklettern
+  tags?: string[] // Stil: Crimp, Sloper, Dyno ...
+  style?: string // freie Notiz
 }
 
 export interface Exercise {

@@ -6,6 +6,8 @@ import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { acwr, gradeValue, weeklyMinutes } from '../lib/stats'
 import { useStore } from '../lib/store'
+import { colorRank } from '../lib/climbing'
+import { SessionSummary } from './SessionTracker'
 import type { ClimbType, Session } from '../lib/types'
 
 const TABS: { key: string; label: string; type?: ClimbType }[] = [
@@ -13,6 +15,7 @@ const TABS: { key: string; label: string; type?: ClimbType }[] = [
   { key: 'finger', label: 'Finger', type: 'finger' },
   { key: 'board', label: 'Board', type: 'board' },
   { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
+  { key: 'seil', label: 'Seil', type: 'rope' },
   { key: 'technik', label: 'Technik', type: 'technique' },
   { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
   { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
@@ -37,7 +40,7 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
       </div>
       {cur.key === 'uebersicht' && <Overview list={climb} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
-      {(cur.type === 'board' || cur.type === 'boulder') && <ProblemTab type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
       {(cur.type === 'technique' || cur.type === 'mobility' || cur.type === 'rehab') && <TypeList type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
     </div>
   )
@@ -186,33 +189,46 @@ function FingerTab({ list }: { list: Session[] }) {
 
 function ProblemTab({ type, list }: { type: ClimbType; list: Session[] }) {
   const since = addDays(today(), -90)
-  const sends = list.filter((s) => s.date >= since).flatMap((s) => (s.problems ?? []).filter((p) => p.sent))
+  const recent = list.filter((s) => s.date >= since && s.status === 'done')
+  const problems = recent.flatMap((s) => s.problems ?? [])
+  const sent = problems.filter((p) => p.sent)
+  const flash = problems.filter((p) => p.result === 'flash' || p.result === 'onsight')
   const byGrade = new Map<string, number>()
-  for (const p of sends) byGrade.set(p.grade, (byGrade.get(p.grade) ?? 0) + 1)
-  const grades = [...byGrade.entries()].sort((a, b) => gradeValue(b[0]) - gradeValue(a[0]))
-  const max = Math.max(1, ...grades.map((g) => g[1]))
+  for (const p of sent.filter((p) => !p.color && p.grade)) byGrade.set(p.grade, (byGrade.get(p.grade) ?? 0) + 1)
+  const best = [...byGrade.keys()].sort((a, b) => gradeValue(b) - gradeValue(a))[0]
+  const bestColor = [...sent].filter((p) => p.color).sort((a, b) => colorRank(b.color) - colorRank(a.color))[0]?.color
   return (
     <>
       <div className="actions">
-        <button className="btn primary" onClick={() => go(`neu?type=${type}`)}>
-          + {typeInfo(type).label}
+        <button className="btn primary" onClick={() => go(`tracker?type=${type}`)}>
+          ⏺ Session starten
+        </button>
+        <button className="btn" onClick={() => go(`neu?type=${type}`)}>
+          + Nachtragen
         </button>
       </div>
       <section>
-        <h3>Gradpyramide (90 Tage, geschafft)</h3>
-        {grades.length ? (
-          <div className="pyramid">
-            {grades.map(([g, n]) => (
-              <div key={g} className="pyr-row">
-                <span className="grade">{g}</span>
-                <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: typeInfo(type).color }}>
-                  {n}
-                </div>
+        <h3>Letzte 90 Tage</h3>
+        {problems.length ? (
+          <>
+            <div className="trk-kpis">
+              <div>
+                <b>{sent.length}</b>
+                <span>geschafft</span>
               </div>
-            ))}
-          </div>
+              <div>
+                <b>{problems.length ? Math.round((flash.length / problems.length) * 100) : 0}%</b>
+                <span>{type === 'rope' ? 'Onsight/Flash' : 'Flash-Quote'}</span>
+              </div>
+              <div>
+                <b>{bestColor ?? best ?? '–'}</b>
+                <span>{bestColor && best ? `bzw. ${best}` : 'höchster'}</span>
+              </div>
+            </div>
+            <SessionSummary problems={problems} />
+          </>
         ) : (
-          <p className="muted">Noch keine geschafften Probleme eingetragen.</p>
+          <p className="muted">Noch keine Boulder/Routen erfasst. Starte eine Session mit ⏺.</p>
         )}
       </section>
       <ListSplit list={list} />

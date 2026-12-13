@@ -1,0 +1,491 @@
+import { useEffect, useState } from 'react'
+import { SteepSketch } from '../components/Steepness'
+import { typeInfo } from '../lib/categories'
+import {
+  GRADES,
+  GYM_COLORS,
+  RESULT_INFO,
+  STEEPNESS,
+  STYLE_TAGS,
+  colorInfo,
+  problemLabel,
+  resultOf,
+  resultsFor,
+  steepLabel,
+} from '../lib/climbing'
+import { today } from '../lib/dates'
+import { useWakeLock } from '../lib/progressor'
+import { go } from '../lib/router'
+import { newId, useStore } from '../lib/store'
+import type { ClimbResult, Problem, Session } from '../lib/types'
+
+// Live-Erfassung einer Boulder-, Board- oder Seil-Session. Fürs Handy gebaut:
+// grosse Tasten, letzte Auswahl bleibt stehen, alles wird laufend in localStorage gesichert.
+
+type LiveType = 'boulder' | 'board' | 'rope'
+type Mode = 'color' | 'grade'
+
+interface Live {
+  type: LiveType
+  startedAt: number
+  location?: string
+  board?: { name: string; angle?: number }
+  problems: Problem[]
+  mode: Mode
+  draft: Problem
+}
+
+const KEY = 'ta-live'
+const PREFS = 'ta-live-prefs'
+const load = (): Live | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+const prefs = (): { location?: string; board?: { name: string; angle?: number }; mode?: Partial<Record<LiveType, Mode>> } => {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+const emptyDraft = (): Problem => ({ grade: '', sent: true, result: 'top', attempts: 1 })
+
+export function SessionTracker({ type: initialType }: { type?: string }) {
+  const [live, setLive] = useState<Live | null>(load)
+  const [ending, setEnding] = useState(false)
+
+  useEffect(() => {
+    if (live) localStorage.setItem(KEY, JSON.stringify(live))
+    else localStorage.removeItem(KEY)
+  }, [live])
+  useWakeLock(!!live)
+
+  if (!live) return <Setup initial={(initialType as LiveType) ?? 'boulder'} onStart={setLive} />
+  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => setLive(null)} />
+  return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} />
+}
+
+function Setup({ initial, onStart }: { initial: LiveType; onStart: (l: Live) => void }) {
+  const p = prefs()
+  const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
+  const [location, setLocation] = useState(p.location ?? '')
+  const [board, setBoard] = useState(p.board ?? { name: 'Tension Board', angle: 40 })
+  const start = () => {
+    const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
+    localStorage.setItem(PREFS, JSON.stringify({ ...p, location, board: type === 'board' ? board : p.board }))
+    onStart({
+      type,
+      startedAt: Date.now(),
+      location: location || undefined,
+      board: type === 'board' ? board : undefined,
+      problems: [],
+      mode,
+      draft: emptyDraft(),
+    })
+  }
+  return (
+    <div className="page tracker">
+      <h2>Session starten</h2>
+      <div className="trk-types">
+        {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
+          <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
+            <span>{typeInfo(t).icon}</span>
+            {typeInfo(t).label}
+          </button>
+        ))}
+      </div>
+      {type === 'board' ? (
+        <div className="row2">
+          <label>
+            Board
+            <input value={board.name} onChange={(e) => setBoard({ ...board, name: e.target.value })} />
+          </label>
+          <label>
+            Winkel °
+            <input inputMode="numeric" value={board.angle ?? ''} onChange={(e) => setBoard({ ...board, angle: Number(e.target.value) || undefined })} />
+          </label>
+        </div>
+      ) : (
+        <label>
+          Ort / Halle (optional)
+          <input value={location} placeholder="z.B. Boulderhalle" onChange={(e) => setLocation(e.target.value)} />
+        </label>
+      )}
+      <button className="trk-save" onClick={start}>
+        ▶ Los geht's
+      </button>
+    </div>
+  )
+}
+
+function useClock(startedAt: number) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const s = Math.max(0, Math.floor((now - startedAt) / 1000))
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+
+function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void }) {
+  const clock = useClock(live.startedAt)
+  const [edit, setEdit] = useState<number | null>(null)
+  const [showMore, setShowMore] = useState(false)
+  const d = live.draft
+  const info = typeInfo(live.type)
+  const setDraft = (p: Partial<Problem>) => setLive({ ...live, draft: { ...live.draft, ...p } })
+  const setMode = (mode: Mode) => {
+    const p = prefs()
+    localStorage.setItem(PREFS, JSON.stringify({ ...p, mode: { ...p.mode, [live.type]: mode } }))
+    setLive({ ...live, mode })
+  }
+  const setResult = (r: ClimbResult) => setDraft({ result: r, sent: r !== 'project', attempts: r === 'flash' || r === 'onsight' ? 1 : Math.max(d.attempts ?? 1, r === 'project' ? 1 : 2) })
+  const canSave = live.mode === 'color' ? !!d.color : !!d.grade
+  const clean = (p: Problem): Problem => {
+    const x: Problem = { ...p }
+    if (!x.color) delete x.color
+    if (!x.tags?.length) delete x.tags
+    if (!x.name) delete x.name
+    if (!x.style) delete x.style
+    if (live.mode === 'grade') delete x.color
+    return x
+  }
+  const save = () => {
+    if (!canSave) return
+    const p = clean(d)
+    const problems = edit === null ? [p, ...live.problems] : live.problems.map((x, i) => (i === edit ? p : x))
+    // Grad, Farbe, Steilheit und Seil-Stil bleiben für die nächste Route stehen
+    setLive({ ...live, problems, draft: { ...emptyDraft(), color: d.color, grade: live.mode === 'grade' ? d.grade : '', steepness: d.steepness, rope: d.rope } })
+    setEdit(null)
+    setShowMore(false)
+  }
+  const again = (i: number) => {
+    const p = live.problems[i]
+    const attempts = (p.attempts ?? 1) + 1
+    const result: ClimbResult = p.result === 'flash' || p.result === 'onsight' ? (live.type === 'rope' ? 'redpoint' : 'top') : resultOf(p)
+    setLive({ ...live, problems: live.problems.map((x, j) => (j === i ? { ...x, attempts, result, sent: result !== 'project' } : x)) })
+  }
+  const startEdit = (i: number) => {
+    setEdit(i)
+    setLive({ ...live, mode: live.problems[i].color ? 'color' : 'grade', draft: { ...live.problems[i] } })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const del = () => {
+    if (edit === null) return
+    setLive({ ...live, problems: live.problems.filter((_, i) => i !== edit), draft: emptyDraft() })
+    setEdit(null)
+  }
+  const tops = live.problems.filter((p) => p.sent).length
+
+  return (
+    <div className="page tracker">
+      <div className="trk-head">
+        <b>
+          {info.icon} {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
+        </b>
+        <span className="trk-clock">⏱ {clock}</span>
+      </div>
+
+      <div className="seg">
+        <button className={live.mode === 'color' ? 'on' : ''} onClick={() => setMode('color')}>
+          Hallenfarbe
+        </button>
+        <button className={live.mode === 'grade' ? 'on' : ''} onClick={() => setMode('grade')}>
+          {live.type === 'rope' ? 'Französisch' : 'Fb / Französisch'}
+        </button>
+      </div>
+
+      {live.mode === 'color' ? (
+        <>
+          <div className="trk-colors">
+            {GYM_COLORS.map((c) => (
+              <button key={c.key} className={d.color === c.key ? 'sel' : ''} style={{ background: c.hex, color: c.ink }} onClick={() => setDraft({ color: c.key })}>
+                {c.key}
+              </button>
+            ))}
+          </div>
+          <div className="trk-own">
+            <span className="muted">Eigene Einschätzung</span>
+            <div className="trk-chips">
+              {GRADES.slice(3).map((g) => (
+                <button key={g} className={d.grade === g ? 'on' : ''} onClick={() => setDraft({ grade: d.grade === g ? '' : g })}>
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="trk-grades">
+          {GRADES.slice(3).map((g) => (
+            <button key={g} className={d.grade === g ? 'on' : ''} onClick={() => setDraft({ grade: g })}>
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="trk-label">Steilheit</div>
+      <div className="trk-steep">
+        {STEEPNESS.map((s) => (
+          <button key={s.key} className={d.steepness === s.key ? 'on' : ''} onClick={() => setDraft({ steepness: d.steepness === s.key ? undefined : s.key })}>
+            <SteepSketch k={s.key} size={40} />
+            {s.short}
+          </button>
+        ))}
+      </div>
+
+      {live.type === 'rope' && (
+        <div className="seg">
+          <button className={d.rope !== 'toprope' ? 'on' : ''} onClick={() => setDraft({ rope: 'lead' })}>
+            Vorstieg
+          </button>
+          <button className={d.rope === 'toprope' ? 'on' : ''} onClick={() => setDraft({ rope: 'toprope' })}>
+            Toprope
+          </button>
+        </div>
+      )}
+
+      <div className="trk-label">Ergebnis</div>
+      <div className="trk-results" style={{ gridTemplateColumns: `repeat(${resultsFor(live.type).length}, 1fr)` }}>
+        {resultsFor(live.type).map((r) => {
+          const ri = RESULT_INFO[r]
+          return (
+            <button key={r} className={resultOf(d) === r ? 'sel' : ''} style={{ background: ri.color, color: ri.ink }} onClick={() => setResult(r)}>
+              {ri.icon} {ri.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="trk-att">
+        <button onClick={() => setDraft({ attempts: Math.max(1, (d.attempts ?? 1) - 1) })}>−</button>
+        <div>
+          <b>{d.attempts ?? 1}</b>
+          <span>{(d.attempts ?? 1) === 1 ? 'Versuch' : 'Versuche'}</span>
+        </div>
+        <button onClick={() => setDraft({ attempts: (d.attempts ?? 1) + 1, ...(d.result === 'flash' || d.result === 'onsight' ? { result: live.type === 'rope' ? 'redpoint' : 'top' } : {}) })}>+</button>
+      </div>
+
+      <div className="trk-chips wrap">
+        {STYLE_TAGS.map((t) => {
+          const on = d.tags?.includes(t)
+          return (
+            <button key={t} className={on ? 'on' : ''} onClick={() => setDraft({ tags: on ? d.tags!.filter((x) => x !== t) : [...(d.tags ?? []), t] })}>
+              {t}
+            </button>
+          )
+        })}
+        <button className={showMore || d.name || d.style ? 'on' : ''} onClick={() => setShowMore(!showMore)}>
+          + Name / Notiz
+        </button>
+      </div>
+      {(showMore || d.name || d.style) && (
+        <div className="row2">
+          <input placeholder={live.type === 'board' ? 'Name (Board)' : 'Name'} value={d.name ?? ''} onChange={(e) => setDraft({ name: e.target.value })} />
+          <input placeholder="Notiz" value={d.style ?? ''} onChange={(e) => setDraft({ style: e.target.value })} />
+        </div>
+      )}
+
+      <button className="trk-save" disabled={!canSave} onClick={save}>
+        {edit === null ? '+ Speichern' : '✓ Aktualisieren'}
+      </button>
+      {edit !== null && (
+        <div className="row2">
+          <button className="btn" onClick={() => { setEdit(null); setDraft(emptyDraft()) }}>
+            Abbrechen
+          </button>
+          <button className="btn danger" onClick={del}>
+            Löschen
+          </button>
+        </div>
+      )}
+
+      <div className="trk-label">
+        Heute · {live.problems.length} {live.type === 'rope' ? 'Routen' : 'Boulder'} · {tops} geschafft
+      </div>
+      {live.problems.map((p, i) => (
+        <ProblemRow key={i} p={p} onTap={() => startEdit(i)} onAgain={() => again(i)} active={edit === i} />
+      ))}
+
+      <button className="btn trk-end" onClick={onEnd}>
+        ■ Session beenden
+      </button>
+    </div>
+  )
+}
+
+export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: () => void; onAgain?: () => void; active?: boolean }) {
+  const c = colorInfo(p.color)
+  const r = RESULT_INFO[resultOf(p)]
+  return (
+    <div className={`trk-row ${active ? 'active' : ''}`} onClick={onTap}>
+      <span className="dot" style={{ background: c?.hex ?? 'var(--card2)', borderColor: c?.key === 'schwarz' ? '#475569' : 'transparent' }} />
+      <span className="trk-row-main">
+        <b>{problemLabel(p)}</b>
+        {p.name && <span> „{p.name}“</span>}
+        <span className="sub">
+          {[steepLabel(p.steepness), p.rope === 'toprope' ? 'Toprope' : p.rope === 'lead' ? 'Vorstieg' : '', p.tags?.join(', '), p.style].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <span className="trk-res" style={{ color: r.color === '#475569' ? 'var(--muted)' : r.color }}>
+        {r.icon} {r.label}
+        <span className="sub">{p.attempts ?? 1} V.</span>
+      </span>
+      {onAgain && (
+        <button
+          className="icon trk-again"
+          aria-label="Nochmal versucht"
+          onClick={(e) => {
+            e.stopPropagation()
+            onAgain()
+          }}
+        >
+          ↻
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
+  const { save } = useStore()
+  const [rpe, setRpe] = useState(7)
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const min = Math.max(1, Math.round((Date.now() - live.startedAt) / 60000))
+  const ps = live.problems
+  const tops = ps.filter((p) => p.sent)
+  const flashes = ps.filter((p) => p.result === 'flash' || p.result === 'onsight')
+  const info = typeInfo(live.type)
+
+  const submit = async () => {
+    setBusy(true)
+    setErr('')
+    const start = new Date(live.startedAt)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`
+    const s: Session = {
+      id: newId(),
+      date: date || today(),
+      time: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
+      section: 'climbing',
+      type: live.type,
+      status: 'done',
+      title: live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label,
+      durationMin: min,
+      rpe,
+      source: 'app',
+      problems: [...ps].reverse(),
+    }
+    if (live.location) s.location = live.location
+    if (live.board) s.board = live.board
+    if (notes) s.notes = notes
+    try {
+      await save(s)
+      onDone()
+      go(`s/${s.id}`)
+    } catch (e) {
+      setErr(String(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="page tracker">
+      <div className="trk-head">
+        <b>Session beenden</b>
+        <span className="trk-clock">{Math.floor(min / 60)}:{String(min % 60).padStart(2, '0')} h</span>
+      </div>
+      <div className="trk-kpis">
+        <div>
+          <b>{ps.length}</b>
+          <span>{live.type === 'rope' ? 'Routen' : 'Boulder'}</span>
+        </div>
+        <div>
+          <b>{tops.length}</b>
+          <span>geschafft</span>
+        </div>
+        <div>
+          <b>{flashes.length}</b>
+          <span>{live.type === 'rope' ? 'Onsight/Flash' : 'Flash'}</span>
+        </div>
+      </div>
+      <div className="trk-label">Wie hart war's? (RPE 1–10)</div>
+      <div className="trk-rpe">
+        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <SessionSummary problems={ps} />
+      <label>
+        Notiz (optional)
+        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Wie lief's, Haut, Knie …" />
+      </label>
+      {err && <p className="error">{err}</p>}
+      <button className="trk-save" disabled={busy} onClick={submit}>
+        {busy ? 'Speichere …' : '✓ Session speichern'}
+      </button>
+      <button className="btn" onClick={onBack}>
+        ‹ Zurück zur Erfassung
+      </button>
+    </div>
+  )
+}
+
+/** Gradpyramide (Farben bzw. Grade) und Steilheitsverteilung einer Liste von Problemen. */
+export function SessionSummary({ problems, onlySent = true }: { problems: Problem[]; onlySent?: boolean }) {
+  const list = onlySent ? problems.filter((p) => p.sent) : problems
+  const byColor = GYM_COLORS.map((c) => ({ c, n: list.filter((p) => p.color === c.key).length })).filter((x) => x.n).reverse()
+  const byGrade = GRADES.map((g) => ({ g, n: list.filter((p) => !p.color && p.grade === g).length })).filter((x) => x.n).reverse()
+  const max = Math.max(1, ...byColor.map((x) => x.n), ...byGrade.map((x) => x.n))
+  const steep = STEEPNESS.map((s) => ({ s, n: problems.filter((p) => p.steepness === s.key).length }))
+  const steepTotal = steep.reduce((a, b) => a + b.n, 0)
+  const shades = ['#94a3b8', '#64748b', '#3b82f6', '#1d4ed8']
+  if (!problems.length) return <p className="muted">Noch nichts erfasst.</p>
+  return (
+    <>
+      {(byColor.length > 0 || byGrade.length > 0) && <div className="trk-label">Pyramide ({onlySent ? 'geschafft' : 'alle'})</div>}
+      {byColor.map(({ c, n }) => (
+        <div key={c.key} className="pyr-row">
+          <span className="grade">{c.key}</span>
+          <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: c.hex, color: c.ink, outline: c.key === 'schwarz' ? '1px solid #475569' : undefined }}>
+            {n}
+          </div>
+        </div>
+      ))}
+      {byGrade.map(({ g, n }) => (
+        <div key={g} className="pyr-row">
+          <span className="grade">{g}</span>
+          <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: 'var(--ok)', color: '#05230f' }}>
+            {n}
+          </div>
+        </div>
+      ))}
+      {steepTotal > 0 && (
+        <>
+          <div className="trk-label">Steilheit (alle Versuche)</div>
+          <div className="trk-steepbar">
+            {steep.map(({ s, n }, i) => n > 0 && <i key={s.key} style={{ flex: n, background: shades[i] }} />)}
+          </div>
+          <div className="trk-steeplegend">
+            {steep.map(({ s, n }, i) => (
+              <span key={s.key}>
+                <i style={{ background: shades[i] }} />
+                {s.short} {n}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}
