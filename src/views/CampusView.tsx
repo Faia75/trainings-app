@@ -181,7 +181,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
             {styleLabel(it.style)} · {it.reps}× · Start <b>{leadFor(it, live.set) === 'L' ? 'links' : 'rechts'}</b>
             {it.note ? ` · ${it.note}` : ''}
           </span>
-          <CampusBoard seq={it.seq} lead={leadFor(it, live.set)} rung={it.rung} />
+          <CampusBoard seq={it.seq} lead={leadFor(it, live.set)} style={it.style} rung={it.rung} />
           <div className="trk-results" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <button style={{ background: '#22c55e', color: '#05230f' }} onClick={() => logRoutineSet(true)}>
               ✓ Geschafft
@@ -199,8 +199,16 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
 
       {(!r || routineDone) && (
         <>
+          <div className="trk-label">Art</div>
+          <div className="trk-chips wrap">
+            {STYLES.map((s) => (
+              <button key={s.key} className={d.style === s.key ? 'on' : ''} onClick={() => setDraft({ style: s.key })}>
+                {s.label}
+              </button>
+            ))}
+          </div>
           <div className="trk-label">Sprossen antippen (Reihenfolge) · Blau = links, Rot = rechts</div>
-          <CampusBoard seq={d.seq} lead={d.lead} onTap={(n) => setDraft({ seq: [...d.seq, n] })} rung={d.rung} />
+          <CampusBoard seq={d.seq} lead={d.lead} style={d.style} onTap={(n) => setDraft({ seq: [...d.seq, n] })} rung={d.rung} />
           <div className="campus-seqbar">
             <b>{d.seq.length ? d.seq.join(' → ') : '–'}</b>
             <button className="btn small" onClick={() => setDraft({ seq: d.seq.slice(0, -1) })} disabled={!d.seq.length}>
@@ -222,14 +230,6 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
             {RUNG_TYPES.map((r) => (
               <button key={r} className={d.rung === r ? 'on' : ''} onClick={() => setDraft({ rung: d.rung === r ? undefined : r })}>
                 {r}
-              </button>
-            ))}
-          </div>
-          <div className="trk-label">Art</div>
-          <div className="trk-chips wrap">
-            {STYLES.map((s) => (
-              <button key={s.key} className={d.style === s.key ? 'on' : ''} onClick={() => setDraft({ style: s.key })}>
-                {s.label}
               </button>
             ))}
           </div>
@@ -280,61 +280,118 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
  * Gezeichnetes Campusboard (Frontansicht, Sprosse 1 unten). Sprossen antippen fügt sie der Sequenz hinzu.
  * Gewählte Sprossen zeigen Reihenfolge und Hand (abwechselnd, beginnend mit der Starthand).
  */
-function CampusBoard({ seq, lead = 'R', onTap, rung }: { seq: number[]; lead?: 'L' | 'R'; onTap?: (n: number) => void; rung?: string }) {
+type Mark = { rung: number; hand: 'L' | 'R'; n: number }
+
+/** Griffe je Art: Ladder abwechselnd, Doubles beide Hände zusammen, Bumps nur Führhand, Max-Reach aus Matchposition. */
+function marksFor(seq: number[], lead: 'L' | 'R', style: CampusStyle): Mark[] {
+  const other = lead === 'L' ? 'R' : 'L'
+  if (!seq.length) return []
+  if (style === 'double')
+    return seq.flatMap((r, i) => [
+      { rung: r, hand: 'L' as const, n: i + 1 },
+      { rung: r, hand: 'R' as const, n: i + 1 },
+    ])
+  if (style === 'bump')
+    // Führhand bumpt Sprosse für Sprosse, andere Hand bleibt auf der Startsprosse
+    return [{ rung: seq[0], hand: other, n: 1 }, ...seq.map((r, i) => ({ rung: r, hand: lead, n: i + 1 }))]
+  if (style === 'max')
+    // Start gematcht auf der ersten Sprosse, Führhand greift so weit wie möglich
+    return [{ rung: seq[0], hand: other, n: 1 }, ...seq.map((r, i) => ({ rung: r, hand: lead, n: i + 1 }))]
+  return seq.map((r, i) => ({ rung: r, hand: i % 2 === 0 ? lead : other, n: i + 1 }))
+}
+
+const STYLE_HINT: Record<CampusStyle, string> = {
+  ladder: 'Ladder: Hände abwechselnd, jede Sprosse nur einmal greifen',
+  double: 'Doubles: beide Hände gleichzeitig von Sprosse zu Sprosse (dynamisch)',
+  bump: 'Bumps: Führhand bumpt Sprosse für Sprosse, die andere Hand bleibt',
+  max: 'Max-Reach: gematcht starten, Führhand greift maximal weit',
+  other: 'Freie Sequenz',
+}
+
+/**
+ * Gezeichnetes Campusboard (Frontansicht, Sprosse 1 unten). Sprossen antippen fügt sie der Sequenz hinzu.
+ * Die Skizze zeigt je nach Art, welche Hand wohin greift (blau = links, rot = rechts).
+ */
+function CampusBoard({
+  seq,
+  lead = 'R',
+  style = 'ladder',
+  onTap,
+  rung,
+}: {
+  seq: number[]
+  lead?: 'L' | 'R'
+  style?: CampusStyle
+  onTap?: (n: number) => void
+  rung?: string
+}) {
   const W = 300
   const top = 26
   const gap = 34
   const H = top + gap * RUNGS + 18
   const y = (n: number) => top + (RUNGS - n) * gap + gap / 2
-  const hands = seq.map((_, i) => (i % 2 === 0 ? lead : lead === 'L' ? 'R' : 'L'))
-  const hx = (h: string) => (h === 'L' ? 112 : 188)
+  const hx = (h: 'L' | 'R') => (h === 'L' ? 112 : 188)
+  const marks = marksFor(seq, lead, style)
+  const path = (h: 'L' | 'R') => marks.filter((m) => m.hand === h)
   return (
-    <svg className="campus-board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Campusboard">
-      <defs>
-        <linearGradient id="wood" x1="0" x2="1">
-          <stop offset="0" stopColor="#5b3a1e" />
-          <stop offset=".5" stopColor="#7a5230" />
-          <stop offset="1" stopColor="#5b3a1e" />
-        </linearGradient>
-      </defs>
-      <rect x="40" y="6" width={W - 80} height={H - 12} rx="10" fill="url(#wood)" />
-      {rung && (
-        <text x={W / 2} y="20" textAnchor="middle" className="cb-type">
-          {rung}
-        </text>
-      )}
-      {Array.from({ length: RUNGS }, (_, i) => i + 1).map((n) => {
-        const on = seq.includes(n)
-        return (
-          <g key={n} onClick={onTap ? () => onTap(n) : undefined} className={onTap ? 'cb-tap' : ''}>
-            <rect x="0" y={y(n) - gap / 2} width={W} height={gap} fill="transparent" />
-            <rect x="54" y={y(n) - 6} width={W - 108} height="12" rx="4" fill={on ? '#f59e0b' : '#d6c2a1'} stroke="#3b2612" strokeWidth="1" />
-            <text x="22" y={y(n) + 5} textAnchor="middle" className={`cb-num ${on ? 'on' : ''}`}>
-              {n}
+    <>
+      <svg className="campus-board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Campusboard">
+        <defs>
+          <linearGradient id="wood" x1="0" x2="1">
+            <stop offset="0" stopColor="#5b3a1e" />
+            <stop offset=".5" stopColor="#7a5230" />
+            <stop offset="1" stopColor="#5b3a1e" />
+          </linearGradient>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 0 10 5 0 10z" fill="#fff" fillOpacity=".8" />
+          </marker>
+        </defs>
+        <rect x="40" y="6" width={W - 80} height={H - 12} rx="10" fill="url(#wood)" />
+        {rung && (
+          <text x={W / 2} y="20" textAnchor="middle" className="cb-type">
+            {rung}
+          </text>
+        )}
+        {Array.from({ length: RUNGS }, (_, i) => i + 1).map((n) => {
+          const on = seq.includes(n)
+          return (
+            <g key={n} onClick={onTap ? () => onTap(n) : undefined} className={onTap ? 'cb-tap' : ''}>
+              <rect x="0" y={y(n) - gap / 2} width={W} height={gap} fill="transparent" />
+              <rect x="54" y={y(n) - 6} width={W - 108} height="12" rx="4" fill={on ? '#f59e0b' : '#d6c2a1'} stroke="#3b2612" strokeWidth="1" />
+              <text x="22" y={y(n) + 5} textAnchor="middle" className={`cb-num ${on ? 'on' : ''}`}>
+                {n}
+              </text>
+            </g>
+          )
+        })}
+        {(['L', 'R'] as const).map((h) => {
+          const pts = path(h)
+          if (pts.length < 2) return null
+          return (
+            <polyline
+              key={h}
+              points={pts.map((m) => `${hx(h)},${y(m.rung)}`).join(' ')}
+              fill="none"
+              stroke="#fff"
+              strokeOpacity=".7"
+              strokeWidth="2"
+              strokeDasharray={style === 'double' ? undefined : '4 4'}
+              markerEnd="url(#arrow)"
+            />
+          )
+        })}
+        {marks.map((m, i) => (
+          <g key={i} pointerEvents="none">
+            <circle cx={hx(m.hand)} cy={y(m.rung)} r="12" fill={m.hand === 'L' ? '#3b82f6' : '#ef4444'} stroke="#fff" strokeWidth="2" />
+            <text x={hx(m.hand)} y={y(m.rung) + 4} textAnchor="middle" className="cb-hand">
+              {m.n}
+              {m.hand}
             </text>
           </g>
-        )
-      })}
-      {seq.length > 1 && (
-        <polyline
-          points={seq.map((n, i) => `${hx(hands[i])},${y(n)}`).join(' ')}
-          fill="none"
-          stroke="#fff"
-          strokeOpacity=".55"
-          strokeWidth="2"
-          strokeDasharray="4 4"
-        />
-      )}
-      {seq.map((n, i) => (
-        <g key={i} pointerEvents="none">
-          <circle cx={hx(hands[i])} cy={y(n)} r="12" fill={hands[i] === 'L' ? '#3b82f6' : '#ef4444'} stroke="#fff" strokeWidth="2" />
-          <text x={hx(hands[i])} y={y(n) + 4} textAnchor="middle" className="cb-hand">
-            {i + 1}
-            {hands[i]}
-          </text>
-        </g>
-      ))}
-    </svg>
+        ))}
+      </svg>
+      <p className="hint cb-hint">{STYLE_HINT[style]}</p>
+    </>
   )
 }
 

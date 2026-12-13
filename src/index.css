@@ -322,3 +322,23 @@ nav button { padding: 4px 8px; position: relative; }
 .campus-board .cb-num.on { fill: #f59e0b; font-weight: 800; }
 .campus-board .cb-hand { fill: #fff; font-size: 10px; font-weight: 800; }
 .campus-board .cb-type { fill: #f5e6cc; font-size: 11px; font-weight: 700; letter-spacing: .05em; }
+.cb-hint { text-align: center; margin: -4px 0 0; }
+/* Hangboard-Vollbild-Timer */
+.hang-run { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 18px); color: #fff; transition: background .25s; text-align: center; }
+.hang-top { width: 100%; display: flex; justify-content: space-between; font-size: .9rem; opacity: .85; }
+.hang-phase { font-size: 2rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.hang-sec { font-size: 9rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.hang-bar { width: 100%; height: 10px; background: rgba(0,0,0,.25); border-radius: 5px; overflow: hidden; }
+.hang-bar i { display: block; height: 100%; background: rgba(255,255,255,.85); }
+.hang-info { display: flex; flex-direction: column; gap: 4px; font-size: 1rem; }
+.hang-info b { font-size: 1.2rem; }
+.hang-kg { font-size: 1.6rem; font-weight: 800; background: rgba(0,0,0,.2); border-radius: 12px; padding: 4px 14px; margin-top: 4px; }
+.hang-ctrl { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.hang-ctrl button { background: rgba(0,0,0,.25); color: #fff; border: 2px solid rgba(255,255,255,.4); border-radius: 14px; padding: 14px 0; font-weight: 700; font-size: 1rem; }
+.hang-ctrl .stop { border-color: #fff; }
+.hang-block { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.kg-in { width: 90px; text-align: center; font-size: 1.4rem; font-weight: 800; padding: 4px; background: transparent; border: 0; }
+.quality { display: flex; flex-direction: column; gap: 6px; }
+.quality button { display: flex; align-items: center; gap: 12px; background: var(--card2); border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; text-align: left; }
+.quality button b { color: #facc15; width: 80px; }
+.quality button.on { border-color: #facc15; background: #3a3214; }

@@ -56,6 +56,8 @@ export function SessionDetail({ id }: { id: string }) {
       <div className="stats">
         {s.durationMin ? <Stat label="Dauer" value={fmtDuration(s.durationMin)} /> : null}
         {s.rpe ? <Stat label="RPE" value={`${s.rpe}/10`} /> : null}
+        {s.quality ? <Stat label="Ausführung" value={`${'★'.repeat(s.quality)}${'☆'.repeat(5 - s.quality)}`} /> : null}
+        {s.finger?.progress ? <Stat label="Hangs" value={`${s.finger.progress.done}/${s.finger.progress.total}`} /> : null}
         {intensity ? <Stat label="Intensität" value={INTENSITY_LABEL[intensity]} /> : null}
         {s.location ? <Stat label="Ort" value={s.location} /> : null}
         {s.board ? <Stat label="Board" value={`${s.board.name}${s.board.angle ? ` ${s.board.angle}°` : ''}`} /> : null}
@@ -122,7 +124,10 @@ export function SessionDetail({ id }: { id: string }) {
       {err && <p className="error">{err}</p>}
       <div className="actions">
         {s.finger && s.finger.blocks.length > 0 && (
-          <button className="btn primary" onClick={() => go(`train/${encodeURIComponent(s.id)}`)}>
+          <button
+            className="btn primary"
+            onClick={() => go(`${s.finger!.blocks.every((b) => b.mode === 'hang') ? 'hangtimer' : 'train'}/${encodeURIComponent(s.id)}`)}
+          >
             ▶ Training starten
           </button>
         )}
@@ -164,6 +169,7 @@ export const blockSummary = (b: FingerBlock) =>
     `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
     b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
     b.targetKg && `Ziel ${b.targetKg} kg`,
+    b.addedKg ? `${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg Zusatz` : undefined,
   ]
     .filter(Boolean)
     .join(' · ')

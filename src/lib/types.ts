@@ -75,6 +75,7 @@ export interface FingerBlock {
   sets: number
   setRestSec: number // Pause zwischen Sätzen
   targetKg?: number // Ziellast am Progressor (Zug in kg)
+  addedKg?: number // Zusatzgewicht am Hangboard (negativ = Entlastung)
   notes?: string
 }
 
@@ -158,7 +159,8 @@ export interface Session {
   planName?: string // Name des Plans, aus dem die Einheit stammt
   source?: 'app' | 'claude' | 'strava'
   location?: string
-  finger?: { blocks: FingerBlock[]; results?: FingerResult[] }
+  finger?: { blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
+  quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string }
   interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt

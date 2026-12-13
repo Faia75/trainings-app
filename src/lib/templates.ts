@@ -40,3 +40,21 @@ export const FINGER_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
     ],
   },
 ]
+
+/** Vorlagen fürs Hangboard (ohne Tindeq, Last über Zusatzgewicht). */
+export const HANG_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
+  {
+    name: 'Aufwärmen Hangboard',
+    blocks: [
+      { name: 'Aufwärmen 25 mm, Füsse am Boden', mode: 'hang', grip: 'half crimp', edgeMm: 25, hand: 'both', hangSec: 10, restSec: 20, reps: 6, sets: 1, setRestSec: 0, notes: 'Erst mit Füssen entlastet, dann voll hängen' },
+      { name: 'Aufwärmen 20 mm', mode: 'hang', grip: 'half crimp', edgeMm: 20, hand: 'both', hangSec: 7, restSec: 30, reps: 4, sets: 1, setRestSec: 0, notes: 'Körpergewicht, locker' },
+    ],
+  },
+  ...FINGER_TEMPLATES.filter((t) => t.blocks.every((b) => b.mode === 'hang')),
+  {
+    name: 'Min-Edge Hangs 10 s',
+    blocks: [
+      { name: 'Min-Edge', mode: 'hang', grip: 'half crimp', edgeMm: 12, hand: 'both', hangSec: 10, restSec: 180, reps: 1, sets: 5, setRestSec: 0, notes: 'Körpergewicht, kleinste Leiste mit ~3 s Reserve' },
+    ],
+  },
+]

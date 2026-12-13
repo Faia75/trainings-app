@@ -7,6 +7,7 @@ import { EnduranceView } from './views/EnduranceView'
 import { HealthView } from './views/HealthView'
 import { CampusView } from './views/CampusView'
 import { HangboardView } from './views/HangboardView'
+import { HangTimer } from './views/HangTimer'
 import { FingerTrainer } from './views/FingerTrainer'
 import { SessionDetail } from './views/SessionDetail'
 import { SessionEditor } from './views/SessionEditor'
@@ -16,7 +17,7 @@ import type { SessionType } from './lib/types'
 
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
-  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'hangtimer'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
 const TOP = ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard']
@@ -41,6 +42,9 @@ export default function App() {
       break
     case 'campus':
       view = <CampusView sub={a} id={parts[2]} />
+      break
+    case 'hangtimer':
+      view = <HangTimer key={a} id={a} />
       break
     case 'hangboard':
       view = <HangboardView edit={a} />

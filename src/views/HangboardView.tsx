@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
-import { FINGER_TEMPLATES } from '../lib/templates'
+import { HANG_TEMPLATES } from '../lib/templates'
 import type { FingerBlock, HangRoutine, Session } from '../lib/types'
 import { FingerEditor } from './SessionEditor'
 import { HANG_DRAFT, buildSteps } from './FingerTrainer'
@@ -36,7 +36,7 @@ export function startHangSession(name: string, blocks: FingerBlock[]) {
     finger: { blocks: blocks.map((b) => ({ ...b })) },
   }
   localStorage.setItem(HANG_DRAFT, JSON.stringify(s))
-  go(`train/${s.id}`)
+  go(`hangtimer/${s.id}`)
 }
 
 export function HangboardView({ edit }: { edit?: string }) {
@@ -47,7 +47,7 @@ export function HangboardView({ edit }: { edit?: string }) {
   return (
     <div className="page tracker">
       <h2>✋ Hangboard</h2>
-      <p className="hint">Routine wählen und starten. Der Timer führt dich durch Hängen, Pausen und Satzpausen, mit Ton. Mit verbundenem Tindeq wird zusätzlich die Kraft gemessen.</p>
+      <p className="hint">Routine wählen, Zusatzgewicht einstellen und starten. Der Vollbild-Timer führt dich mit Farbe und Ton durch Hängen, Pausen und Satzpausen.</p>
       <div className="row2">
         <button className="btn primary" onClick={() => go('hangboard/neu')}>
           + Neue Routine
@@ -64,7 +64,7 @@ export function HangboardView({ edit }: { edit?: string }) {
       ))}
 
       <div className="trk-label">Vorlagen</div>
-      {FINGER_TEMPLATES.map((t) => (
+      {HANG_TEMPLATES.map((t) => (
         <RoutineCard key={t.name} name={t.name} blocks={t.blocks} template />
       ))}
     </div>

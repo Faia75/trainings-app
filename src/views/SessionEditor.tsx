@@ -215,6 +215,11 @@ const num = (v: string) => (v === '' ? undefined : Number(v))
 
 export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onChange: (b: FingerBlock[]) => void }) {
   const upd = (i: number, p: Partial<FingerBlock>) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...p } : b)))
+  const move = (i: number, d: number) => {
+    const next = [...blocks]
+    ;[next[i], next[i + d]] = [next[i + d], next[i]]
+    onChange(next)
+  }
   return (
     <section>
       <h3>Fingerkraft-Blöcke</h3>
@@ -239,6 +244,12 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
         <div key={i} className="card editor-block">
           <div className="row">
             <input value={b.name} onChange={(e) => upd(i, { name: e.target.value })} />
+            <button className="icon" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Nach oben">
+              ↑
+            </button>
+            <button className="icon" disabled={i === blocks.length - 1} onClick={() => move(i, 1)} aria-label="Nach unten">
+              ↓
+            </button>
             <button className="icon" onClick={() => onChange(blocks.filter((_, j) => j !== i))} aria-label="Block entfernen">
               ✕
             </button>
@@ -292,10 +303,17 @@ export function FingerEditor({ blocks, onChange }: { blocks: FingerBlock[]; onCh
               Satzpause s
               <input type="number" inputMode="numeric" value={b.setRestSec} onChange={(e) => upd(i, { setRestSec: Number(e.target.value) || 0 })} />
             </label>
-            <label>
-              Ziel kg
-              <input type="number" inputMode="decimal" value={b.targetKg ?? ''} onChange={(e) => upd(i, { targetKg: num(e.target.value) })} />
-            </label>
+            {b.mode === 'hang' ? (
+              <label>
+                Zusatz kg
+                <input type="number" inputMode="decimal" step="0.5" value={b.addedKg ?? ''} placeholder="0" onChange={(e) => upd(i, { addedKg: num(e.target.value) })} />
+              </label>
+            ) : (
+              <label>
+                Ziel kg
+                <input type="number" inputMode="decimal" value={b.targetKg ?? ''} onChange={(e) => upd(i, { targetKg: num(e.target.value) })} />
+              </label>
+            )}
           </div>
         </div>
       ))}
