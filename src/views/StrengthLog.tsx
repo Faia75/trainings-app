@@ -1,0 +1,347 @@
+import { useEffect, useState } from 'react'
+import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { Sketch } from '../components/Sketch'
+import { fmtDuration, today } from '../lib/dates'
+import { beep } from '../lib/progressor'
+import { go } from '../lib/router'
+import { newId, useStore } from '../lib/store'
+import type { Exercise, Session } from '../lib/types'
+
+// Krafttraining live erfassen: Übungen mit Skizze, Sätze mit kg und Wiederholungen, Pausen-Timer.
+
+interface LiveSet {
+  kg?: number
+  reps?: number
+  done: boolean
+}
+interface LiveItem {
+  ex: string
+  sets: LiveSet[]
+}
+interface LiveStrength {
+  startedAt: number
+  items: LiveItem[]
+  restSec: number
+  restUntil?: number
+}
+
+const KEY = 'ta-live-kraft'
+const load = (): LiveStrength | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** Letzte Krafteinheit mit erfassten Übungen aus der Bibliothek (für "Wie letztes Mal"). */
+function lastItems(sessions: Session[]): LiveItem[] | undefined {
+  const last = sessions
+    .filter((s) => s.type === 'strength' && s.status === 'done' && s.exercises?.some((e) => e.setsDetail?.length && e.code))
+    .sort((a, b) => (b.date + (b.time ?? '')).localeCompare(a.date + (a.time ?? '')))[0]
+  return last?.exercises
+    ?.filter((e) => e.code && exDef(e.code))
+    .map((e) => ({ ex: e.code!, sets: (e.setsDetail ?? []).map((x) => ({ kg: x.kg, reps: x.reps, done: false })) }))
+}
+
+export function StrengthLog() {
+  const { sessions, save } = useStore()
+  const [live, setLiveState] = useState<LiveStrength | null>(load)
+  const [picker, setPicker] = useState(false)
+  const [finish, setFinish] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const setLive = (l: LiveStrength | null) => {
+    setLiveState(l)
+    if (l) localStorage.setItem(KEY, JSON.stringify(l))
+    else localStorage.removeItem(KEY)
+  }
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(t)
+  }, [])
+  const restLeft = live?.restUntil ? Math.ceil((live.restUntil - now) / 1000) : 0
+  useEffect(() => {
+    if (live?.restUntil && restLeft <= 0) {
+      beep(990, 300)
+      setLive({ ...live, restUntil: undefined })
+    }
+  })
+
+  if (!live) {
+    const prev = lastItems(sessions)
+    return (
+      <div className="page tracker">
+        <h2>🏋️ Krafttraining</h2>
+        <p className="muted">Übungen wählen, pro Satz Gewicht und Wiederholungen eintragen und abhaken. Nach jedem Satz läuft die Pause.</p>
+        <button className="trk-save" onClick={() => (setLive({ startedAt: Date.now(), items: [], restSec: 120 }), setPicker(true))}>
+          ▶ Neues Training
+        </button>
+        {prev && prev.length > 0 && (
+          <button className="btn" onClick={() => setLive({ startedAt: Date.now(), items: prev, restSec: 120 })}>
+            ↻ Wie letztes Mal ({prev.map((p) => exDef(p.ex)?.name).join(', ')})
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  const upd = (i: number, item: LiveItem) => setLive({ ...live, items: live.items.map((x, j) => (j === i ? item : x)) })
+  const toggle = (i: number, k: number) => {
+    const item = live.items[i]
+    const nowDone = !item.sets[k].done
+    const cur = item.sets[k]
+    // Abgehakter Satz: Gewicht und Wdh. in die folgenden, noch leeren Sätze übernehmen
+    const sets = item.sets.map((s, j) =>
+      j === k ? { ...s, done: nowDone } : nowDone && j > k && !s.done ? { ...s, kg: s.kg ?? cur.kg, reps: s.reps ?? cur.reps } : s,
+    )
+    setLive({ ...live, items: live.items.map((x, j) => (j === i ? { ...item, sets } : x)), restUntil: nowDone ? Date.now() + live.restSec * 1000 : live.restUntil })
+  }
+  const mins = Math.max(1, Math.round((now - live.startedAt) / 60000))
+
+  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} />
+
+  return (
+    <div className="page tracker strength">
+      <div className="trk-head">
+        <b>🏋️ Krafttraining</b>
+        <span className="trk-clock">{fmtDuration(mins)}</span>
+      </div>
+      {live.items.map((it, i) => {
+        const d = exDef(it.ex)
+        if (!d) return null
+        return (
+          <div key={i} className="card str-item">
+            <div className="str-head">
+              <Sketch {...sketchOf(d)} size={64} />
+              <span>
+                <b>{d.name}</b>
+                <span className="sub">
+                  {d.cue}
+                  {d.perSide ? ' · Wdh. je Seite' : ''}
+                </span>
+              </span>
+              <button className="icon" onClick={() => setLive({ ...live, items: live.items.filter((_, j) => j !== i) })} aria-label="Übung entfernen">
+                ✕
+              </button>
+            </div>
+            <div className="str-sets">
+              <span className="str-h">Satz</span>
+              <span className="str-h">kg</span>
+              <span className="str-h">Wdh.</span>
+              <span />
+              {it.sets.map((s, k) => (
+                <SetRow key={k} n={k + 1} s={s} onChange={(ns) => upd(i, { ...it, sets: it.sets.map((x, j) => (j === k ? ns : x)) })} onToggle={() => toggle(i, k)} />
+              ))}
+            </div>
+            <div className="str-actions">
+              <button className="btn small" onClick={() => upd(i, { ...it, sets: [...it.sets, { ...(it.sets.at(-1) ?? { reps: d.reps }), done: false }] })}>
+                ＋ Satz
+              </button>
+              {it.sets.length > 0 && (
+                <button className="btn small" onClick={() => upd(i, { ...it, sets: it.sets.slice(0, -1) })}>
+                  − Satz
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+      <button className="btn" onClick={() => setPicker(true)}>
+        ＋ Übung
+      </button>
+      <div className="trk-label">Pause nach jedem Satz</div>
+      <div className="trk-chips">
+        {[60, 90, 120, 180, 240].map((s) => (
+          <button key={s} className={live.restSec === s ? 'on' : ''} onClick={() => setLive({ ...live, restSec: s })}>
+            {s >= 60 ? `${s / 60} min`.replace('.5', ',5') : `${s} s`}
+          </button>
+        ))}
+      </div>
+      <button className="trk-save" disabled={!live.items.some((x) => x.sets.some((s) => s.done))} onClick={() => setFinish(true)}>
+        ■ Training beenden
+      </button>
+      <button className="btn" onClick={() => confirmDiscard() && setLive(null)}>
+        Verwerfen
+      </button>
+      {live.restUntil && restLeft > 0 && (
+        <div className="rest-bar">
+          <span>Pause</span>
+          <b>{`${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`}</b>
+          <button onClick={() => setLive({ ...live, restUntil: (live.restUntil ?? 0) + 30000 })}>+30 s</button>
+          <button onClick={() => setLive({ ...live, restUntil: undefined })}>⏭</button>
+        </div>
+      )}
+      {picker && (
+        <Picker
+          onPick={(id) => {
+            const d = exDef(id)
+            setLive({ ...live, items: [...live.items, { ex: id, sets: Array.from({ length: d?.sets ?? 3 }, () => ({ reps: d?.reps, done: false })) }] })
+            setPicker(false)
+          }}
+          onClose={() => setPicker(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+// Kein window.confirm (blockiert Timer/Wake-Lock nicht, aber stört auf iOS): zweimal tippen
+let discardArmed = 0
+function confirmDiscard() {
+  if (Date.now() - discardArmed < 3000) return true
+  discardArmed = Date.now()
+  alertHint('Nochmals tippen zum Verwerfen')
+  return false
+}
+function alertHint(text: string) {
+  const el = document.createElement('div')
+  el.className = 'toast'
+  el.textContent = text
+  document.body.appendChild(el)
+  setTimeout(() => el.remove(), 2500)
+}
+
+function SetRow({ n, s, onChange, onToggle }: { n: number; s: LiveSet; onChange: (s: LiveSet) => void; onToggle: () => void }) {
+  const num = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')))
+  return (
+    <>
+      <span className="str-n">{n}</span>
+      <input className="kg-in" type="number" inputMode="decimal" step="0.5" value={s.kg ?? ''} placeholder="0" onChange={(e) => onChange({ ...s, kg: num(e.target.value) })} />
+      <input className="kg-in" type="number" inputMode="numeric" value={s.reps ?? ''} placeholder="–" onChange={(e) => onChange({ ...s, reps: num(e.target.value) })} />
+      <button className={`str-check ${s.done ? 'on' : ''}`} onClick={onToggle} aria-label={s.done ? 'Satz offen' : 'Satz erledigt'}>
+        ✓
+      </button>
+    </>
+  )
+}
+
+function Picker({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
+  const [cat, setCat] = useState<ExCat>('strength')
+  return (
+    <div className="sheet" onClick={onClose}>
+      <div className="sheet-body" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <b>Übung wählen</b>
+          <button className="icon" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <div className="trk-chips">
+          {(['strength', 'core', 'knee'] as ExCat[]).map((c) => (
+            <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
+              {EX_CAT_LABEL[c]}
+            </button>
+          ))}
+        </div>
+        <div className="ex-grid small">
+          {EXERCISES.filter((e) => e.cat === cat).map((e) => (
+            <button key={e.id} className="ex-tile" onClick={() => onPick(e.id)}>
+              <Sketch {...sketchOf(e)} size={80} />
+              <b>{e.name}</b>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min: number; onBack: () => void; onSaved: () => void; save: (s: Session) => Promise<void> }) {
+  const [rpe, setRpe] = useState(7)
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const exercises: Exercise[] = live.items
+    .map((it) => {
+      const d = exDef(it.ex)
+      const done = it.sets.filter((s) => s.done)
+      const kgs = [...new Set(done.map((s) => s.kg ?? 0))]
+      const reps = [...new Set(done.map((s) => s.reps ?? 0))]
+      return {
+        name: d?.name ?? it.ex,
+        code: it.ex,
+        stravaType: d?.strava,
+        sets: done.length,
+        reps: reps.length === 1 && reps[0] ? reps[0] : undefined,
+        load: kgs.length === 1 ? (kgs[0] ? `${kgs[0]} kg` : undefined) : `${Math.min(...kgs)}–${Math.max(...kgs)} kg`,
+        setsDetail: done.map((s) => ({ kg: s.kg, reps: s.reps })),
+        done: done.length > 0,
+      }
+    })
+    .filter((e) => e.sets > 0)
+  const vol = live.items.reduce((a, it) => a + it.sets.filter((s) => s.done).reduce((b, s) => b + (s.kg ?? 0) * (s.reps ?? 0), 0), 0)
+
+  const submit = async () => {
+    setBusy(true)
+    setErr('')
+    const start = new Date(live.startedAt)
+    const s: Session = {
+      id: newId(),
+      date: today(),
+      time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
+      section: 'climbing',
+      type: 'strength',
+      status: 'done',
+      title: 'Krafttraining',
+      durationMin: min,
+      rpe,
+      source: 'app',
+      exercises: exercises.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as unknown as Exercise),
+    }
+    if (notes) s.notes = notes
+    try {
+      await save(s)
+      onSaved()
+      go(`s/${encodeURIComponent(s.id)}`)
+    } catch (e) {
+      setErr(String(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="page tracker">
+      <div className="trk-head">
+        <b>Training beendet</b>
+        <span className="trk-clock">{fmtDuration(min)}</span>
+      </div>
+      <div className="trk-kpis">
+        <div>
+          <b>{exercises.length}</b>
+          <span>Übungen</span>
+        </div>
+        <div>
+          <b>{exercises.reduce((a, e) => a + (e.sets ?? 0), 0)}</b>
+          <span>Sätze</span>
+        </div>
+        <div>
+          <b>{Math.round(vol).toLocaleString('de-CH')}</b>
+          <span>kg bewegt</span>
+        </div>
+      </div>
+      {exercises.map((e) => (
+        <div key={e.code} className="muted">
+          {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
+        </div>
+      ))}
+      <div className="trk-label">Wie hart war's? (RPE)</div>
+      <div className="trk-rpe">
+        {[4, 5, 6, 7, 8, 9, 10].map((n) => (
+          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <label>
+        Notiz (optional)
+        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </label>
+      {err && <p className="error">{err}</p>}
+      <button className="trk-save" disabled={busy} onClick={submit}>
+        {busy ? 'Speichere …' : '✓ Training speichern'}
+      </button>
+      <button className="btn" onClick={onBack}>
+        Zurück zum Training
+      </button>
+    </div>
+  )
+}

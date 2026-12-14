@@ -14,12 +14,15 @@ import { SessionEditor } from './views/SessionEditor'
 import { SessionTracker } from './views/SessionTracker'
 import { SettingsView } from './views/SettingsView'
 import { PlanView } from './views/PlanView'
+import { ExerciseGallery, RoutineView } from './views/RoutineView'
+import { RoutineTimer } from './views/RoutineTimer'
+import { StrengthLog } from './views/StrengthLog'
 import type { SessionType } from './lib/types'
 
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'uebungen'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
 const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard', 'crimpblock']
@@ -77,6 +80,21 @@ export default function App() {
       break
     case 'train':
       view = <FingerTrainer key={a} id={a} />
+      break
+    case 'mobility':
+      view = <RoutineView key={a ?? 'list'} kind="mobility" edit={a} />
+      break
+    case 'rumpf':
+      view = <RoutineView kind="core" />
+      break
+    case 'routine':
+      view = <RoutineTimer key={a} id={a} />
+      break
+    case 'kraft':
+      view = <StrengthLog />
+      break
+    case 'uebungen':
+      view = <ExerciseGallery />
       break
     case 'messen':
       view = <FingerTrainer key="free" />

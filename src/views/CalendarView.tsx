@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
-import { Legend } from '../components/Charts'
 import { Bolt } from '../components/Bolt'
 import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
@@ -61,7 +60,26 @@ export function CalendarView() {
     ensureRange(from, to)
   }, [from, to, ensureRange])
 
-  const visible = sessions.filter((s) => filter === 'all' || s.section === filter)
+  // Ein-/ausgeblendete Kategorien (je Bereich gemerkt), wie die Kalenderliste in einem normalen Kalender
+  const [hiddenAll, setHiddenAll] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ta-cal-hidden') ?? '{}')
+    } catch {
+      return {}
+    }
+  })
+  const hidden = new Set(hiddenAll[filter] ?? [])
+  const toggleHidden = (k: string) => {
+    const next = new Set(hidden)
+    if (next.has(k)) next.delete(k)
+    else next.add(k)
+    const all = { ...hiddenAll, [filter]: [...next] }
+    setHiddenAll(all)
+    localStorage.setItem('ta-cal-hidden', JSON.stringify(all))
+  }
+  const catKey = (s: Session) => (filter === 'all' ? groupOf(s) : s.type)
+  const inSection = sessions.filter((s) => filter === 'all' || s.section === filter)
+  const visible = inSection.filter((s) => !hidden.has(catKey(s)))
   const byDay = useMemo(() => {
     const m = new Map<string, Session[]>()
     for (const s of visible) {
@@ -77,8 +95,9 @@ export function CalendarView() {
   const planned = inPeriod.filter((s) => s.status === 'planned')
 
   const legendTypes = typesOf(filter)
-  const present = new Set(inPeriod.map((s) => s.type))
-  const presentGroups = new Set(inPeriod.map((s) => groupOf(s)))
+  const inPeriodAll = inSection.filter((s) => s.date >= start && s.date <= end)
+  const present = new Set(inPeriodAll.map((s) => s.type))
+  const presentGroups = new Set(inPeriodAll.map((s) => groupOf(s)))
   const showIv = filter !== 'all' // In der Alle-Ansicht keine Intervall-Blitze
   const hasInterval = showIv && inPeriod.some(isInterval)
 
@@ -241,13 +260,18 @@ export function CalendarView() {
         </div>
       )}
 
-      <Legend
-        series={[
-          ...(filter === 'all'
-            ? GROUPS.filter((g) => presentGroups.has(g.key)).map((g) => ({ key: g.key, label: g.label, color: groupColor(g.key) }))
-            : legendTypes.filter((t) => present.has(t)).map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))),
-        ]}
-      />
+      <div className="cal-toggles">
+        {(filter === 'all'
+          ? GROUPS.map((g) => ({ key: g.key as string, label: g.label, color: groupColor(g.key), has: presentGroups.has(g.key) }))
+          : legendTypes.map((t) => ({ key: t as string, label: typeInfo(t).label, color: typeInfo(t).color, has: present.has(t) }))
+        ).map((c) => (
+          <label key={c.key} className={`cal-toggle ${c.has || hidden.has(c.key) ? '' : 'empty'}`} style={{ '--c': c.color } as React.CSSProperties}>
+            <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleHidden(c.key)} />
+            <i aria-hidden="true">✓</i>
+            {c.label}
+          </label>
+        ))}
+      </div>
       {hasInterval && (
         <p className="hint">
           <Bolt size={12} /> Roter Blitz = Intervall-Einheit

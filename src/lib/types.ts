@@ -1,3 +1,5 @@
+import type { TimedRoutine } from './exercises'
+
 // Datenmodell der Trainings-App.
 // Das gleiche Schema ist im Daten-Repo (trainings-daten/README.md) dokumentiert,
 // damit Pläne auch von aussen (z.B. von Claude) direkt eingetragen werden können.
@@ -58,6 +60,9 @@ export interface Exercise {
   load?: string // z.B. "+10 kg", "Band rot"
   notes?: string
   done?: boolean
+  code?: string // id aus der Übungsbibliothek (src/lib/exercises.ts), für Skizze
+  stravaType?: string // Strava exercise_type für den Upload
+  setsDetail?: { kg?: number; reps?: number }[] // einzelne Sätze (Krafttraining)
 }
 
 export type Grip = 'half crimp' | 'open hand' | 'full crimp' | 'pinch' | 'sloper' | 'pocket' | 'other'
@@ -186,6 +191,7 @@ export interface AppConfig {
   planBlocks?: PlanBlock[]
   gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
+  mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
 }
 
 /** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */

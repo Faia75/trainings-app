@@ -1,3 +1,5 @@
+import { Sketch } from '../components/Sketch'
+import { exDef, sketchOf } from '../lib/exercises'
 import { useState } from 'react'
 import { ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
@@ -97,12 +99,13 @@ export function SessionDetail({ id }: { id: string }) {
                 disabled={busy}
                 onChange={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
               />
+              {e.code && exDef(e.code) && <Sketch {...sketchOf(exDef(e.code)!)} size={56} />}
               <span>
                 <strong>{e.name}</strong>
                 <span className="sub">
-                  {[e.sets && `${e.sets} Sätze`, e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {e.setsDetail?.length
+                    ? e.setsDetail.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(' · ')
+                    : [e.sets && `${e.sets} Sätze`, e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
                 </span>
                 {e.notes && <span className="sub">{e.notes}</span>}
               </span>

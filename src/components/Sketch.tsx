@@ -1,0 +1,402 @@
+// Einfache Strichmännchen-Skizzen für Übungen (Mobilität, Dehnen, Kraft, Rumpf).
+// Koordinaten im Feld 100 × 70, Boden bei y = 64. Nahe Gliedmassen kräftig, ferne blasser.
+
+type P = [number, number]
+interface Pose {
+  h: P // Kopf
+  n: P // Schultern
+  p: P // Becken
+  t?: P // Kontrollpunkt für gebogenen Rumpf
+  alt?: P // gestrichelter zweiter Rumpfbogen (z.B. Katze-Kuh)
+  a1?: [P, P] // nahe Hand: Ellbogen, Hand
+  a2?: [P, P] // ferne Hand
+  l1?: [P, P] // nahes Bein: Knie, Fuss
+  l2?: [P, P] // fernes Bein
+  noFloor?: boolean
+  props?: Prop[]
+}
+
+type Prop =
+  | { k: 'bar'; y: number; x1?: number; x2?: number } // Klimmzugstange
+  | { k: 'plate'; x: number; y: number; r?: number } // Hantelscheibe (seitlich)
+  | { k: 'db'; x: number; y: number; v?: boolean } // Kurzhantel
+  | { k: 'rect'; x: number; y: number; w: number; h: number; legs?: boolean } // Bank, Box, Wand
+  | { k: 'line'; d: string; dash?: boolean; accent?: boolean } // freie Linie / Pfeil
+  | { k: 'circle'; x: number; y: number; r: number; dash?: boolean; accent?: boolean }
+
+const STAND: Pick<Pose, 'h' | 'n' | 'p' | 'l1' | 'l2'> = {
+  h: [50, 11],
+  n: [50, 19],
+  p: [50, 39],
+  l1: [[51, 51.5], [51, 64]],
+  l2: [[49, 51.5], [48, 64]],
+}
+
+const POSES: Record<string, Pose> = {
+  // ---------- Mobilität & Dehnen ----------
+  'arm-circles': {
+    h: [50, 10], n: [50, 18], p: [50, 39],
+    a1: [[60, 13], [65, 4]], a2: [[40, 13], [35, 4]],
+    l1: [[54, 51.5], [56, 64]], l2: [[46, 51.5], [44, 64]],
+    props: [{ k: 'circle', x: 63, y: 8, r: 6, dash: true, accent: true }, { k: 'circle', x: 37, y: 8, r: 6, dash: true, accent: true }],
+  },
+  'shoulder-cars': {
+    ...STAND,
+    a1: [[51, 8], [52, -2]], a2: [[49, 29], [49, 38]],
+    props: [{ k: 'line', d: 'M58,-1 A20,20 0 1,1 58,38', dash: true, accent: true }],
+  },
+  dislocates: {
+    h: [50, 10], n: [50, 18], p: [50, 39],
+    a1: [[61, 11], [71, 4]], a2: [[39, 11], [29, 4]],
+    l1: [[54, 51.5], [56, 64]], l2: [[46, 51.5], [44, 64]],
+    props: [{ k: 'line', d: 'M29,4 L71,4', accent: true }, { k: 'line', d: 'M76,10 Q80,22 74,30', dash: true, accent: true }],
+  },
+  'cat-cow': {
+    h: [75, 41], n: [66, 43], p: [36, 45], t: [51, 30], alt: [51, 52],
+    a1: [[66, 53], [66, 64]], a2: [[68, 53], [68, 64]],
+    l1: [[36, 64], [20, 64]], l2: [[38, 64], [22, 64]],
+  },
+  'thread-needle': {
+    h: [62, 58], n: [56, 52], p: [36, 42],
+    a1: [[50, 60], [38, 62]], a2: [[62, 58], [66, 64]],
+    l1: [[36, 64], [20, 64]], l2: [[38, 64], [22, 64]],
+    props: [{ k: 'line', d: 'M52,63 L34,63', dash: true, accent: true }],
+  },
+  'open-book': {
+    noFloor: true,
+    h: [18, 40], n: [27, 40], p: [52, 40],
+    a1: [[27, 51], [27, 62]], a2: [[27, 29], [27, 18]],
+    l1: [[54, 26], [68, 26]], l2: [[56, 27], [70, 27]],
+    props: [{ k: 'line', d: 'M33,19 A22,22 0 0,1 33,61', dash: true, accent: true }],
+  },
+  'childs-lat': {
+    h: [62, 58], n: [55, 56], p: [32, 54], t: [42, 48],
+    a1: [[66, 61], [78, 62]], a2: [[66, 63], [80, 64]],
+    l1: [[45, 63], [27, 64]], l2: [[46, 64], [28, 64]],
+    props: [{ k: 'line', d: 'M84,58 L88,50', dash: true, accent: true }],
+  },
+  'doorway-pec': {
+    h: [56, 12], n: [53, 20], p: [48, 39],
+    a1: [[41, 20], [40, 9]], a2: [[42, 22], [41, 11]],
+    l1: [[57, 51.5], [60, 64]], l2: [[46, 51.5], [42, 64]],
+    props: [{ k: 'rect', x: 34, y: -2, w: 4, h: 66 }],
+  },
+  'forearm-flex': {
+    h: [50, 17], n: [49, 24], p: [45, 42],
+    a1: [[56, 44], [62, 63]], a2: [[58, 44], [64, 64]],
+    l1: [[46, 63], [30, 64]], l2: [[48, 64], [32, 64]],
+    props: [{ k: 'line', d: 'M62,64 L55,64', accent: true }, { k: 'line', d: 'M64,64 L57,64', accent: true }],
+  },
+  'forearm-ext': {
+    h: [50, 17], n: [49, 24], p: [45, 42],
+    a1: [[56, 44], [62, 62]], a2: [[58, 44], [64, 63]],
+    l1: [[46, 63], [30, 64]], l2: [[48, 64], [32, 64]],
+    props: [{ k: 'circle', x: 63, y: 62, r: 2.5, accent: true }],
+  },
+  'hip-flexor': {
+    h: [46, 18], n: [46, 25], p: [44, 45],
+    a1: [[47, 14], [48, 4]], a2: [[52, 35], [46, 44]],
+    l1: [[61, 46], [63, 64]], l2: [[34, 63], [20, 64]],
+    props: [{ k: 'line', d: 'M38,40 L32,46', dash: true, accent: true }],
+  },
+  'worlds-greatest': {
+    h: [65, 31], n: [58, 36], p: [41, 47],
+    a1: [[58, 25], [58, 14]], a2: [[61, 50], [62, 64]],
+    l1: [[57, 47], [59, 64]], l2: [[27, 55], [13, 64]],
+    props: [{ k: 'line', d: 'M64,13 A12,12 0 0,1 70,24', dash: true, accent: true }],
+  },
+  'ninety-ninety': {
+    h: [46, 22], n: [46, 30], p: [48, 56],
+    a1: [[56, 40], [62, 48]], a2: [[38, 40], [34, 50]],
+    l1: [[68, 58], [56, 63]], l2: [[30, 60], [18, 52]],
+    props: [{ k: 'line', d: 'M68,58 L56,63', accent: true }],
+  },
+  frog: {
+    noFloor: true,
+    h: [50, 14], n: [50, 23], p: [50, 44],
+    a1: [[58, 27], [58, 15]], a2: [[42, 27], [42, 15]],
+    l1: [[71, 46], [71, 63]], l2: [[29, 46], [29, 63]],
+    props: [{ k: 'line', d: 'M76,40 L84,40', dash: true, accent: true }, { k: 'line', d: 'M24,40 L16,40', dash: true, accent: true }],
+  },
+  pigeon: {
+    h: [51, 27], n: [50, 34], p: [47, 55],
+    a1: [[56, 46], [60, 63]], a2: [[44, 46], [40, 63]],
+    l1: [[64, 61], [52, 63]], l2: [[31, 62], [13, 63]],
+  },
+  'deep-squat': {
+    h: [57, 30], n: [54, 37], p: [42, 56],
+    a1: [[61, 46], [64, 39]], a2: [[60, 47], [63, 40]],
+    l1: [[60, 49], [56, 64]], l2: [[59, 50], [54, 64]],
+  },
+  pancake: {
+    h: [50, 41], n: [50, 47], p: [50, 58],
+    a1: [[56, 54], [60, 62]], a2: [[44, 54], [40, 62]],
+    l1: [[70, 61], [90, 63]], l2: [[30, 61], [10, 63]],
+    props: [{ k: 'line', d: 'M50,32 L50,38', dash: true, accent: true }],
+  },
+  hamstring: {
+    h: [66, 24], n: [60, 28], p: [44, 39],
+    a1: [[60, 38], [57, 47]], a2: [[58, 38], [55, 46]],
+    l1: [[54, 51], [63, 63]], l2: [[42, 51.5], [40, 64]],
+    props: [{ k: 'line', d: 'M63,63 L66,60', accent: true }],
+  },
+  calf: {
+    h: [64, 17], n: [60, 23], p: [48, 39],
+    a1: [[68, 25], [77, 22]], a2: [[67, 27], [76, 24]],
+    l1: [[60, 50], [60, 64]], l2: [[38, 51.5], [28, 64]],
+    props: [{ k: 'rect', x: 78, y: -2, w: 4, h: 66 }],
+  },
+  'quad-stretch': {
+    ...STAND,
+    a1: [[45, 30], [41, 41]], a2: [[57, 25], [65, 24]],
+    l1: [[51, 51.5], [51, 64]], l2: [[49, 52], [40, 42]],
+  },
+  cobra: {
+    h: [65, 35], n: [61, 43], p: [42, 60], t: [48, 56],
+    a1: [[62, 54], [61, 63]], a2: [[64, 54], [63, 64]],
+    l1: [[28, 62], [12, 63]], l2: [[28, 63], [12, 64]],
+  },
+
+  // ---------- Kraft ----------
+  'weighted-pullup': {
+    noFloor: true,
+    h: [50, 12], n: [50, 20], p: [50, 41],
+    a1: [[63, 16], [61, 4]], a2: [[37, 16], [39, 4]],
+    l1: [[53, 53], [49, 63]], l2: [[47, 53], [51, 63]],
+    props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,41 L50,47' }, { k: 'rect', x: 45, y: 47, w: 10, h: 6 }],
+  },
+  bench: {
+    h: [69, 39], n: [61, 41], p: [39, 41],
+    a1: [[61, 31], [61, 21]], a2: [[62, 31], [62, 21]],
+    l1: [[27, 40], [24, 64]], l2: [[28, 41], [26, 64]],
+    props: [{ k: 'rect', x: 30, y: 44, w: 44, h: 4, legs: true }, { k: 'plate', x: 61, y: 20 }],
+  },
+  deadlift: {
+    h: [63, 20], n: [57, 25], p: [40, 36],
+    a1: [[58, 35], [58, 45]], a2: [[57, 35], [57, 45]],
+    l1: [[50, 50], [46, 64]], l2: [[49, 50], [45, 64]],
+    props: [{ k: 'plate', x: 58, y: 48, r: 9 }],
+  },
+  squat: {
+    h: [56, 24], n: [50, 30], p: [38, 49],
+    a1: [[42, 36], [47, 28]], a2: [[43, 37], [48, 29]],
+    l1: [[54, 49], [50, 64]], l2: [[53, 50], [49, 64]],
+    props: [{ k: 'plate', x: 47, y: 28, r: 7 }],
+  },
+  'belt-squat': {
+    h: [56, 24], n: [51, 30], p: [39, 48],
+    a1: [[57, 37], [64, 38]], a2: [[56, 38], [63, 39]],
+    l1: [[55, 48], [52, 56]], l2: [[54, 49], [51, 56]],
+    props: [{ k: 'rect', x: 44, y: 56, w: 18, h: 8 }, { k: 'line', d: 'M39,48 L39,58', accent: true }, { k: 'rect', x: 32, y: 58, w: 14, h: 6 }],
+  },
+  'db-row': {
+    h: [66, 27], n: [58, 30], p: [34, 32],
+    a1: [[50, 22], [53, 34]], a2: [[58, 37], [58, 44]],
+    l1: [[40, 48], [40, 64]], l2: [[33, 44], [22, 44]],
+    props: [{ k: 'rect', x: 18, y: 45, w: 46, h: 4, legs: true }, { k: 'db', x: 53, y: 36, v: true }],
+  },
+  'side-er': {
+    h: [18, 52], n: [27, 56], p: [54, 58],
+    a1: [[40, 52], [40, 41]], a2: [[19, 62], [13, 58]],
+    l1: [[72, 59], [90, 62]], l2: [[72, 61], [90, 64]],
+    props: [{ k: 'db', x: 40, y: 39 }, { k: 'line', d: 'M50,50 A10,10 0 0,0 44,39', dash: true, accent: true }],
+  },
+  ohp: {
+    h: [50, 11], n: [50, 19], p: [50, 39],
+    a1: [[60, 12], [60, 1]], a2: [[40, 12], [40, 1]],
+    l1: [[54, 51.5], [55, 64]], l2: [[46, 51.5], [45, 64]],
+    props: [{ k: 'db', x: 60, y: 0 }, { k: 'db', x: 40, y: 0 }],
+  },
+  dips: {
+    h: [53, 11], n: [52, 18], p: [50, 38],
+    a1: [[54, 29], [55, 40]], a2: [[53, 29], [54, 40]],
+    l1: [[47, 50], [37, 53]], l2: [[48, 51], [38, 55]],
+    props: [{ k: 'rect', x: 40, y: 40, w: 30, h: 2.5 }, { k: 'rect', x: 65, y: 42, w: 2.5, h: 22 }],
+  },
+  pushup: {
+    h: [77, 43], n: [70, 47], p: [44, 53],
+    a1: [[70, 56], [70, 64]], a2: [[72, 56], [72, 64]],
+    l1: [[31, 58], [17, 63]], l2: [[31, 59], [17, 64]],
+  },
+  bss: {
+    h: [47, 15], n: [47, 22], p: [46, 42],
+    a1: [[48, 32], [48, 42]], a2: [[46, 32], [46, 42]],
+    l1: [[60, 47], [60, 64]], l2: [[38, 58], [24, 47]],
+    props: [{ k: 'rect', x: 12, y: 48, w: 20, h: 4, legs: true }, { k: 'db', x: 48, y: 44, v: true }],
+  },
+  'reverse-wrist': {
+    ...STAND,
+    a1: [[52, 30], [63, 30]], a2: [[50, 30], [61, 31]],
+    props: [{ k: 'db', x: 65, y: 30, v: true }, { k: 'line', d: 'M70,32 A6,6 0 0,0 69,24', dash: true, accent: true }],
+  },
+  'step-down': {
+    h: [44, 1], n: [44, 8], p: [45, 27],
+    a1: [[52, 13], [60, 14]], a2: [[37, 13], [29, 14]],
+    l1: [[45, 39], [44, 50]], l2: [[52, 39], [60, 60]],
+    props: [{ k: 'rect', x: 30, y: 50, w: 24, h: 14 }],
+  },
+  'reverse-nordic': {
+    h: [34, 19], n: [37, 26], p: [44, 45],
+    a1: [[44, 31], [39, 35]], a2: [[43, 32], [38, 36]],
+    l1: [[52, 63], [34, 64]], l2: [[53, 64], [35, 64]],
+    props: [{ k: 'line', d: 'M26,22 A26,26 0 0,0 22,38', dash: true, accent: true }],
+  },
+
+  // ---------- Rumpf ----------
+  jackknife: {
+    h: [30, 36], n: [35, 42], p: [47, 60],
+    a1: [[46, 38], [59, 33]], a2: [[45, 39], [58, 34]],
+    l1: [[57, 48], [68, 36]], l2: [[58, 49], [69, 37]],
+  },
+  'side-plank': {
+    h: [74, 35], n: [67, 40], p: [44, 50],
+    a1: [[68, 51], [69, 63]], a2: [[67, 30], [67, 19]],
+    l1: [[30, 56], [16, 62]], l2: [[30, 57], [16, 63]],
+    props: [{ k: 'line', d: 'M69,63 L80,63' }],
+  },
+  'l-sit': {
+    h: [47, 14], n: [46, 22], p: [46, 44],
+    a1: [[47, 33], [47, 47]], a2: [[45, 33], [45, 47]],
+    l1: [[60, 44], [76, 44]], l2: [[60, 45], [76, 45]],
+    props: [{ k: 'rect', x: 40, y: 48, w: 12, h: 3 }, { k: 'rect', x: 41, y: 51, w: 2, h: 13 }, { k: 'rect', x: 49, y: 51, w: 2, h: 13 }],
+  },
+  'toes-to-bar': {
+    noFloor: true,
+    h: [45, 18], n: [50, 24], p: [47, 44],
+    a1: [[51, 14], [52, 4]], a2: [[49, 14], [50, 4]],
+    l1: [[55, 25], [61, 6]], l2: [[56, 26], [62, 7]],
+    props: [{ k: 'bar', y: 4 }],
+  },
+  swimmer: {
+    h: [74, 54], n: [67, 58], p: [44, 60],
+    a1: [[77, 54], [88, 50]], a2: [[77, 61], [88, 63]],
+    l1: [[31, 58], [19, 54]], l2: [[31, 62], [19, 63]],
+    props: [{ k: 'line', d: 'M90,45 L90,40', dash: true, accent: true }, { k: 'line', d: 'M17,49 L17,44', dash: true, accent: true }],
+  },
+  'mountain-climber': {
+    h: [77, 41], n: [70, 46], p: [46, 51],
+    a1: [[70, 55], [70, 64]], a2: [[72, 55], [72, 64]],
+    l1: [[60, 56], [52, 62]], l2: [[32, 57], [18, 63]],
+    props: [{ k: 'line', d: 'M40,60 L48,60', dash: true, accent: true }],
+  },
+  plank: {
+    h: [75, 48], n: [68, 52], p: [44, 55],
+    a1: [[68, 63], [79, 63]], a2: [[69, 63.5], [80, 64]],
+    l1: [[31, 59], [16, 63]], l2: [[31, 60], [16, 64]],
+  },
+  'row-crunch': {
+    h: [32, 35], n: [36, 42], p: [47, 60],
+    a1: [[47, 42], [57, 41]], a2: [[46, 43], [56, 42]],
+    l1: [[56, 47], [67, 55]], l2: [[57, 48], [68, 56]],
+    props: [{ k: 'line', d: 'M64,44 L74,44', dash: true, accent: true }, { k: 'line', d: 'M71,41 L74,44 L71,47', accent: true }],
+  },
+}
+
+/** Skizze der Finger-Sehnengleit-Übung: gestreckt, Haken, Faust. */
+function TendonGlides() {
+  const hand = (x: number, kind: 'flat' | 'hook' | 'fist') => (
+    <g key={kind} transform={`translate(${x},0)`}>
+      <rect x={-7} y={34} width={14} height={20} rx={4} className="sk-body" />
+      <line x1={-4} y1={60} x2={-4} y2={54} className="sk-limb" />
+      <line x1={4} y1={60} x2={4} y2={54} className="sk-limb" />
+      {kind === 'flat' && [-5, -1.7, 1.7, 5].map((f) => <line key={f} x1={f} y1={34} x2={f} y2={16} className="sk-limb thin" />)}
+      {kind === 'hook' && [-5, -1.7, 1.7, 5].map((f) => <path key={f} d={`M${f},34 L${f},24 Q${f},20 ${f + 0.01},28`} className="sk-limb thin" />)}
+      {kind === 'fist' && <rect x={-7} y={26} width={14} height={9} rx={4} className="sk-body" />}
+      {kind === 'hook' && [-5, -1.7, 1.7, 5].map((f) => <path key={`h${f}`} d={`M${f},24 Q${f + 0.5},19 ${f},28`} className="sk-limb thin" />)}
+    </g>
+  )
+  return (
+    <>
+      {hand(22, 'flat')}
+      {hand(50, 'hook')}
+      {hand(78, 'fist')}
+      <path d="M31,40 L39,40" className="sk-accent dash" />
+      <path d="M59,40 L67,40" className="sk-accent dash" />
+    </>
+  )
+}
+
+const line = (a: P, b: P, cls: string) => <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className={cls} />
+const limb = (from: P, seg: [P, P] | undefined, cls: string) =>
+  seg && <polyline points={`${from.join(',')} ${seg[0].join(',')} ${seg[1].join(',')}`} className={cls} />
+
+function PropEl({ pr }: { pr: Prop }) {
+  switch (pr.k) {
+    case 'bar':
+      return line([pr.x1 ?? 24, pr.y], [pr.x2 ?? 76, pr.y], 'sk-prop thick')
+    case 'plate':
+      return (
+        <>
+          <circle cx={pr.x} cy={pr.y} r={pr.r ?? 7} className="sk-plate" />
+          <circle cx={pr.x} cy={pr.y} r={1.3} className="sk-prop-fill" />
+        </>
+      )
+    case 'db':
+      return pr.v ? (
+        <g>
+          <rect x={pr.x - 3} y={pr.y - 5} width={6} height={3} className="sk-prop-fill" />
+          <rect x={pr.x - 3} y={pr.y + 2} width={6} height={3} className="sk-prop-fill" />
+          {line([pr.x, pr.y - 3], [pr.x, pr.y + 3], 'sk-prop')}
+        </g>
+      ) : (
+        <g>
+          <rect x={pr.x - 5} y={pr.y - 3} width={3} height={6} className="sk-prop-fill" />
+          <rect x={pr.x + 2} y={pr.y - 3} width={3} height={6} className="sk-prop-fill" />
+          {line([pr.x - 3, pr.y], [pr.x + 3, pr.y], 'sk-prop')}
+        </g>
+      )
+    case 'rect':
+      return (
+        <g>
+          <rect x={pr.x} y={pr.y} width={pr.w} height={pr.h} rx={1} className="sk-prop-fill" />
+          {pr.legs && (
+            <>
+              {line([pr.x + 3, pr.y + pr.h], [pr.x + 3, 64], 'sk-prop')}
+              {line([pr.x + pr.w - 3, pr.y + pr.h], [pr.x + pr.w - 3, 64], 'sk-prop')}
+            </>
+          )}
+        </g>
+      )
+    case 'line':
+      return <path d={pr.d} className={`${pr.accent ? 'sk-accent' : 'sk-prop'} ${pr.dash ? 'dash' : ''}`} />
+    case 'circle':
+      return <circle cx={pr.x} cy={pr.y} r={pr.r} className={`${pr.accent ? 'sk-accent' : 'sk-prop'} ${pr.dash ? 'dash' : ''}`} />
+  }
+}
+
+/** Skizze einer Übung. `id` = Skizzen-id aus der Übungsbibliothek, `mirror` spiegelt (z.B. Seitstütz links). */
+export function Sketch({ id, mirror, size = 96, className = '' }: { id: string; mirror?: boolean; size?: number; className?: string }) {
+  const pose = POSES[id]
+  return (
+    <svg className={`sketch ${className}`} viewBox="0 -6 100 74" width={size} height={(size * 74) / 100} role="img" aria-hidden="true">
+      <g transform={mirror ? 'translate(100,0) scale(-1,1)' : undefined}>
+        {id === 'tendon-glides' ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            <TendonGlides />
+          </>
+        ) : pose ? (
+          <>
+            {!pose.noFloor && line([4, 64], [96, 64], 'sk-floor')}
+            {pose.props?.filter((p) => p.k === 'rect' || p.k === 'bar').map((pr, i) => <PropEl key={`b${i}`} pr={pr} />)}
+            {limb(pose.n, pose.a2, 'sk-limb far')}
+            {limb(pose.p, pose.l2, 'sk-limb far')}
+            {pose.alt && <path d={`M${pose.n.join(',')} Q${pose.alt.join(',')} ${pose.p.join(',')}`} className="sk-accent dash" />}
+            {pose.t ? <path d={`M${pose.n.join(',')} Q${pose.t.join(',')} ${pose.p.join(',')}`} className="sk-body-line" /> : line(pose.n, pose.p, 'sk-body-line')}
+            {line(pose.h, pose.n, 'sk-limb')}
+            {limb(pose.p, pose.l1, 'sk-limb')}
+            {limb(pose.n, pose.a1, 'sk-limb')}
+            <circle cx={pose.h[0]} cy={pose.h[1]} r={5} className="sk-head" />
+            {pose.props?.filter((p) => p.k !== 'rect' && p.k !== 'bar').map((pr, i) => <PropEl key={`f${i}`} pr={pr} />)}
+          </>
+        ) : (
+          <text x={50} y={40} textAnchor="middle" className="sk-missing">
+            ?
+          </text>
+        )}
+      </g>
+    </svg>
+  )
+}
+
+export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides']

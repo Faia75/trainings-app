@@ -218,6 +218,32 @@ function Setup({
           <span>📈</span>
           Kraft messen
         </button>
+        <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('kraft')}>
+          <span>🏋️</span>
+          Krafttraining
+          {localStorage.getItem('ta-live-kraft') && <i className="live-dot static" />}
+        </button>
+        <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('rumpf')}>
+          <span>💪</span>
+          Rumpf
+        </button>
+      </div>
+      <div className="trk-label" style={{ marginTop: 14 }}>
+        Mobilität & Dehnen
+      </div>
+      <div className="trk-types">
+        <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('routine/climb-20')}>
+          <span>🧘</span>
+          Komplett 20 min
+        </button>
+        <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('mobility')}>
+          <span>🤸</span>
+          Routinen
+        </button>
+        <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('uebungen')}>
+          <span>📖</span>
+          Übungen
+        </button>
       </div>
     </div>
   )
