@@ -88,7 +88,7 @@ export default function App() {
       view = <RoutineView kind="core" />
       break
     case 'routine':
-      view = <RoutineTimer key={a} id={a} />
+      view = <RoutineTimer key={a + query.toString()} id={a} intoStrength={query.get('kraft') === '1'} />
       break
     case 'kraft':
       view = <StrengthLog />

@@ -6,6 +6,7 @@ import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { Session } from '../lib/types'
+import { addCoreToStrength } from './StrengthLog'
 
 export const fmtSec = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} min` : `${s} s`)
 
@@ -18,7 +19,8 @@ const PHASE = {
 const MOB_WORK = '#0f766e' // Mobilität/Dehnen: ruhigeres Grün
 
 /** Routine (Mobilität, Dehnen, Rumpf) mit Vorschau, Vollbild-Timer und Abschluss. */
-export function RoutineTimer({ id }: { id: string }) {
+/** intoStrength: Rumpf-Block fürs laufende Krafttraining, Ergebnis geht zurück ins Kraft-Log statt eigene Einheit. */
+export function RoutineTimer({ id, intoStrength }: { id: string; intoStrength?: boolean }) {
   const { config } = useStore()
   const routine = [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
   const [phase, setPhase] = useState<'preview' | 'run' | 'done'>('preview')
@@ -32,6 +34,7 @@ export function RoutineTimer({ id }: { id: string }) {
       <Preview
         r={routine}
         own={!!config.mobilityRoutines?.some((x) => x.id === id)}
+        intoStrength={intoStrength}
         onStart={() => {
           setStartedAt(Date.now())
           setPhase('run')
@@ -43,6 +46,10 @@ export function RoutineTimer({ id }: { id: string }) {
       <Runner
         r={routine}
         onEnd={(n) => {
+          if (intoStrength) {
+            addCoreToStrength(routine.id, n, Math.round((Date.now() - startedAt) / 1000))
+            return go('kraft')
+          }
           setDoneItems(n)
           setEndedAt(Date.now())
           setPhase('done')
@@ -76,10 +83,14 @@ function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min
   return s
 }
 
-function Preview({ r, own, onStart }: { r: TimedRoutine; own: boolean; onStart: () => void }) {
+function Preview({ r, own, onStart, intoStrength }: { r: TimedRoutine; own: boolean; onStart: () => void; intoStrength?: boolean }) {
   const { save } = useStore()
   const [busy, setBusy] = useState(false)
   const quickSave = async () => {
+    if (intoStrength) {
+      addCoreToStrength(r.id, r.items.length, routineSec(r))
+      return go('kraft')
+    }
     setBusy(true)
     const s = buildSession(r, r.items.length, Date.now() - routineSec(r) * 1000, Math.round(routineSec(r) / 60), r.kind === 'core' ? 8 : 3, '')
     await save(s)
@@ -112,11 +123,12 @@ function Preview({ r, own, onStart }: { r: TimedRoutine; own: boolean; onStart: 
           )
         })}
       </div>
+      {intoStrength && <p className="hint">Wird als Block in dein laufendes Krafttraining übernommen.</p>}
       <button className="trk-save" onClick={onStart}>
         ▶ Start mit Timer
       </button>
       <button className="btn" disabled={busy} onClick={quickSave}>
-        {busy ? 'Speichere …' : '✓ Ohne Timer als erledigt eintragen'}
+        {busy ? 'Speichere …' : intoStrength ? '✓ Ohne Timer ins Krafttraining übernehmen' : '✓ Ohne Timer als erledigt eintragen'}
       </button>
       {r.kind !== 'core' && (
         <button className="btn" onClick={() => go(`mobility/${r.id}`)}>

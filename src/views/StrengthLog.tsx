@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { CORE_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { SketchStrip } from './RoutineView'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
 import { beep } from '../lib/progressor'
@@ -23,6 +24,7 @@ interface LiveStrength {
   items: LiveItem[]
   restSec: number
   restUntil?: number
+  core?: { id: string; done: number; sec: number }[] // Rumpf-Blöcke mit Timer
 }
 
 const KEY = 'ta-live-kraft'
@@ -32,6 +34,12 @@ const load = (): LiveStrength | null => {
   } catch {
     return null
   }
+}
+
+/** Rumpf-Block (Short/Extreme) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
+export function addCoreToStrength(id: string, done: number, sec: number) {
+  const live = load() ?? { startedAt: Date.now() - sec * 1000, items: [], restSec: 120 }
+  localStorage.setItem(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec }] }))
 }
 
 /** Letzte Krafteinheit mit erfassten Übungen aus der Bibliothek (für "Wie letztes Mal"). */
@@ -146,9 +154,36 @@ export function StrengthLog() {
           </div>
         )
       })}
+      {live.core?.map((c, i) => {
+        const r = CORE_ROUTINES.find((x) => x.id === c.id)
+        if (!r) return null
+        return (
+          <div key={`core${i}`} className="card str-item">
+            <div className="str-head">
+              <span>
+                <b>💪 {r.name}</b>
+                <span className="sub">
+                  {c.done}/{r.items.length} Übungen · {r.items[0].sec}/{r.restSec} s{c.done === r.items.length ? ' · komplett ✓' : ''}
+                </span>
+              </span>
+              <button className="icon" onClick={() => setLive({ ...live, core: live.core!.filter((_, j) => j !== i) })} aria-label="Rumpf-Block entfernen">
+                ✕
+              </button>
+            </div>
+            <SketchStrip r={r} max={10} />
+          </div>
+        )
+      })}
       <button className="btn" onClick={() => setPicker(true)}>
         ＋ Übung
       </button>
+      <div className="str-actions core-add">
+        {CORE_ROUTINES.map((r) => (
+          <button key={r.id} className="btn" onClick={() => go(`routine/${r.id}?kraft=1`)}>
+            💪 ＋ {r.name}
+          </button>
+        ))}
+      </div>
       <div className="trk-label">Pause nach jedem Satz</div>
       <div className="trk-chips">
         {[60, 90, 120, 180, 240].map((s) => (
@@ -157,7 +192,7 @@ export function StrengthLog() {
           </button>
         ))}
       </div>
-      <button className="trk-save" disabled={!live.items.some((x) => x.sets.some((s) => s.done))} onClick={() => setFinish(true)}>
+      <button className="trk-save" disabled={!live.items.some((x) => x.sets.some((s) => s.done)) && !live.core?.some((c) => c.done > 0)} onClick={() => setFinish(true)}>
         ■ Training beenden
       </button>
       <button className="btn" onClick={() => confirmDiscard() && setLive(null)}>
@@ -269,6 +304,14 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
       }
     })
     .filter((e) => e.sets > 0)
+  for (const c of live.core ?? []) {
+    const r = CORE_ROUTINES.find((x) => x.id === c.id)
+    r?.items.slice(0, c.done).forEach((x) => {
+      const d = exDef(x.ex)
+      exercises.push({ name: `${d?.name ?? x.ex} (${r.name})`, code: x.ex, stravaType: d?.strava, durationSec: x.sec, sets: 1, done: true })
+    })
+  }
+  const coreNames = (live.core ?? []).map((c) => CORE_ROUTINES.find((x) => x.id === c.id)?.name).filter(Boolean)
   const vol = live.items.reduce((a, it) => a + it.sets.filter((s) => s.done).reduce((b, s) => b + (s.kg ?? 0) * (s.reps ?? 0), 0), 0)
 
   const submit = async () => {
@@ -282,7 +325,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
       section: 'climbing',
       type: 'strength',
       status: 'done',
-      title: 'Krafttraining',
+      title: live.items.length ? (coreNames.length ? `Krafttraining + ${coreNames.join(' + ')}` : 'Krafttraining') : coreNames.join(' + '),
       durationMin: min,
       rpe,
       source: 'app',
@@ -306,11 +349,11 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
       </div>
       <div className="trk-kpis">
         <div>
-          <b>{exercises.length}</b>
+          <b>{exercises.filter((e) => e.setsDetail).length + coreNames.length}</b>
           <span>Übungen</span>
         </div>
         <div>
-          <b>{exercises.reduce((a, e) => a + (e.sets ?? 0), 0)}</b>
+          <b>{exercises.filter((e) => e.setsDetail).reduce((a, e) => a + (e.sets ?? 0), 0)}</b>
           <span>Sätze</span>
         </div>
         <div>
@@ -318,11 +361,14 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
           <span>kg bewegt</span>
         </div>
       </div>
-      {exercises.map((e) => (
-        <div key={e.code} className="muted">
-          {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
-        </div>
-      ))}
+      {exercises
+        .filter((e) => e.setsDetail)
+        .map((e) => (
+          <div key={e.code} className="muted">
+            {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
+          </div>
+        ))}
+      {coreNames.length > 0 && <div className="muted">Rumpf: {coreNames.join(', ')}</div>}
       <div className="trk-label">Wie hart war's? (RPE)</div>
       <div className="trk-rpe">
         {[4, 5, 6, 7, 8, 9, 10].map((n) => (

@@ -105,7 +105,7 @@ export function SessionDetail({ id }: { id: string }) {
                 <span className="sub">
                   {e.setsDetail?.length
                     ? e.setsDetail.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(' · ')
-                    : [e.sets && `${e.sets} Sätze`, e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
+                    : [e.sets && (e.sets > 1 || !e.durationSec) && (e.durationSec && e.sets === 2 ? "je Seite" : `${e.sets} Sätze`), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
                 </span>
                 {e.notes && <span className="sub">{e.notes}</span>}
               </span>
