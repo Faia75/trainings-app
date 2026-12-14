@@ -17,9 +17,11 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export const blockWeeks = (b: PlanBlock) => (b.deloadWeek ?? 3) + 1
 export const blockEnd = (b: PlanBlock) => addDays(b.start, blockWeeks(b) * 7 - 1)
-type WeekKind = 'build' | 'peak' | 'deload'
+type WeekKind = 'build' | 'peak' | 'deload' | 'plain'
 const weekKind = (b: PlanBlock, w: number): WeekKind => (w === (b.deloadWeek ?? 3) ? 'deload' : w === (b.deloadWeek ?? 3) - 1 ? 'peak' : 'build')
-const WEEK_LABEL = { build: 'Aufbau', peak: 'Peak', deload: 'Deload' } as const
+const WEEK_LABEL = { build: 'Aufbau', peak: 'Peak', deload: 'Deload', plain: 'Mobilität & Reha' } as const
+/** Mobilität & Reha: immer 4 gleiche Wochen, ohne Deload. */
+const HEALTH_WEEKS = 4
 
 const h = (min: number) => (min / 60).toFixed(1)
 
@@ -97,7 +99,8 @@ export function PlanView({ edit }: { edit?: string }) {
     localStorage.setItem(FILTER_KEY, f)
     setFilterRaw(f)
   }
-  const curWeek = block && t >= block.start && t <= blockEnd(block) ? Math.floor((Date.parse(t) - Date.parse(block.start)) / 864e5 / 7) : -1
+  const blockEndF = (b: PlanBlock) => (filter === 'health' ? addDays(b.start, HEALTH_WEEKS * 7 - 1) : blockEnd(b))
+  const curWeek = block && t >= block.start && t <= blockEndF(block) ? Math.floor((Date.parse(t) - Date.parse(block.start)) / 864e5 / 7) : -1
   const [wSel, setWSel] = useState<number | null>(null)
   const week = wSel ?? Math.max(curWeek, 0)
   const [busy, setBusy] = useState<string | null>(null)
@@ -129,8 +132,9 @@ export function PlanView({ edit }: { edit?: string }) {
       </div>
     )
 
-  const end = blockEnd(block)
-  const nW = blockWeeks(block)
+  const health = filter === 'health'
+  const nW = health ? HEALTH_WEEKS : blockWeeks(block)
+  const end = addDays(block.start, Math.max(nW, blockWeeks(block)) * 7 - 1)
   const inBlock = sessions.filter((s) => s.date >= block.start && s.date <= end)
   const items = matchItems(block, inBlock)
   const fItems = items.filter((it) => filter === 'all' || it.s.section === filter)
@@ -138,7 +142,7 @@ export function PlanView({ edit }: { edit?: string }) {
     const from = addDays(block.start, w * 7)
     const to = addDays(from, 6)
     const its = fItems.filter((it) => it.s.date >= from && it.s.date <= to)
-    return { from, to, its, plan: its.reduce((a, it) => a + plannedMin(it), 0), done: its.reduce((a, it) => a + doneMin(it), 0), kind: weekKind(block, w) }
+    return { from, to, its, plan: its.reduce((a, it) => a + plannedMin(it), 0), done: its.reduce((a, it) => a + doneMin(it), 0), kind: health ? ('plain' as const) : weekKind(block, w) }
   })
   const maxMin = Math.max(60, ...weeks.map((w) => Math.max(w.plan, w.done)))
   const cw = weeks[Math.min(week, nW - 1)]
@@ -329,7 +333,7 @@ export function PlanView({ edit }: { edit?: string }) {
           </p>
         </div>
       )}
-      {curWeek >= 0 && curWeek < (block.deloadWeek ?? 3) && week === curWeek && (
+      {!health && curWeek >= 0 && curWeek < (block.deloadWeek ?? 3) && week === curWeek && (
         <details className="card plan-warn">
           <summary>⚠ Früher entlasten?</summary>
           <p className="small">
