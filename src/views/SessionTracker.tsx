@@ -83,7 +83,7 @@ export function SessionTracker({ type: initialType }: { type?: string }) {
         onStart={(l) => (setLive(l), setMenu(false))}
       />
     )
-  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => setLive(null)} />
+  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => (localStorage.removeItem(KEY), setLive(null))} />
   return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} onBack={() => setMenu(true)} />
 }
 

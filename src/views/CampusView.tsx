@@ -62,7 +62,7 @@ export function CampusView({ sub, id }: { sub?: string; id?: string }) {
 
   if (sub === 'routine') return <RoutineEditor key={id} routine={(config.campusRoutines ?? []).find((r) => r.id === id)} />
   if (!live) return <Setup onStart={(routine) => setLive({ startedAt: Date.now(), routine, item: 0, set: 0, entries: [], draft: emptyDraft() })} />
-  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => setLive(null)} />
+  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => (localStorage.removeItem(KEY), setLive(null))} />
   return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} />
 }
 
