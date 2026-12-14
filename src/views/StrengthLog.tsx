@@ -16,7 +16,9 @@ interface LiveSet {
   done: boolean
 }
 interface LiveItem {
-  ex: string
+  ex: string // Bibliotheks-id oder freier Name
+  name?: string // Name aus dem Plan (z.B. "Lateral Step-down links")
+  note?: string
   sets: LiveSet[]
 }
 interface LiveStrength {
@@ -25,6 +27,8 @@ interface LiveStrength {
   restSec: number
   restUntil?: number
   core?: { id: string; done: number; sec: number }[] // Rumpf-Blöcke mit Timer
+  planId?: string // gestartet aus einer geplanten Einheit: diese wird beim Speichern erledigt
+  title?: string
 }
 
 const KEY = 'ta-live-kraft'
@@ -53,7 +57,7 @@ function lastItems(sessions: Session[]): LiveItem[] | undefined {
 }
 
 export function StrengthLog() {
-  const { sessions, save } = useStore()
+  const { sessions, save, get } = useStore()
   const [live, setLiveState] = useState<LiveStrength | null>(load)
   const [picker, setPicker] = useState(false)
   const [finish, setFinish] = useState(false)
@@ -106,26 +110,25 @@ export function StrengthLog() {
   }
   const mins = Math.max(1, Math.round((now - live.startedAt) / 60000))
 
-  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} />
+  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} plan={live.planId ? get(live.planId) : undefined} />
 
   return (
     <div className="page tracker strength">
       <div className="trk-head">
-        <b>🏋️ Krafttraining</b>
+        <b>{live.planId ? '📋' : '🏋️'} {live.title ?? 'Krafttraining'}</b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
       </div>
       {live.items.map((it, i) => {
         const d = exDef(it.ex)
-        if (!d) return null
         return (
           <div key={i} className="card str-item">
             <div className="str-head">
-              <Sketch {...sketchOf(d)} size={64} />
+              {d && <Sketch {...sketchOf(d)} size={64} />}
               <span>
-                <b>{d.name}</b>
+                <b>{it.name ?? d?.name ?? it.ex}</b>
                 <span className="sub">
-                  {d.cue}
-                  {d.perSide ? ' · Wdh. je Seite' : ''}
+                  {it.note ?? d?.cue}
+                  {d?.perSide && !/links|rechts/i.test(it.name ?? '') ? ' · Wdh. je Seite' : ''}
                 </span>
               </span>
               <button className="icon" onClick={() => setLive({ ...live, items: live.items.filter((_, j) => j !== i) })} aria-label="Übung entfernen">
@@ -142,7 +145,7 @@ export function StrengthLog() {
               ))}
             </div>
             <div className="str-actions">
-              <button className="btn small" onClick={() => upd(i, { ...it, sets: [...it.sets, { ...(it.sets.at(-1) ?? { reps: d.reps }), done: false }] })}>
+              <button className="btn small" onClick={() => upd(i, { ...it, sets: [...it.sets, { ...(it.sets.at(-1) ?? { reps: d?.reps }), done: false }] })}>
                 ＋ Satz
               </button>
               {it.sets.length > 0 && (
@@ -281,7 +284,21 @@ function Picker({ onPick, onClose }: { onPick: (id: string) => void; onClose: ()
   )
 }
 
-function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min: number; onBack: () => void; onSaved: () => void; save: (s: Session) => Promise<void> }) {
+function Finish({
+  live,
+  min,
+  onBack,
+  onSaved,
+  save,
+  plan,
+}: {
+  live: LiveStrength
+  min: number
+  onBack: () => void
+  onSaved: () => void
+  save: (s: Session, prev?: Session) => Promise<void>
+  plan?: Session
+}) {
   const [rpe, setRpe] = useState(7)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -293,8 +310,8 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
       const kgs = [...new Set(done.map((s) => s.kg ?? 0))]
       const reps = [...new Set(done.map((s) => s.reps ?? 0))]
       return {
-        name: d?.name ?? it.ex,
-        code: it.ex,
+        name: it.name ?? d?.name ?? it.ex,
+        code: d ? it.ex : undefined,
         stravaType: d?.strava,
         sets: done.length,
         reps: reps.length === 1 && reps[0] ? reps[0] : undefined,
@@ -319,21 +336,22 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
     setErr('')
     const start = new Date(live.startedAt)
     const s: Session = {
-      id: newId(),
+      ...(plan ?? {}),
+      id: plan?.id ?? newId(),
       date: today(),
       time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
-      section: 'climbing',
-      type: 'strength',
+      section: plan?.section ?? 'climbing',
+      type: plan?.type ?? 'strength',
       status: 'done',
-      title: live.items.length ? (coreNames.length ? `Krafttraining + ${coreNames.join(' + ')}` : 'Krafttraining') : coreNames.join(' + '),
+      title: plan?.title ?? (live.items.length ? (coreNames.length ? `Krafttraining + ${coreNames.join(' + ')}` : 'Krafttraining') : coreNames.join(' + ')),
       durationMin: min,
       rpe,
-      source: 'app',
+      source: plan?.source ?? 'app',
       exercises: exercises.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as unknown as Exercise),
     }
-    if (notes) s.notes = notes
+    if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
     try {
-      await save(s)
+      await save(s, plan)
       onSaved()
       go(`s/${encodeURIComponent(s.id)}`)
     } catch (e) {
@@ -364,7 +382,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveStrength; min:
       {exercises
         .filter((e) => e.setsDetail)
         .map((e) => (
-          <div key={e.code} className="muted">
+          <div key={e.name} className="muted">
             {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
           </div>
         ))}

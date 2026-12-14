@@ -35,6 +35,7 @@ interface Live {
   restUntil?: number
   entries: CampusEntry[]
   draft: CampusEntry
+  planId?: string // gestartet aus einer geplanten Einheit
 }
 const KEY = 'ta-live-campus'
 const loadLive = (): Live | null => {
@@ -437,7 +438,8 @@ export function CampusRow({ e, onAgain, onDelete }: { e: CampusEntry; onAgain?: 
 }
 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
-  const { save, config, saveConfig } = useStore()
+  const { save, config, saveConfig, get } = useStore()
+  const plan = live.planId ? get(live.planId) : undefined
   const [rpe, setRpe] = useState(8)
   const [notes, setNotes] = useState('')
   const [asRoutine, setAsRoutine] = useState(false)
@@ -454,19 +456,20 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     const st = new Date(live.startedAt)
     const pad = (n: number) => String(n).padStart(2, '0')
     const s: Session = {
-      id: newId(),
+      ...(plan ?? {}),
+      id: plan?.id ?? newId(),
       date: `${st.getFullYear()}-${pad(st.getMonth() + 1)}-${pad(st.getDate())}`,
       time: `${pad(st.getHours())}:${pad(st.getMinutes())}`,
       section: 'climbing',
       type: 'campus',
       status: 'done',
-      title: live.routine?.name ?? 'Campusboard',
+      title: plan?.title ?? live.routine?.name ?? 'Campusboard',
       durationMin: min,
       rpe,
-      source: 'app',
-      campus: { entries, ...(live.routine ? { routine: live.routine.name } : {}) },
+      source: plan?.source ?? 'app',
+      campus: { entries, ...(live.routine ? { routine: live.routine.name, routineId: live.routine.id } : {}) },
     }
-    if (notes) s.notes = notes
+    if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
     try {
       if (asRoutine && entries.length) {
         // Gleiche Sequenzen zu Sätzen zusammenfassen
@@ -478,7 +481,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
         }
         await saveConfig({ ...config, campusRoutines: [...(config.campusRoutines ?? []), { id: newId(), name: rName, items }] })
       }
-      await save(s)
+      await save(s, plan)
       onDone()
       go(`s/${s.id}`)
     } catch (e) {

@@ -556,3 +556,10 @@ nav button { padding: 4px 8px; position: relative; }
 .cal-toggle input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 1px; }
 .strength { padding-bottom: 96px; }
 .core-add .btn { flex: 1; }
+.start-workout { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.start-workout small { font-weight: 400; font-size: .75rem; opacity: .8; }
+.planned-start { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-left: 4px solid var(--c); margin-bottom: 6px; }
+.ps-icon { font-size: 1.4rem; }
+.ps-body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ps-body .muted { font-size: .8rem; }
+.ps-go { width: 38px; height: 38px; border-radius: 50%; background: var(--ok); color: #05230f; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; }

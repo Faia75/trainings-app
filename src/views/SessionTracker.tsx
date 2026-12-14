@@ -20,6 +20,7 @@ import { today } from '../lib/dates'
 import { useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
+import { startWorkout, workoutKind } from '../lib/workout'
 import type { ClimbResult, Problem, Session } from '../lib/types'
 
 // Live-Erfassung einer Boulder-, Board- oder Seil-Session. Fürs Handy gebaut:
@@ -125,6 +126,7 @@ function Setup({
   return (
     <div className="page tracker">
       <h2>Aufzeichnen</h2>
+      <PlannedToday />
       {live && (
         <ResumeCard
           title={`${typeInfo(live.type).icon} ${typeInfo(live.type).label} läuft`}
@@ -652,5 +654,39 @@ export function ResumeCard({ title, sub, onResume, onDiscard }: { title: string;
         </button>
       </div>
     </div>
+  )
+}
+
+/** Heute (und überfällig seit gestern) geplante Einheiten, die sich direkt starten lassen. */
+function PlannedToday() {
+  const { sessions, config, ensureRange } = useStore()
+  const t = today()
+  const y = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE')
+  useEffect(() => {
+    ensureRange(y, t)
+  }, [y, t, ensureRange])
+  const list = sessions
+    .filter((s) => s.status === 'planned' && (s.date === t || s.date === y) && workoutKind(s, config))
+    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
+  if (!list.length) return null
+  return (
+    <>
+      <div className="trk-label">Heute geplant</div>
+      {list.map((s) => (
+        <button key={s.id} className="card planned-start" style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} onClick={() => startWorkout(s, config)}>
+          <span className="ps-icon">{typeInfo(s.type).icon}</span>
+          <span className="ps-body">
+            <b>{s.title}</b>
+            <span className="muted">
+              {s.date === t ? '' : 'gestern · '}
+              {s.time ? `${s.time} · ` : ''}
+              {s.durationMin ? `${s.durationMin} min · ` : ''}
+              {typeInfo(s.type).label}
+            </span>
+          </span>
+          <span className="ps-go">▶</span>
+        </button>
+      ))}
+    </>
   )
 }

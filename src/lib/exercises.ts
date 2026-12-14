@@ -80,13 +80,39 @@ export const EXERCISES: ExDef[] = [
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
 export const exDef = (id: string) => BY_ID.get(id)
+
+const ALIASES: [RegExp, string][] = [
+  [/step.?down/i, 'step-down'],
+  [/reverse.?nordic/i, 'reverse-nordic'],
+  [/klimmz|pull.?up/i, 'weighted-pullup'],
+  [/bankdr|bench/i, 'bench'],
+  [/kreuzheb|deadlift/i, 'deadlift'],
+  [/gurt|belt.?squat/i, 'belt-squat'],
+  [/kniebeuge|squat/i, 'squat'],
+  [/rudern.*(einarm|kurzhantel)|einarm.*rudern|db.?row/i, 'db-row'],
+  [/aussenrot|external.?rot/i, 'side-er'],
+  [/liegest|push.?up/i, 'pushup'],
+  [/plank|unterarmst/i, 'plank'],
+  [/seitst/i, 'side-plank-r'],
+  [/sehnengleit|tendon/i, 'tendon-glides'],
+]
+/** Übung aus der Bibliothek zu einem frei geschriebenen Namen (für Skizze und Strava-Typ). */
+export function matchExercise(name: string): ExDef | undefined {
+  const n = name.toLowerCase()
+  const direct = EXERCISES.find((e) => n.includes(e.name.toLowerCase()))
+  if (direct) return direct
+  const a = ALIASES.find(([re]) => re.test(name))
+  return a ? exDef(a[1]) : undefined
+}
 export const sketchOf = (e: ExDef) => ({ id: e.sketch ?? e.id, mirror: e.mirror })
 
 // ---------- Routinen mit Timer (Mobilität, Dehnen, Rumpf) ----------
 
 export interface RoutineItem {
-  ex: string // id aus EXERCISES
+  ex: string // id aus EXERCISES (oder frei, dann zählt name)
   sec: number // Dauer (je Seite bei perSide)
+  name?: string // Name, falls keine Bibliotheks-Übung
+  perSide?: boolean
 }
 
 export interface TimedRoutine {
@@ -181,7 +207,7 @@ export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
   const steps: TimerStep[] = [{ kind: 'prep', sec: prepSec, item: 0 }]
   r.items.forEach((x, i) => {
     const def = exDef(x.ex)
-    if (def?.perSide) {
+    if (def?.perSide ?? x.perSide) {
       steps.push({ kind: 'work', sec: x.sec, item: i, side: 'R' }, { kind: 'side', sec: r.sideSec ?? 5, item: i }, { kind: 'work', sec: x.sec, item: i, side: 'L' })
     } else steps.push({ kind: 'work', sec: x.sec, item: i })
     if (i < r.items.length - 1 && r.restSec) steps.push({ kind: 'rest', sec: r.restSec, item: i + 1 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
@@ -20,9 +20,10 @@ const MOB_WORK = '#0f766e' // Mobilität/Dehnen: ruhigeres Grün
 
 /** Routine (Mobilität, Dehnen, Rumpf) mit Vorschau, Vollbild-Timer und Abschluss. */
 /** intoStrength: Rumpf-Block fürs laufende Krafttraining, Ergebnis geht zurück ins Kraft-Log statt eigene Einheit. */
-export function RoutineTimer({ id, intoStrength }: { id: string; intoStrength?: boolean }) {
-  const { config } = useStore()
-  const routine = [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
+export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStrength?: boolean; planId?: string }) {
+  const { config, get } = useStore()
+  const plan = planId ? get(planId) : undefined
+  const routine = plan ? routineFromSession(plan) : [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
   const [phase, setPhase] = useState<'preview' | 'run' | 'done'>('preview')
   const [startedAt, setStartedAt] = useState(0)
   const [endedAt, setEndedAt] = useState(0)
@@ -35,6 +36,7 @@ export function RoutineTimer({ id, intoStrength }: { id: string; intoStrength?: 
         r={routine}
         own={!!config.mobilityRoutines?.some((x) => x.id === id)}
         intoStrength={intoStrength}
+        plan={plan}
         onStart={() => {
           setStartedAt(Date.now())
           setPhase('run')
@@ -56,34 +58,55 @@ export function RoutineTimer({ id, intoStrength }: { id: string; intoStrength?: 
         }}
       />
     )
-  return <Finish r={routine} startedAt={startedAt} endedAt={endedAt} doneItems={doneItems} />
+  return <Finish r={routine} startedAt={startedAt} endedAt={endedAt} doneItems={doneItems} plan={plan} />
 }
 
-function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min: number, rpe: number, notes: string): Session {
+/** Geplante Einheit mit Zeitübungen als Timer-Routine. */
+function routineFromSession(s: Session): TimedRoutine {
+  const core = s.type === 'strength' || /rumpf/i.test(s.title)
+  return {
+    id: `plan-${s.id}`,
+    name: s.title,
+    kind: core ? 'core' : s.type === 'stretch' ? 'stretch' : 'mobility',
+    note: s.notes,
+    restSec: core ? 15 : 5,
+    items: (s.exercises ?? []).map((e) => ({
+      ex: (e.code && exDef(e.code) ? e.code : matchExercise(e.name)?.id) ?? e.name,
+      sec: e.durationSec ?? 45,
+      name: e.name,
+      perSide: e.sets === 2,
+    })),
+  }
+}
+
+const itemName = (x: { ex: string; name?: string }) => x.name ?? exDef(x.ex)?.name ?? x.ex
+
+function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min: number, rpe: number, notes: string, plan?: Session): Session {
   const start = new Date(startedAt)
   const core = r.kind === 'core'
   const s: Session = {
-    id: newId(),
+    ...(plan ?? {}),
+    id: plan?.id ?? newId(),
     date: today(),
     time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
-    section: core ? 'climbing' : 'health',
-    type: r.kind === 'core' ? 'strength' : r.kind,
+    section: plan?.section ?? (core ? 'climbing' : 'health'),
+    type: plan?.type ?? (r.kind === 'core' ? 'strength' : r.kind),
     status: 'done',
-    title: r.name.replace(/\s*\(\d+ min\)$/, ''),
+    title: plan?.title ?? r.name.replace(/\s*\(\d+ min\)$/, ''),
     durationMin: min,
     rpe,
-    intensity: core ? 'hard' : 'easy',
-    source: 'app',
+    intensity: plan?.intensity ?? (core ? 'hard' : 'easy'),
+    source: plan?.source ?? 'app',
     exercises: r.items.map((x, i) => {
       const d = exDef(x.ex)
-      return { name: d?.name ?? x.ex, code: x.ex, stravaType: d?.strava, durationSec: x.sec, sets: d?.perSide ? 2 : 1, done: i < doneItems }
+      return { name: itemName(x), ...(d ? { code: x.ex, stravaType: d.strava } : {}), durationSec: x.sec, sets: (d?.perSide ?? x.perSide) ? 2 : 1, done: i < doneItems }
     }),
   }
-  if (notes) s.notes = notes
+  if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
   return s
 }
 
-function Preview({ r, own, onStart, intoStrength }: { r: TimedRoutine; own: boolean; onStart: () => void; intoStrength?: boolean }) {
+function Preview({ r, own, onStart, intoStrength, plan }: { r: TimedRoutine; own: boolean; onStart: () => void; intoStrength?: boolean; plan?: Session }) {
   const { save } = useStore()
   const [busy, setBusy] = useState(false)
   const quickSave = async () => {
@@ -92,8 +115,8 @@ function Preview({ r, own, onStart, intoStrength }: { r: TimedRoutine; own: bool
       return go('kraft')
     }
     setBusy(true)
-    const s = buildSession(r, r.items.length, Date.now() - routineSec(r) * 1000, Math.round(routineSec(r) / 60), r.kind === 'core' ? 8 : 3, '')
-    await save(s)
+    const s = buildSession(r, r.items.length, Date.now() - routineSec(r) * 1000, Math.round(routineSec(r) / 60), r.kind === 'core' ? 8 : 3, '', plan)
+    await save(s, plan)
     go(`s/${encodeURIComponent(s.id)}`)
   }
   return (
@@ -106,18 +129,17 @@ function Preview({ r, own, onStart, intoStrength }: { r: TimedRoutine; own: bool
       <div className="routine-list">
         {r.items.map((x, i) => {
           const d = exDef(x.ex)
-          if (!d) return null
           return (
             <div key={i} className="card routine-row">
-              <Sketch {...sketchOf(d)} size={72} />
+              {d && <Sketch {...sketchOf(d)} size={72} />}
               <span>
                 <b>
-                  {i + 1}. {d.name}
+                  {i + 1}. {itemName(x)}
                 </b>
                 <span className="muted">
-                  {x.sec} s{d.perSide ? ' je Seite (rechts, dann links)' : ''}
+                  {x.sec} s{(d?.perSide ?? x.perSide) ? ' je Seite (rechts, dann links)' : ''}
                 </span>
-                <span className="sub">{d.cue}</span>
+                {d && <span className="sub">{d.cue}</span>}
               </span>
             </div>
           )
@@ -130,7 +152,7 @@ function Preview({ r, own, onStart, intoStrength }: { r: TimedRoutine; own: bool
       <button className="btn" disabled={busy} onClick={quickSave}>
         {busy ? 'Speichere …' : intoStrength ? '✓ Ohne Timer ins Krafttraining übernehmen' : '✓ Ohne Timer als erledigt eintragen'}
       </button>
-      {r.kind !== 'core' && (
+      {r.kind !== 'core' && !plan && (
         <button className="btn" onClick={() => go(`mobility/${r.id}`)}>
           {own ? 'Routine bearbeiten' : 'Kopieren und anpassen'}
         </button>
@@ -182,10 +204,11 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
   if (!step) return null
   const item = r.items[step.item ?? 0]
   const def = item && exDef(item.ex)
+  const perSide = def?.perSide ?? item?.perSide
   const ph = PHASE[step.kind]
   const bg = step.kind === 'work' && r.kind !== 'core' ? MOB_WORK : ph.bg
   const progress = step.sec ? 1 - left / step.sec : 1
-  const nextSide = step.kind === 'side' ? 'L' : step.kind !== 'work' && def?.perSide ? 'R' : undefined
+  const nextSide = step.kind === 'side' ? 'L' : step.kind !== 'work' && perSide ? 'R' : undefined
   const itemNo = (step.item ?? 0) + 1
 
   return (
@@ -197,15 +220,15 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
         </span>
       </div>
       <div className="hang-phase">{step.kind === 'work' ? (r.kind === 'core' ? 'Los' : 'Halten / bewegen') : ph.label}</div>
-      {def && (
+      {item && (
         <div className="routine-ex">
-          <Sketch {...sketchOf(def)} mirror={step.side === 'L' || nextSide === 'L' ? !sketchOf(def).mirror : sketchOf(def).mirror} size={220} className="big" />
+          {def && <Sketch {...sketchOf(def)} mirror={step.side === 'L' || nextSide === 'L' ? !sketchOf(def).mirror : sketchOf(def).mirror} size={220} className="big" />}
           <b>
             {step.kind !== 'work' && 'Als Nächstes: '}
-            {def.name}
+            {itemName(item)}
           </b>
           {(step.side || nextSide) && <span className="routine-side">{(step.side ?? nextSide) === 'R' ? 'RECHTS' : 'LINKS'}</span>}
-          <span className="routine-cue">{def.cue}</span>
+          {def && <span className="routine-cue">{def.cue}</span>}
         </div>
       )}
       <div className="hang-sec routine-sec">{secLeft}</div>
@@ -225,7 +248,7 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
   )
 }
 
-function Finish({ r, startedAt, endedAt, doneItems }: { r: TimedRoutine; startedAt: number; endedAt: number; doneItems: number }) {
+function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; startedAt: number; endedAt: number; doneItems: number; plan?: Session }) {
   const { save } = useStore()
   const core = r.kind === 'core'
   const [rpe, setRpe] = useState(core ? 8 : 3)
@@ -236,9 +259,9 @@ function Finish({ r, startedAt, endedAt, doneItems }: { r: TimedRoutine; started
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const s = buildSession(r, doneItems, startedAt, min, rpe, notes)
+    const s = buildSession(r, doneItems, startedAt, min, rpe, notes, plan)
     try {
-      await save(s)
+      await save(s, plan)
       go(`s/${encodeURIComponent(s.id)}`)
     } catch (e) {
       setErr(String(e))

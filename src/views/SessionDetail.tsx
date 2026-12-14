@@ -1,5 +1,13 @@
 import { Sketch } from '../components/Sketch'
 import { exDef, sketchOf } from '../lib/exercises'
+import { startWorkout, workoutKind, type WorkoutKind } from '../lib/workout'
+
+const WORKOUT_HINT: Record<WorkoutKind, string> = {
+  campus: 'Sprossen-Ansicht mit Pausen-Timer',
+  finger: 'Hangboard-Timer',
+  routine: 'Intervall-Timer mit Skizzen',
+  sets: 'Sätze abhaken mit Pausen-Timer',
+}
 import { useState } from 'react'
 import { ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
@@ -126,12 +134,10 @@ export function SessionDetail({ id }: { id: string }) {
 
       {err && <p className="error">{err}</p>}
       <div className="actions">
-        {s.finger && s.finger.blocks.length > 0 && (
-          <button
-            className="btn primary"
-            onClick={() => go(`${s.finger!.blocks.some((b) => b.mode === 'pull') ? 'train' : 'hangtimer'}/${encodeURIComponent(s.id)}`)}
-          >
-            ▶ Training starten
+        {s.status !== 'done' && workoutKind(s, config) && (
+          <button className="btn primary start-workout" onClick={() => startWorkout(s, config)}>
+            ▶ Workout starten
+            <small>{WORKOUT_HINT[workoutKind(s, config)!]}</small>
           </button>
         )}
         {s.status === 'planned' && (

@@ -174,7 +174,7 @@ export interface Session {
   finger?: { tool?: 'hangboard' | 'crimpblock'; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
-  campus?: { entries: CampusEntry[]; routine?: string }
+  campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)
   interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt
   board?: { name: string; angle?: number }
   exercises?: Exercise[] // technique / mobility / strength
