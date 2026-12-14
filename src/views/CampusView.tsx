@@ -36,6 +36,7 @@ interface Live {
   entries: CampusEntry[]
   draft: CampusEntry
   planId?: string // gestartet aus einer geplanten Einheit
+  timer?: { label: string; until: number } // Countdown für Zeit-Teile aus dem Plan (z.B. Ausklang)
 }
 const KEY = 'ta-live-campus'
 const loadLive = (): Live | null => {
@@ -113,7 +114,10 @@ function useNow(active: boolean) {
 }
 
 function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => void; onEnd: () => void }) {
+  const { get } = useStore()
+  const plan = live.planId ? get(live.planId) : undefined
   const now = useNow(true)
+  const timerLeft = live.timer ? Math.ceil((live.timer.until - now) / 1000) : 0
   const el = Math.max(0, Math.floor((now - live.startedAt) / 1000))
   const clock = `${Math.floor(el / 3600)}:${String(Math.floor(el / 60) % 60).padStart(2, '0')}:${String(el % 60).padStart(2, '0')}`
   const r = live.routine
@@ -131,6 +135,14 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
     }
     if (restLeft <= 0) setLive({ ...live, restUntil: undefined })
   }, [restLeft, live, setLive])
+  useEffect(() => {
+    if (!live.timer) return
+    if (timerLeft <= 3 && timerLeft >= 0 && beeped.current !== 100 + timerLeft) {
+      beeped.current = 100 + timerLeft
+      beep(timerLeft === 0 ? 880 : 600, timerLeft === 0 ? 350 : 120)
+    }
+    if (timerLeft <= 0) setLive({ ...live, timer: undefined })
+  }, [timerLeft, live, setLive])
 
   const logRoutineSet = (ok: boolean) => {
     if (!it) return
@@ -174,6 +186,35 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
         </button>
       )}
 
+      {plan && (
+        <details className="card plan-card" open={!live.entries.length || !!routineDone}>
+          <summary>📋 Plan: {plan.title}</summary>
+          {plan.notes && <p className="plan-rules">{plan.notes}</p>}
+          <ol>
+            {(plan.exercises ?? []).map((e, i) => (
+              <li key={i}>
+                <span>
+                  {e.name}
+                  {e.sets ? ` · ${e.sets}×` : ''}
+                  {e.notes ? ` · ${e.notes}` : ''}
+                </span>
+                {e.durationSec ? (
+                  <button className="btn small" onClick={() => setLive({ ...live, timer: { label: e.name.split(':')[0], until: Date.now() + e.durationSec! * 1000 } })}>
+                    ▶ {fmtClock(e.durationSec)}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {live.timer && timerLeft > 0 && (
+        <div className="campus-rest plan-timer" onClick={() => setLive({ ...live, timer: undefined })}>
+          <span>{live.timer.label}</span>
+          <b>{fmtClock(timerLeft)}</b>
+          <span className="muted">antippen zum Beenden</span>
+        </div>
+      )}
       {live.restUntil && restLeft > 0 && (
         <div className="campus-rest" onClick={() => setLive({ ...live, restUntil: undefined })}>
           <span>Pause</span>
@@ -209,7 +250,11 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
           </button>
         </div>
       )}
-      {routineDone && <p className="campus-done">Routine fertig 💪 Du kannst noch frei weiter erfassen oder die Session beenden.</p>}
+      {routineDone && (
+        <p className="campus-done">
+          Routine fertig 💪 {plan?.exercises?.some((e) => e.durationSec) ? 'Jetzt noch der Ausklang aus dem Plan oben (mit Timer), dann Session beenden.' : 'Du kannst noch frei weiter erfassen oder die Session beenden.'}
+        </p>
+      )}
 
       {(!r || routineDone) && (
         <>

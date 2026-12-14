@@ -118,6 +118,7 @@ export function StrengthLog() {
         <b>{live.planId ? '📋' : '🏋️'} {live.title ?? 'Krafttraining'}</b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
       </div>
+      {live.planId && get(live.planId)?.notes && <p className="plan-rules">{get(live.planId)!.notes}</p>}
       {live.items.map((it, i) => {
         const d = exDef(it.ex)
         return (
