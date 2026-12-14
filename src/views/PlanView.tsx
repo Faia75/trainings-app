@@ -4,7 +4,7 @@ import { go } from '../lib/router'
 import { addDays, dayLabel, fmtDuration, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { GROUPS, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
-import type { PlanBlock, Section, Session } from '../lib/types'
+import type { Goal, PlanBlock, Section, Session } from '../lib/types'
 
 type Filter = 'all' | Section
 const FILTER_KEY = 'ta-plan-filter'
@@ -115,6 +115,7 @@ export function PlanView({ edit }: { edit?: string }) {
     return (
       <div className="page plan">
         <h2>Planung</h2>
+        <GoalsCard filter={filter} />
         <div className="card">
           <b>Trainieren im 4-Wochen-Rhythmus</b>
           <div className="plan-tl" style={{ marginTop: 10 }}>
@@ -212,6 +213,7 @@ export function PlanView({ edit }: { edit?: string }) {
 
   return (
     <div className="page plan">
+      <GoalsCard filter={filter} />
       <div className="card plan-head">
         <div className="plan-title">
           {blocks.length > 1 && (
@@ -522,6 +524,109 @@ function BlockEditor({ id, blocks }: { id?: string; blocks: PlanBlock[] }) {
           Block löschen
         </button>
       )}
+    </div>
+  )
+}
+
+const AREA_LABEL = { climbing: '🧗 Klettern', endurance: '🚴 Ausdauer', health: '🧘 Mobilität' } as const
+const longDate = (iso: string) => {
+  const [y, m, d] = iso.split('-')
+  return `${Number(d)}.${Number(m)}.${y}`
+}
+
+/** Langzeitziele: eintragen, Eintragsdatum sehen, als erreicht markieren. */
+function GoalsCard({ filter }: { filter: Filter }) {
+  const { config, saveConfig } = useStore()
+  const goals = config.goals ?? []
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [area, setArea] = useState<Goal['area'] | ''>(filter === 'all' ? '' : filter)
+  const [target, setTarget] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [showDone, setShowDone] = useState(false)
+  const shown = goals.filter((g) => filter === 'all' || !g.area || g.area === filter)
+  const active = shown.filter((g) => !g.achieved)
+  const done = shown.filter((g) => g.achieved)
+
+  const persist = async (next: Goal[]) => {
+    setBusy(true)
+    try {
+      await saveConfig({ ...config, goals: next })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const add = async () => {
+    if (!text.trim()) return
+    const g: Goal = { id: newId(), text: text.trim(), created: today() }
+    if (area) g.area = area
+    if (target) g.target = target
+    await persist([...goals, g])
+    setText('')
+    setTarget('')
+    setArea(filter === 'all' ? '' : filter)
+    setOpen(false)
+  }
+  const toggle = (g: Goal) => persist(goals.map((x) => (x.id === g.id ? (x.achieved ? { ...x, achieved: undefined } : { ...x, achieved: today() }) : x)))
+  const del = (g: Goal) => confirm(`Ziel „${g.text}“ löschen?`) && persist(goals.filter((x) => x.id !== g.id))
+
+  const row = (g: Goal) => (
+    <div key={g.id} className={`goal ${g.achieved ? 'achieved' : ''}`}>
+      <button className="goal-check" disabled={busy} onClick={() => toggle(g)} aria-label={g.achieved ? 'Wieder offen' : 'Als erreicht markieren'}>
+        {g.achieved ? '✓' : ''}
+      </button>
+      <div className="goal-body">
+        <span className="goal-text">{g.text}</span>
+        <span className="goal-meta">
+          {g.area && `${AREA_LABEL[g.area]} · `}eingetragen {longDate(g.created)}
+          {g.target && ` · Ziel bis ${longDate(g.target)}`}
+          {g.achieved && ` · erreicht ${longDate(g.achieved)}`}
+        </span>
+      </div>
+      <button className="icon goal-del" disabled={busy} onClick={() => del(g)} aria-label="Ziel löschen">
+        ✕
+      </button>
+    </div>
+  )
+
+  return (
+    <div className="card goals">
+      <div className="goals-head">
+        <b>🎯 Ziele</b>
+        <button className="btn small" onClick={() => setOpen(!open)}>
+          {open ? 'Abbrechen' : '+ Ziel'}
+        </button>
+      </div>
+      {open && (
+        <div className="goal-form">
+          <textarea rows={2} value={text} autoFocus placeholder="z.B. 7b am Tensionboard 40°, Engadiner unter 2:30, schmerzfrei 10 km laufen" onChange={(e) => setText(e.target.value)} />
+          <div className="row2 goal-labels">
+            <span>Bereich</span>
+            <span>Zieldatum (optional)</span>
+          </div>
+          <div className="row2">
+            <select value={area} onChange={(e) => setArea(e.target.value as Goal['area'] | '')}>
+              <option value="">Allgemein</option>
+              <option value="climbing">Klettern</option>
+              <option value="endurance">Ausdauer</option>
+              <option value="health">Mobilität & Reha</option>
+            </select>
+            <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Zieldatum (optional)" />
+          </div>
+          <span className="muted small">Das Eintragsdatum wird automatisch gespeichert.</span>
+          <button className="btn primary" disabled={busy || !text.trim()} onClick={add}>
+            Ziel speichern
+          </button>
+        </div>
+      )}
+      {active.length === 0 && !open && <p className="muted small">Noch keine Langzeitziele. Trag ein, worauf du hintrainierst.</p>}
+      {active.map(row)}
+      {done.length > 0 && (
+        <button className="goal-toggle" onClick={() => setShowDone(!showDone)}>
+          {showDone ? '▾' : '▸'} Erreicht ({done.length})
+        </button>
+      )}
+      {showDone && done.map(row)}
     </div>
   )
 }

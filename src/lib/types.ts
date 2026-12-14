@@ -182,6 +182,17 @@ export interface AppConfig {
   hangRoutines?: HangRoutine[]
   crimpRoutines?: HangRoutine[] // Crimpblock-Routinen (gleiches Format)
   planBlocks?: PlanBlock[]
+  goals?: Goal[]
+}
+
+/** Langzeitziel (Reiter Planung). */
+export interface Goal {
+  id: string
+  text: string
+  created: string // Eintragsdatum YYYY-MM-DD
+  area?: 'climbing' | 'endurance' | 'health' // ohne = allgemein
+  target?: string // Zieldatum YYYY-MM-DD (optional)
+  achieved?: string // erreicht am YYYY-MM-DD
 }
 
 /** 4-Wochen-Block: 3 Wochen Aufbau, dann Deload. Einheiten liegen in sessions/ mit planId. */
