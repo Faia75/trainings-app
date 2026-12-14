@@ -8,6 +8,7 @@ import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Peri
 import { go } from '../lib/router'
 import { SectionNav, loadSection, type SectionFilter } from '../components/SectionNav'
 import { useStore } from '../lib/store'
+import { sessionDetails, shortMetric } from '../lib/details'
 import type { Group, Session } from '../lib/types'
 
 type Filter = SectionFilter
@@ -42,6 +43,12 @@ export function CalendarView() {
   const [period, setPeriod] = usePeriod()
   const [selected, setSelected] = useState(today())
   const [filter, setFilter] = useState<Filter>(loadSection)
+  // Übersicht = nur Kategorie, Detail = Aktivität mit Titel und Kennzahlen
+  const [detail, setDetailState] = useState(() => localStorage.getItem('ta-cal-view') === 'detail')
+  const setDetail = (v: boolean) => {
+    setDetailState(v)
+    localStorage.setItem('ta-cal-view', v ? 'detail' : 'overview')
+  }
 
   const start = periodStart(period, selected)
   const end = periodEnd(period, start)
@@ -86,6 +93,14 @@ export function CalendarView() {
     <div className="page">
       <SectionNav section={filter} tab="kalender" onSection={setFilter} />
       <PeriodSwitch value={period} onChange={setPeriod} />
+      <div className="seg view-switch" role="group" aria-label="Darstellung">
+        <button className={!detail ? 'on' : ''} onClick={() => setDetail(false)}>
+          Übersicht
+        </button>
+        <button className={detail ? 'on' : ''} onClick={() => setDetail(true)}>
+          Detail
+        </button>
+      </div>
 
       <div className="cal-head">
         <button className="icon" onClick={() => jump(-1)} aria-label="Zurück">
@@ -98,7 +113,7 @@ export function CalendarView() {
       </div>
 
       {period === 'month' && (
-        <div className="cal">
+        <div className={`cal ${detail ? 'detail' : ''}`}>
           {WEEKDAYS.map((w) => (
             <div key={w} className="wd">
               {w}
@@ -106,19 +121,31 @@ export function CalendarView() {
           ))}
           {days.map((d) => {
             const list = byDay.get(d) ?? []
+            const max = detail ? 3 : 4
             const cls = ['day', monthKey(d) !== month && 'other', d === today() && 'today', d === selected && 'sel'].filter(Boolean).join(' ')
             return (
               <button key={d} className={cls} onClick={() => setSelected(d)}>
                 <span className="num">{fromISO(d).getDate()}</span>
                 <span className="chips">
-                  {list.slice(0, 4).map((s) => (
-                    <span key={s.id} className={`chip ${s.status} ${showIv && isInterval(s) ? 'iv' : ''}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
-                      <span className="chip-label">
-                        {filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}
+                  {list.slice(0, max).map((s) =>
+                    detail ? (
+                      <span key={s.id} className={`dchip ${s.status}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
+                        <b>
+                          <span className="dchip-icon">{typeInfo(s.type).icon} </span>
+                          {s.title}
+                        </b>
+                        <small>
+                          {shortMetric(s)}
+                          {showIv && isInterval(s) && <Bolt size={9} />}
+                        </small>
                       </span>
-                    </span>
-                  ))}
-                  {list.length > 4 && <span className="more">+{list.length - 4}</span>}
+                    ) : (
+                      <span key={s.id} className={`chip ${s.status} ${showIv && isInterval(s) ? 'iv' : ''}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
+                        <span className="chip-label">{filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}</span>
+                      </span>
+                    ),
+                  )}
+                  {list.length > max && <span className="more">+{list.length - max}</span>}
                 </span>
               </button>
             )
@@ -139,9 +166,25 @@ export function CalendarView() {
                     +
                   </button>
                 </div>
-                {list.map((s) => (
-                  <SessionCard key={s.id} s={s} mode={filter} />
-                ))}
+                {detail ? (
+                  list.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={sessionDetails(s, { noMeta: true }).slice(0, 3)} />)
+                ) : (
+                  <div className="wk-pills">
+                    {list.map((s) => (
+                      <button
+                        key={s.id}
+                        className={`wk-pill ${s.status}`}
+                        style={{ '--c': sessionColor(s, filter) } as React.CSSProperties}
+                        onClick={() => go(`s/${encodeURIComponent(s.id)}`)}
+                      >
+                        <i />
+                        {filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label}
+                        {s.durationMin ? <span>{fmtDuration(s.durationMin)}</span> : null}
+                        {showIv && isInterval(s) && <Bolt size={10} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )
           })}
@@ -165,6 +208,7 @@ export function CalendarView() {
                   <b>{MONTHS_SHORT[Number(m.slice(5)) - 1]}</b>
                   <span>{mins ? fmtDuration(mins) : ''}</span>
                 </button>
+                {detail && <MonthBar list={done.filter((s) => monthKey(s.date) === m)} filter={filter} />}
                 <div className="mini-cal">
                   {grid.map((d) => {
                     if (monthKey(d) !== m) return <i key={d} className="empty" />
@@ -210,6 +254,7 @@ export function CalendarView() {
         </p>
       )}
       <p className="hint">
+        {detail && period === 'year' ? 'Balken = Stunden je Kategorie im Monat. ' : ''}
         {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
       </p>
 
@@ -221,7 +266,7 @@ export function CalendarView() {
               + Einheit
             </button>
           </div>
-          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} />) : <p className="muted">Nichts eingetragen.</p>}
+          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={detail ? sessionDetails(s, { noMeta: true }).slice(0, 3) : undefined} />) : <p className="muted">Nichts eingetragen.</p>}
         </>
       )}
 
@@ -263,5 +308,27 @@ function TypeBreakdown({ list, byGroup }: { list: Session[]; byGroup?: boolean }
         </span>
       ))}
     </span>
+  )
+}
+
+/** Detailansicht Jahr: Stunden des Monats als Balken, nach Kategorie (bzw. Gruppe) aufgeteilt. */
+function MonthBar({ list, filter }: { list: Session[]; filter: Filter }) {
+  const by = new Map<string, { min: number; color: string; label: string }>()
+  for (const s of list) {
+    const k = filter === 'all' ? groupOf(s) : s.type
+    const cur = by.get(k) ?? { min: 0, color: sessionColor(s, filter), label: filter === 'all' ? groupLabel(groupOf(s)) : typeInfo(s.type).label }
+    cur.min += s.durationMin ?? 0
+    by.set(k, cur)
+  }
+  const total = [...by.values()].reduce((a, v) => a + v.min, 0)
+  if (!total) return <div className="month-bar empty" />
+  return (
+    <div className="month-bar" title={[...by.values()].map((v) => `${v.label} ${fmtDuration(v.min)}`).join(', ')}>
+      {[...by.values()]
+        .sort((a, b) => b.min - a.min)
+        .map((v) => (
+          <i key={v.label} style={{ flex: v.min, background: v.color }} />
+        ))}
+    </div>
   )
 }

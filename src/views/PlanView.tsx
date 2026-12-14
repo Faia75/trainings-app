@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, newId } from '../lib/store'
 import { go } from '../lib/router'
-import { addDays, dayLabel, fmtDuration, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
+import { addDays, dayLabel, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { GROUPS, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
+import { sessionDetails } from '../lib/details'
 import type { Goal, PlanBlock, Section, Session } from '../lib/types'
 
 type Filter = 'all' | Section
@@ -26,33 +27,6 @@ const HEALTH_WEEKS = 4
 const h = (min: number) => (min / 60).toFixed(1)
 
 /** Eine Zeile mit den wichtigsten Details einer Einheit (für die Alle-Ansicht). */
-export function sessionDetails(s: Session): string[] {
-  const out: string[] = []
-  for (const b of s.finger?.blocks ?? []) {
-    const parts = [`${b.sets > 1 ? `${b.sets}× ` : ''}${b.reps}×${b.hangSec} s`]
-    if (b.edgeMm) parts.push(`${b.edgeMm} mm`)
-    if (b.grip && b.grip !== 'other') parts.push(b.grip)
-    if (b.addedKg) parts.push(`${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg`)
-    if (b.targetKg) parts.push(`Ziel ${b.targetKg} kg`)
-    if (b.restSec) parts.push(`${b.restSec} s Pause`)
-    out.push(`${b.name}: ${parts.join(' · ')}`)
-  }
-  if (s.board) out.push(`${s.board.name}${s.board.angle ? ` ${s.board.angle}°` : ''}`)
-  if (s.campus?.routine) out.push(`Campus: ${s.campus.routine}`)
-  if (s.problems?.length) out.push(`${s.problems.length} Boulder · ${s.problems.filter((p) => p.sent).length} Tops`)
-  const e = s.endurance
-  if (e) {
-    const p = [e.distanceKm && `${e.distanceKm.toFixed(1)} km`, e.elevationM && `${Math.round(e.elevationM)} hm`, e.avgHr && `Ø ${Math.round(e.avgHr)} bpm`, e.avgWatts && `Ø ${Math.round(e.avgWatts)} W`].filter(Boolean)
-    if (p.length) out.push(p.join(' · '))
-  }
-  if (s.exercises?.length)
-    out.push(s.exercises.map((x) => `${x.name}${x.sets ? ` ${x.sets}×${x.reps ?? ''}` : ''}${x.durationSec ? ` ${x.durationSec}s` : ''}${x.load ? ` (${x.load})` : ''}`).join(' · '))
-  const meta = [fmtDuration(s.durationMin), s.intensity && { easy: 'locker', moderate: 'mittel', hard: 'hart' }[s.intensity], s.rpe && `RPE ${s.rpe}`].filter(Boolean)
-  if (meta.length) out.push(meta.join(' · '))
-  if (s.notes) out.push(s.notes.split('\n')[0])
-  return out
-}
-
 interface Item {
   s: Session // geplante Einheit, oder ungeplant erledigte
   done?: Session // passende erledigte Einheit

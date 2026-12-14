@@ -4,7 +4,7 @@ import { go } from '../lib/router'
 import { Bolt } from './Bolt'
 import type { Section, Session } from '../lib/types'
 
-export function SessionCard({ s, showDate, mode }: { s: Session; showDate?: boolean; mode?: 'all' | Section }) {
+export function SessionCard({ s, showDate, mode, details }: { s: Session; showDate?: boolean; mode?: 'all' | Section; details?: string[] }) {
   const t = typeInfo(s.type)
   const iv = mode !== 'all' && isInterval(s)
   const e = s.endurance
@@ -24,6 +24,11 @@ export function SessionCard({ s, showDate, mode }: { s: Session; showDate?: bool
           {iv && <Bolt />}
         </span>
         <span className="sub">{sub.join(' · ')}</span>
+        {details?.map((d, i) => (
+          <span key={i} className="sub det">
+            {d}
+          </span>
+        ))}
       </span>
       {s.status !== 'done' && <span className={`badge ${s.status}`}>{STATUS_LABEL[s.status]}</span>}
     </button>
