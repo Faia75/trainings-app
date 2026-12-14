@@ -33,7 +33,10 @@ interface Item {
   state: 'done' | 'planned' | 'missed' | 'extra'
 }
 
-/** Geplante Einheiten mit Erledigtem abgleichen: gleicher Tag + gleiche Kategorie. */
+// Physio und Knie-Reha nur mit genau derselben Art abgleichen (z.B. Physio-Termin hakt nicht die Blackroll ab)
+const STRICT = new Set<string>(['physio', 'rehab'])
+
+/** Geplante Einheiten mit Erledigtem abgleichen: gleicher Tag + gleiche Art, sonst gleiche Gruppe. */
 function matchItems(block: PlanBlock, list: Session[]): Item[] {
   const t = today()
   const plan = list.filter((s) => s.planId === block.id || (s.status !== 'done' && !s.planId))
@@ -41,7 +44,9 @@ function matchItems(block: PlanBlock, list: Session[]): Item[] {
   const used = new Set<string>()
   const items: Item[] = plan.map((p) => {
     if (p.status === 'done') return { s: p, done: p, state: 'done' }
-    const d = done.find((x) => !used.has(x.id) && x.date === p.date && x.type === p.type) ?? done.find((x) => !used.has(x.id) && x.date === p.date && groupOf(x) === groupOf(p))
+    const d =
+      done.find((x) => !used.has(x.id) && x.date === p.date && x.type === p.type) ??
+      (STRICT.has(p.type) ? undefined : done.find((x) => !used.has(x.id) && x.date === p.date && !STRICT.has(x.type) && groupOf(x) === groupOf(p)))
     if (d) {
       used.add(d.id)
       return { s: p, done: d, state: 'done' }
