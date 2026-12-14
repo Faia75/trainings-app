@@ -163,6 +163,7 @@ export interface Session {
   notes?: string
   planName?: string // Name des Plans, aus dem die Einheit stammt
   planId?: string // id des Trainingsblocks (config.json planBlocks)
+  noCalendar?: boolean // nicht in den Google-Kalender synchronisieren
   source?: 'app' | 'claude' | 'strava'
   location?: string
   finger?: { tool?: 'hangboard' | 'crimpblock'; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
