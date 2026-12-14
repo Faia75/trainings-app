@@ -434,3 +434,14 @@ nav button { padding: 4px 8px; position: relative; }
 .goals-caret { color: var(--muted); width: 12px; }
 .goals-peek { display: flex; gap: 6px; overflow: hidden; margin-top: 6px; cursor: pointer; }
 .goals-peek span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; background: var(--card2); border-radius: 99px; padding: 3px 9px; color: var(--muted); }
+.gym-strip { display: flex; gap: 4px; margin: -2px 0 10px; } .gym-strip i { flex: 1; height: 10px; border-radius: 3px; }
+.gym-head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.gym-head b { flex: 0 0 auto; }
+.gym-strip.mini { flex: 1; margin: 0; }
+.gym-strip.mini i { height: 8px; }
+.gym-edit { margin-top: 10px; }
+.gym-color { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.gym-rank { width: 18px; color: var(--muted); font-size: .8rem; text-align: right; }
+.gym-chip { flex: 1; border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: .85rem; }
+.gym-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.gym-palette button { border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: .8rem; }

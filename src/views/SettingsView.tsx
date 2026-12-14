@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
+import { GymSettings } from './GymSettings'
 import type { Group, Session, SessionType } from '../lib/types'
 import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
 
@@ -102,6 +103,7 @@ export function SettingsView() {
         </button>
       </section>
 
+      <GymSettings key={JSON.stringify(config.gyms ?? null)} />
       <ColorSettings />
 
       <section>

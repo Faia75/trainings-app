@@ -7,7 +7,7 @@ import { go } from '../lib/router'
 import { acwr, gradeValue } from '../lib/stats'
 import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recentLabel, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
-import { colorRank } from '../lib/climbing'
+import { colorRank, gymOf } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
 import type { ClimbType, Session, SessionType } from '../lib/types'
 import { CLIMB_TABS, SectionNav } from '../components/SectionNav'
@@ -176,6 +176,7 @@ function FingerTab({ list }: { list: Session[] }) {
 }
 
 function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; period: Period }) {
+  const { config } = useStore()
   const since = addDays(today(), 1 - RECENT_DAYS[period])
   const recent = list.filter((s) => s.date >= since && s.status === 'done')
   const problems = recent.flatMap((s) => s.problems ?? [])
@@ -184,7 +185,8 @@ function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; 
   const byGrade = new Map<string, number>()
   for (const p of sent.filter((p) => !p.color && p.grade)) byGrade.set(p.grade, (byGrade.get(p.grade) ?? 0) + 1)
   const best = [...byGrade.keys()].sort((a, b) => gradeValue(b) - gradeValue(a))[0]
-  const bestColor = [...sent].filter((p) => p.color).sort((a, b) => colorRank(b.color) - colorRank(a.color))[0]?.color
+  const bestP = [...sent].filter((p) => p.color).sort((a, b) => colorRank(b.color, gymOf(config, b.gym)) - colorRank(a.color, gymOf(config, a.gym)))[0]
+  const bestColor = bestP ? `${bestP.color}${(config.gyms?.length ?? 0) > 1 ? ` (${gymOf(config, bestP.gym).name})` : ''}` : undefined
   return (
     <>
       <div className="actions">

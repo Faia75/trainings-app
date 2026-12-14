@@ -38,7 +38,8 @@ export type ClimbResult = 'flash' | 'top' | 'project' | 'onsight' | 'redpoint'
 
 export interface Problem {
   grade: string // Fb/französisch, z.B. "7a" (bei Hallenfarbe optional: eigene Einschätzung)
-  color?: string // Hallenfarbe, z.B. "rot" (siehe GYM_COLORS)
+  color?: string // Hallenfarbe, z.B. "rot" (siehe PALETTE)
+  gym?: string // id der Halle (config.json gyms), deren Farbcode gilt; ohne = erste Halle (Elys)
   name?: string
   attempts?: number
   sent: boolean
@@ -182,7 +183,15 @@ export interface AppConfig {
   hangRoutines?: HangRoutine[]
   crimpRoutines?: HangRoutine[] // Crimpblock-Routinen (gleiches Format)
   planBlocks?: PlanBlock[]
+  gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
+}
+
+/** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */
+export interface Gym {
+  id: string
+  name: string
+  colors: string[]
 }
 
 /** Langzeitziel (Reiter Planung). */

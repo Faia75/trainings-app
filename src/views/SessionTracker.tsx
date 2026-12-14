@@ -3,7 +3,10 @@ import { SteepSketch } from '../components/Steepness'
 import { typeInfo } from '../lib/categories'
 import {
   GRADES,
-  GYM_COLORS,
+  colorRank,
+  gymColors,
+  gymOf,
+  gymsOf,
   RESULT_INFO,
   STEEPNESS,
   STYLE_TAGS,
@@ -29,6 +32,7 @@ interface Live {
   type: LiveType
   startedAt: number
   location?: string
+  gymId?: string // Halle mit Farbcode (nur Bouldern)
   board?: { name: string; angle?: number }
   problems: Problem[]
   mode: Mode
@@ -47,7 +51,7 @@ const load = (): Live | null => {
     return null
   }
 }
-const prefs = (): { location?: string; board?: { name: string; angle?: number }; mode?: Partial<Record<LiveType, Mode>> } => {
+const prefs = (): { location?: string; gymId?: string; board?: { name: string; angle?: number }; mode?: Partial<Record<LiveType, Mode>> } => {
   try {
     return JSON.parse(localStorage.getItem(PREFS) ?? '{}')
   } catch {
@@ -98,15 +102,20 @@ function Setup({
   const [campusLive, setCampusLive] = useState(() => !!localStorage.getItem('ta-live-campus'))
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
+  const { config } = useStore()
+  const gyms = gymsOf(config)
   const [location, setLocation] = useState(p.location ?? '')
+  const [gymId, setGymId] = useState<string>(p.gymId ?? gyms[0].id)
   const [board, setBoard] = useState<{ name: string; angle?: number }>(p.board ?? { name: 'Tension Board', angle: 40 })
   const start = () => {
     const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
-    localStorage.setItem(PREFS, JSON.stringify({ ...p, location, board: type === 'board' ? board : p.board }))
+    const gym = type === 'boulder' ? gyms.find((g) => g.id === gymId) : undefined
+    localStorage.setItem(PREFS, JSON.stringify({ ...p, location, gymId: gym?.id ?? p.gymId, board: type === 'board' ? board : p.board }))
     onStart({
       type,
       startedAt: Date.now(),
-      location: location || undefined,
+      location: gym ? gym.name : location || undefined,
+      gymId: gym?.id,
       board: type === 'board' ? board : undefined,
       problems: [],
       mode,
@@ -163,10 +172,27 @@ function Setup({
             ))}
           </div>
         </>
+      ) : type === 'boulder' ? (
+        <>
+          <div className="trk-label">Halle (Farbcode)</div>
+          <div className="trk-chips wrap">
+            {gyms.map((g) => (
+              <button key={g.id} className={gymId === g.id ? 'on' : ''} onClick={() => setGymId(g.id)}>
+                {g.name}
+              </button>
+            ))}
+            <button onClick={() => go('einstellungen')}>＋ Halle</button>
+          </div>
+          <div className="gym-strip">
+            {gymColors(gymOf(config, gymId)).map((c) => (
+              <i key={c.key} style={{ background: c.hex, outline: c.key === 'schwarz' ? '1px solid #475569' : undefined }} title={c.key} />
+            ))}
+          </div>
+        </>
       ) : (
         <label>
           Ort / Halle (optional)
-          <input value={location} placeholder="z.B. Boulderhalle" onChange={(e) => setLocation(e.target.value)} />
+          <input value={location} placeholder="z.B. Kletterhalle" onChange={(e) => setLocation(e.target.value)} />
         </label>
       )}
       <button className="trk-save" onClick={start} disabled={!!live}>
@@ -209,6 +235,8 @@ function useClock(startedAt: number) {
 
 function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void; onBack: () => void }) {
   const clock = useClock(live.startedAt)
+  const { config } = useStore()
+  const gym = gymOf(config, live.gymId)
   const [edit, setEdit] = useState<number | null>(null)
   const [showMore, setShowMore] = useState(false)
   const d = live.draft
@@ -228,6 +256,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     if (!x.name) delete x.name
     if (!x.style) delete x.style
     if (live.mode === 'grade') delete x.color
+    if (x.color && live.gymId) x.gym = live.gymId
     return x
   }
   const save = () => {
@@ -281,7 +310,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
       {live.mode === 'color' ? (
         <>
           <div className="trk-colors">
-            {GYM_COLORS.map((c) => (
+            {gymColors(gym).map((c) => (
               <button key={c.key} className={d.color === c.key ? 'sel' : ''} style={{ background: c.hex, color: c.ink }} onClick={() => setDraft({ color: c.key })}>
                 {c.key}
               </button>
@@ -521,8 +550,17 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
 
 /** Gradpyramide (Farben bzw. Grade) und Steilheitsverteilung einer Liste von Problemen. */
 export function SessionSummary({ problems, onlySent = true }: { problems: Problem[]; onlySent?: boolean }) {
+  const { config } = useStore()
   const list = onlySent ? problems.filter((p) => p.sent) : problems
-  const byColor = GYM_COLORS.map((c) => ({ c, n: list.filter((p) => p.color === c.key).length })).filter((x) => x.n).reverse()
+  // Farben je Halle, schwerste zuerst; bei mehreren Hallen mit Hallenname
+  const gymIds = [...new Set(list.filter((p) => p.color).map((p) => gymOf(config, p.gym).id))]
+  const byColor = gymIds.flatMap((gid) => {
+    const g = gymOf(config, gid)
+    return gymColors(g)
+      .map((c) => ({ c, g, n: list.filter((p) => p.color === c.key && gymOf(config, p.gym).id === gid).length }))
+      .filter((x) => x.n)
+      .sort((a, b) => colorRank(b.c.key, g) - colorRank(a.c.key, g))
+  })
   const byGrade = GRADES.map((g) => ({ g, n: list.filter((p) => !p.color && p.grade === g).length })).filter((x) => x.n).reverse()
   const max = Math.max(1, ...byColor.map((x) => x.n), ...byGrade.map((x) => x.n))
   const steep = STEEPNESS.map((s) => ({ s, n: problems.filter((p) => p.steepness === s.key).length }))
@@ -532,9 +570,9 @@ export function SessionSummary({ problems, onlySent = true }: { problems: Proble
   return (
     <>
       {(byColor.length > 0 || byGrade.length > 0) && <div className="trk-label">Pyramide ({onlySent ? 'geschafft' : 'alle'})</div>}
-      {byColor.map(({ c, n }) => (
-        <div key={c.key} className="pyr-row">
-          <span className="grade">{c.key}</span>
+      {byColor.map(({ c, g, n }) => (
+        <div key={g.id + c.key} className="pyr-row">
+          <span className="grade">{gymIds.length > 1 ? `${c.key} · ${g.name}` : c.key}</span>
           <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: c.hex, color: c.ink, outline: c.key === 'schwarz' ? '1px solid #475569' : undefined }}>
             {n}
           </div>

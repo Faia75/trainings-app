@@ -1,18 +1,43 @@
 // Konstanten und Helfer für Boulder-/Routen-Erfassung.
-import type { ClimbResult, ClimbType, Problem, Steepness } from './types'
+import type { AppConfig, ClimbResult, ClimbType, Gym, Problem, Steepness } from './types'
 
-/** Farben der Boulderhalle, von leicht nach schwer. */
-export const GYM_COLORS: { key: string; hex: string; ink: string }[] = [
-  { key: 'grün', hex: '#22c55e', ink: '#05230f' },
-  { key: 'blau', hex: '#3b82f6', ink: '#fff' },
-  { key: 'gelb', hex: '#facc15', ink: '#2b2200' },
-  { key: 'rot', hex: '#ef4444', ink: '#fff' },
+export interface GymColor {
+  key: string
+  hex: string
+  ink: string
+}
+/** Alle Griff-Farben, die eine Halle verwenden kann. */
+export const PALETTE: GymColor[] = [
   { key: 'weiss', hex: '#f8fafc', ink: '#111' },
-  { key: 'schwarz', hex: '#111827', ink: '#fff' },
+  { key: 'gelb', hex: '#facc15', ink: '#2b2200' },
+  { key: 'orange', hex: '#f97316', ink: '#2a1000' },
+  { key: 'grün', hex: '#22c55e', ink: '#05230f' },
+  { key: 'mint', hex: '#6ee7b7', ink: '#022c22' },
+  { key: 'türkis', hex: '#14b8a6', ink: '#022c22' },
+  { key: 'blau', hex: '#3b82f6', ink: '#fff' },
+  { key: 'hellblau', hex: '#7dd3fc', ink: '#082f49' },
+  { key: 'violett', hex: '#8b5cf6', ink: '#fff' },
   { key: 'pink', hex: '#f472b6', ink: '#2a0717' },
+  { key: 'rot', hex: '#ef4444', ink: '#fff' },
+  { key: 'braun', hex: '#92400e', ink: '#fff' },
+  { key: 'grau', hex: '#9ca3af', ink: '#111' },
+  { key: 'schwarz', hex: '#111827', ink: '#fff' },
 ]
-export const colorInfo = (key?: string) => GYM_COLORS.find((c) => c.key === key)
-export const colorRank = (key?: string) => GYM_COLORS.findIndex((c) => c.key === key)
+export const colorInfo = (key?: string) => PALETTE.find((c) => c.key === key)
+
+/** Standard: Farbcode des Elys (leicht -> schwer). */
+export const DEFAULT_GYMS: Gym[] = [{ id: 'elys', name: 'Elys', colors: ['grün', 'blau', 'gelb', 'rot', 'weiss', 'schwarz', 'pink'] }]
+export const gymsOf = (c: AppConfig): Gym[] => (c.gyms?.length ? c.gyms : DEFAULT_GYMS)
+export const gymOf = (c: AppConfig, id?: string): Gym => gymsOf(c).find((g) => g.id === id) ?? gymsOf(c)[0]
+/** Farben einer Halle in ihrer Reihenfolge (leicht -> schwer). */
+export const gymColors = (g: Gym): GymColor[] => g.colors.map((k) => colorInfo(k)).filter((x): x is GymColor => !!x)
+/** Schwierigkeit 0..1 innerhalb der Halle (für Vergleiche über Hallen hinweg). */
+export const colorRank = (key: string | undefined, g: Gym) => {
+  const i = g.colors.indexOf(key ?? '')
+  return i < 0 ? -1 : i / Math.max(1, g.colors.length - 1)
+}
+/** Rückwärtskompatibel: Elys-Farben. */
+export const GYM_COLORS = gymColors(DEFAULT_GYMS[0])
 
 export const GRADES = ['4a', '4b', '4c', '5a', '5a+', '5b', '5b+', '5c', '5c+', '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b', '8b+', '8c']
 
