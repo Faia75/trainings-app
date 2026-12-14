@@ -66,7 +66,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'jackknife', name: 'Klappmesser', cat: 'core', strava: 'V_UP', cue: 'Arme und Beine gestreckt gleichzeitig zusammenführen.' },
   { id: 'side-plank-r', name: 'Seitstütz rechts', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', cue: 'Auf dem rechten Unterarm, Körper gerade, Hüfte hoch.' },
   { id: 'side-plank-l', name: 'Seitstütz links', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', mirror: true, cue: 'Auf dem linken Unterarm, Körper gerade, Hüfte hoch.' },
-  { id: 'l-sit', name: 'L-Sitz', cat: 'core', strava: 'CORE_GENERIC', cue: 'Schultern runter, Beine gestreckt hoch. Leichter: Knie anwinkeln.' },
+  { id: 'l-sit', name: 'L-Sitz hängend', cat: 'core', strava: 'HANGING_LEG_RAISE', cue: 'An der Stange hängen, Schultern aktiv, Beine gestreckt waagrecht halten. Leichter: Knie anwinkeln.' },
   { id: 'core-pushup', name: 'Liegestütz', cat: 'core', strava: 'PUSH_UP_GENERIC', sketch: 'pushup', cue: 'Körper als Brett, sauber und zügig.' },
   { id: 'toes-to-bar', name: 'Toes to Bar', cat: 'core', strava: 'TOES_TO_BAR', cue: 'Ohne Schwung, Füsse zur Stange, kontrolliert ablassen.' },
   { id: 'swimmer', name: 'Schwimmer', cat: 'core', strava: 'SUPERMAN', cue: 'Bauchlage, Arme und Beine gegengleich flattern, Blick zum Boden.' },
