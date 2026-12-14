@@ -570,3 +570,26 @@ nav button { padding: 4px 8px; position: relative; }
 .plan-card li > span { margin-right: 6px; }
 .plan-card li .btn.small { margin-top: 2px; }
 .plan-timer { background: #0e7490; }
+
+/* Fortschritt in durchgeplanten Workouts */
+.wo-prog { margin: 6px 0 10px; }
+.wo-prog-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.wo-prog-head span { color: var(--muted); font-size: 13px; }
+.wo-prog-bar { display: flex; gap: 3px; margin-top: 6px; }
+.wo-prog-bar span { flex: 1; height: 8px; border-radius: 4px; background: var(--border, #334155); overflow: hidden; position: relative; }
+.wo-prog-bar span i { position: absolute; inset: 0 auto 0 0; background: #22c55e; }
+.wo-prog-bar span.done { background: #22c55e; }
+.wo-prog-bar span.cur { outline: 2px solid #f59e0b; outline-offset: 1px; }
+.wo-prog.dark { color: #fff; }
+.wo-prog.dark .wo-prog-head span { color: rgba(255,255,255,.8); }
+.wo-prog.dark .wo-prog-bar span { background: rgba(255,255,255,.25); }
+.wo-prog.dark .wo-prog-bar span i, .wo-prog.dark .wo-prog-bar span.done { background: #fff; }
+.wo-prog.dark .wo-prog-bar span.cur { outline-color: #fff; }
+.wo-next { display: block; font-size: 13px; opacity: .85; margin-top: 4px; }
+.campus-item.is-next { opacity: .92; border: 1px dashed var(--muted); }
+.campus-item .next-tag { color: #f59e0b; font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; }
+.str-item.cur { outline: 2px solid #f59e0b; }
+.str-item.done-all { opacity: .6; }
+.rest-bar .rest-next { flex-basis: 100%; font-size: 13px; opacity: .9; }
+.rest-bar { flex-wrap: wrap; }
+.rest-bar .rest-next b { font-size: inherit; flex: none; }

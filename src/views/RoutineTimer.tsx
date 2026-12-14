@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
+import { WorkoutProgress } from '../components/WorkoutProgress'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
@@ -210,6 +211,8 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
   const progress = step.sec ? 1 - left / step.sec : 1
   const nextSide = step.kind === 'side' ? 'L' : step.kind !== 'work' && perSide ? 'R' : undefined
   const itemNo = (step.item ?? 0) + 1
+  const afterIdx = step.kind === 'work' ? steps.slice(idx + 1).find((t) => t.item !== undefined && t.item !== step.item)?.item : undefined
+  const after = afterIdx !== undefined ? r.items[afterIdx] : undefined
 
   return (
     <div className="hang-run routine-run" style={{ background: bg }}>
@@ -219,6 +222,7 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
           {itemNo}/{r.items.length}
         </span>
       </div>
+      <WorkoutProgress dark items={r.items.map((x, i) => ({ label: itemName(x), total: 1, done: i < (step.item ?? 0) ? 1 : 0 }))} current={step.item ?? 0} />
       <div className="hang-phase">{step.kind === 'work' ? (r.kind === 'core' ? 'Los' : 'Halten / bewegen') : ph.label}</div>
       {item && (
         <div className="routine-ex">
@@ -229,6 +233,7 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
           </b>
           {(step.side || nextSide) && <span className="routine-side">{(step.side ?? nextSide) === 'R' ? 'RECHTS' : 'LINKS'}</span>}
           {def && <span className="routine-cue">{def.cue}</span>}
+          {after && <span className="wo-next">Danach: {itemName(after)}</span>}
         </div>
       )}
       <div className="hang-sec routine-sec">{secLeft}</div>

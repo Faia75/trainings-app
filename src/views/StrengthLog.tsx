@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CORE_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { WorkoutProgress } from '../components/WorkoutProgress'
 import { SketchStrip } from './RoutineView'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
@@ -79,6 +80,14 @@ export function StrengthLog() {
     }
   })
 
+  // Nach der letzten Serie einer Übung zur nächsten scrollen
+  const curKey = live ? live.items.findIndex((x) => x.sets.some((st) => !st.done)) : -1
+  const prevCur = useRef(curKey)
+  useEffect(() => {
+    if (curKey > prevCur.current) document.querySelector('.str-item.cur')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    prevCur.current = curKey
+  }, [curKey])
+
   if (!live) {
     const prev = lastItems(sessions)
     return (
@@ -109,6 +118,11 @@ export function StrengthLog() {
     setLive({ ...live, items: live.items.map((x, j) => (j === i ? { ...item, sets } : x)), restUntil: nowDone ? Date.now() + live.restSec * 1000 : live.restUntil })
   }
   const mins = Math.max(1, Math.round((now - live.startedAt) / 60000))
+  // Aktuelle Übung = erste mit offenem Satz; aktueller Satz = erster offener Satz darin
+  const curIdx = live.items.findIndex((x) => x.sets.some((s) => !s.done))
+  const cur = curIdx >= 0 ? live.items[curIdx] : undefined
+  const curSet = cur ? cur.sets.findIndex((s) => !s.done) : -1
+  const nameOf = (x: LiveItem) => x.name ?? exDef(x.ex)?.name ?? x.ex
 
   if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} plan={live.planId ? get(live.planId) : undefined} />
 
@@ -119,10 +133,17 @@ export function StrengthLog() {
         <span className="trk-clock">{fmtDuration(mins)}</span>
       </div>
       {live.planId && get(live.planId)?.notes && <p className="plan-rules">{get(live.planId)!.notes}</p>}
+      {live.items.length > 0 && (
+        <WorkoutProgress
+          items={live.items.map((x) => ({ label: nameOf(x), total: x.sets.length, done: x.sets.filter((s) => s.done).length }))}
+          current={curIdx >= 0 ? curIdx : live.items.length}
+        />
+      )}
       {live.items.map((it, i) => {
         const d = exDef(it.ex)
+        const allDone = it.sets.length > 0 && it.sets.every((s) => s.done)
         return (
-          <div key={i} className="card str-item">
+          <div key={i} className={`card str-item ${i === curIdx ? 'cur' : ''} ${allDone ? 'done-all' : ''}`}>
             <div className="str-head">
               {d && <Sketch {...sketchOf(d)} size={64} />}
               <span>
@@ -208,6 +229,13 @@ export function StrengthLog() {
           <b>{`${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`}</b>
           <button onClick={() => setLive({ ...live, restUntil: (live.restUntil ?? 0) + 30000 })}>+30 s</button>
           <button onClick={() => setLive({ ...live, restUntil: undefined })}>⏭</button>
+          {cur && (
+            <span className="rest-next">
+              Als Nächstes: <b>{nameOf(cur)}</b> · Satz {curSet + 1}/{cur.sets.length}
+              {cur.sets[curSet]?.kg ? ` · ${cur.sets[curSet].kg} kg` : ''}
+              {cur.sets[curSet]?.reps ? ` × ${cur.sets[curSet].reps}` : ''}
+            </span>
+          )}
         </div>
       )}
       {picker && (

@@ -3,6 +3,7 @@ import { fmtDuration } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
+import { WorkoutProgress } from '../components/WorkoutProgress'
 import type { FingerBlock, Session } from '../lib/types'
 import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 
@@ -170,6 +171,9 @@ function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: Finger
   const nextWork = steps.slice(idx + 1).find((s) => s.kind === 'work')
   const nextBlock = nextWork && nextWork.kind === 'work' ? blocks[nextWork.block] : undefined
   const progress = step.sec ? 1 - left / step.sec : 1
+  // Aktueller (bzw. in Pausen der nächste) Zug für die Fortschrittsanzeige
+  const cw = step.kind === 'work' ? step : nextWork?.kind === 'work' ? nextWork : undefined
+  const curBlock = cw ? cw.block : blocks.length
 
   return (
     <div className="hang-run" style={{ background: ph.bg }}>
@@ -179,6 +183,13 @@ function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: Finger
           {doneReps}/{totalReps} {crimp ? 'Züge' : 'Hangs'}
         </span>
       </div>
+      {blocks.length > 1 && (
+        <WorkoutProgress
+          dark
+          items={blocks.map((b, i) => ({ label: b.name, total: b.sets, done: i < curBlock ? b.sets : i === curBlock && cw ? cw.set : 0 }))}
+          current={curBlock}
+        />
+      )}
       <div className="hang-phase">{step.kind === 'rest' && kind === 'long' && step.label.startsWith('Pause vor') ? 'Blockpause' : step.kind === 'work' && crimp ? 'Ziehen' : ph.label}</div>
       {step.kind === 'work' && step.hand !== 'both' && <div className={`hang-hand ${step.hand}`}>{step.hand === 'left' ? '◀ LINKS' : 'RECHTS ▶'}</div>}
       {step.kind !== 'work' && nextWork?.kind === 'work' && nextWork.hand !== 'both' && (
@@ -202,7 +213,7 @@ function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: Finger
           <span>Als Nächstes</span>
           <b>{nextBlock.name}</b>
           <span>
-            {handLabel(nextWork.hand)} · {nextBlock.grip}
+            Satz {nextWork.set + 1}/{nextBlock.sets} · Wdh. {nextWork.rep + 1}/{nextBlock.reps} · {handLabel(nextWork.hand)} · {nextBlock.grip}
             {nextBlock.edgeMm ? ` ${nextBlock.edgeMm} mm` : ''}
           </span>
           <span className="hang-kg">{loadLabel(nextBlock, nextWork.hand)}</span>

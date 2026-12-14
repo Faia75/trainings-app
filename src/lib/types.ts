@@ -127,7 +127,7 @@ export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
 export interface CampusEntry {
   seq: number[] // Sprossen, z.B. [1, 4, 7]
   style: CampusStyle
-  lead?: 'L' | 'R' // Starthand
+  lead?: 'L' | 'R' // Hand, die zuerst weitergreift (beide starten auf der ersten Sprosse)
   reps: number
   ok: boolean // sauber geschafft
   rung?: string // Sprossenart: Henkel, 20 mm, Sloper …

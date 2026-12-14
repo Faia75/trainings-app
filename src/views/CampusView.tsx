@@ -4,6 +4,7 @@ import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { CampusEntry, CampusItem, CampusRoutine, CampusStyle, Session } from '../lib/types'
+import { WorkoutProgress } from '../components/WorkoutProgress'
 
 // Campusboard: frei erfassen oder gespeicherte Routinen Satz für Satz mit Pausentimer durchgehen.
 
@@ -225,18 +226,21 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
         </div>
       )}
 
-      {r && it && !live.restUntil && (
-        <div className="campus-item">
-          <span className="muted">
-            Übung {live.item + 1}/{r.items.length} · Satz {live.set + 1}/{it.sets}
-          </span>
+      {r && (
+        <WorkoutProgress
+          items={r.items.map((x, i) => ({ label: x.seq.join('-'), total: x.sets, done: i < live.item ? x.sets : i === live.item ? live.set : 0 }))}
+          current={live.item}
+        />
+      )}
+      {r && it && (
+        <div className={`campus-item ${live.restUntil ? 'is-next' : ''}`}>
+          {live.restUntil && <span className="next-tag">Als Nächstes</span>}
           <b className="campus-seq">{it.seq.join(' → ')}</b>
           <span>
             {it.rung ? `${it.rung} · ` : ''}
-            {styleLabel(it.style)} · {it.reps}× · Start <b>{leadFor(it, live.set) === 'L' ? 'links' : 'rechts'}</b>
+            {styleLabel(it.style)} · {it.reps}× · <b>{leadFor(it, live.set) === 'L' ? 'links' : 'rechts'} greift zuerst</b>
             {it.note ? ` · ${it.note}` : ''}
           </span>
-          <CampusBoard seq={it.seq} lead={leadFor(it, live.set)} style={it.style} rung={it.rung} />
           <div className="trk-results" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <button style={{ background: '#22c55e', color: '#05230f' }} onClick={() => logRoutineSet(true)}>
               ✓ Geschafft
@@ -245,6 +249,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
               ✗ Nicht sauber
             </button>
           </div>
+          <CampusBoard seq={it.seq} lead={leadFor(it, live.set)} style={it.style} rung={it.rung} />
           <button className="btn small" onClick={skipItem}>
             Übung überspringen ⏭
           </button>
@@ -266,7 +271,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
               </button>
             ))}
           </div>
-          <div className="trk-label">Sprossen antippen (Reihenfolge) · Blau = links, Rot = rechts</div>
+          <div className="trk-label">Sprossen antippen (Reihenfolge, erste = Start beider Hände) · Blau = links, Rot = rechts</div>
           <CampusBoard seq={d.seq} lead={d.lead} style={d.style} onTap={(n) => setDraft({ seq: [...d.seq, n] })} rung={d.rung} />
           <div className="campus-seqbar">
             <b>{d.seq.length ? d.seq.join(' → ') : '–'}</b>
@@ -294,10 +299,10 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
           </div>
           <div className="seg">
             <button className={d.lead === 'L' ? 'on' : ''} onClick={() => setDraft({ lead: 'L' })}>
-              Start links
+              Links zuerst
             </button>
             <button className={d.lead === 'R' ? 'on' : ''} onClick={() => setDraft({ lead: 'R' })}>
-              Start rechts
+              Rechts zuerst
             </button>
           </div>
           <div className="trk-att">
@@ -350,19 +355,22 @@ function marksFor(seq: number[], lead: 'L' | 'R', style: CampusStyle): Mark[] {
       { rung: r, hand: 'L' as const, n: i + 1 },
       { rung: r, hand: 'R' as const, n: i + 1 },
     ])
-  if (style === 'bump')
-    // Führhand bumpt Sprosse für Sprosse, andere Hand bleibt auf der Startsprosse
-    return [{ rung: seq[0], hand: other, n: 1 }, ...seq.map((r, i) => ({ rung: r, hand: lead, n: i + 1 }))]
-  if (style === 'max')
-    // Start gematcht auf der ersten Sprosse, Führhand greift so weit wie möglich
-    return [{ rung: seq[0], hand: other, n: 1 }, ...seq.map((r, i) => ({ rung: r, hand: lead, n: i + 1 }))]
-  return seq.map((r, i) => ({ rung: r, hand: i % 2 === 0 ? lead : other, n: i + 1 }))
+  // Start: beide Hände auf der ersten Sprosse (n = 0). lead = Hand, die zuerst weitergreift.
+  const start: Mark[] = [
+    { rung: seq[0], hand: 'L', n: 0 },
+    { rung: seq[0], hand: 'R', n: 0 },
+  ]
+  if (style === 'bump' || style === 'max')
+    // Bumps: Führhand bumpt Sprosse für Sprosse. Max-Reach: Führhand greift so weit wie möglich. Andere Hand bleibt.
+    return [...start, ...seq.slice(1).map((r, i) => ({ rung: r, hand: lead, n: i + 1 }))]
+  // Ladder: abwechselnd, die Führhand greift zuerst weiter
+  return [...start, ...seq.slice(1).map((r, i) => ({ rung: r, hand: i % 2 === 0 ? lead : other, n: i + 1 }))]
 }
 
 const STYLE_HINT: Record<CampusStyle, string> = {
-  ladder: 'Ladder: Hände abwechselnd, jede Sprosse nur einmal greifen',
+  ladder: 'Ladder: beide Hände starten auf der ersten Sprosse, dann abwechselnd weitergreifen (1R = erster Zug rechts)',
   double: 'Doubles: beide Hände gleichzeitig von Sprosse zu Sprosse (dynamisch)',
-  bump: 'Bumps: Führhand bumpt Sprosse für Sprosse, die andere Hand bleibt',
+  bump: 'Bumps: gematcht starten, die Führhand bumpt Sprosse für Sprosse, die andere Hand bleibt',
   max: 'Max-Reach: gematcht starten, Führhand greift maximal weit',
   other: 'Freie Sequenz',
 }
@@ -443,8 +451,7 @@ function CampusBoard({
           <g key={i} pointerEvents="none">
             <circle cx={hx(m.hand)} cy={y(m.rung)} r="12" fill={m.hand === 'L' ? '#3b82f6' : '#ef4444'} stroke="#fff" strokeWidth="2" />
             <text x={hx(m.hand)} y={y(m.rung) + 4} textAnchor="middle" className="cb-hand">
-              {m.n}
-              {m.hand}
+              {m.n ? `${m.n}${m.hand}` : m.hand}
             </text>
           </g>
         ))}
@@ -461,7 +468,7 @@ export function CampusRow({ e, onAgain, onDelete }: { e: CampusEntry; onAgain?: 
       <span className="trk-row-main">
         <b>{e.seq.join('-')}</b>
         <span className="sub">
-          {[e.rung, styleLabel(e.style), `${e.reps}×`, `Start ${e.lead === 'L' ? 'links' : 'rechts'}`].filter(Boolean).join(' · ')}
+          {[e.rung, styleLabel(e.style), `${e.reps}×`, `${e.lead === 'L' ? 'links' : 'rechts'} zuerst`].filter(Boolean).join(' · ')}
           {e.note ? ` · ${e.note}` : ''}
         </span>
       </span>
@@ -658,7 +665,7 @@ function RoutineEditor({ routine }: { routine?: CampusRoutine }) {
               </select>
             </label>
             <label>
-              Starthand
+              Greift zuerst weiter
               <select value={it.lead} onChange={(e) => upd(i, { lead: e.target.value as CampusItem['lead'] })}>
                 <option value="alt">Abwechselnd</option>
                 <option value="R">Rechts</option>
