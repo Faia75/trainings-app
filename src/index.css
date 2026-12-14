@@ -430,3 +430,7 @@ nav button { padding: 4px 8px; position: relative; }
 .goal-form { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; }
 .goal-toggle { background: none; border: 0; color: var(--muted); font-size: .8rem; padding: 6px 0 0; }
 .goal-labels { font-size: .75rem; color: var(--muted); margin-bottom: -4px; }
+.goals-toggle { display: flex; align-items: baseline; gap: 6px; background: none; border: 0; color: var(--text); padding: 0; text-align: left; flex: 1; }
+.goals-caret { color: var(--muted); width: 12px; }
+.goals-peek { display: flex; gap: 6px; overflow: hidden; margin-top: 6px; cursor: pointer; }
+.goals-peek span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; background: var(--card2); border-radius: 99px; padding: 3px 9px; color: var(--muted); }

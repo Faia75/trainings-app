@@ -544,6 +544,12 @@ function GoalsCard({ filter }: { filter: Filter }) {
   const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
   const [showDone, setShowDone] = useState(false)
+  // eingeklappt merken (Standard: eingeklappt)
+  const [expanded, setExpandedRaw] = useState(() => localStorage.getItem('ta-goals-open') === '1')
+  const setExpanded = (v: boolean) => {
+    localStorage.setItem('ta-goals-open', v ? '1' : '0')
+    setExpandedRaw(v)
+  }
   const shown = goals.filter((g) => filter === 'all' || !g.area || g.area === filter)
   const active = shown.filter((g) => !g.achieved)
   const done = shown.filter((g) => g.achieved)
@@ -592,11 +598,27 @@ function GoalsCard({ filter }: { filter: Filter }) {
   return (
     <div className="card goals">
       <div className="goals-head">
-        <b>🎯 Ziele</b>
-        <button className="btn small" onClick={() => setOpen(!open)}>
+        <button className="goals-toggle" onClick={() => (setExpanded(!expanded), expanded && setOpen(false))} aria-expanded={expanded}>
+          <span className="goals-caret">{expanded ? '▾' : '▸'}</span>
+          <b>🎯 Ziele</b>
+          <span className="muted small">
+            {active.length} offen{done.length ? ` · ${done.length} erreicht` : ''}
+          </span>
+        </button>
+        <button className="btn small" onClick={() => (open ? setOpen(false) : (setOpen(true), setExpanded(true)))}>
           {open ? 'Abbrechen' : '+ Ziel'}
         </button>
       </div>
+      {!expanded && active.length > 0 && (
+        <div className="goals-peek" onClick={() => setExpanded(true)}>
+          {active.slice(0, 3).map((g) => (
+            <span key={g.id}>{g.text}</span>
+          ))}
+          {active.length > 3 && <span>+{active.length - 3}</span>}
+        </div>
+      )}
+      {expanded && (
+        <>
       {open && (
         <div className="goal-form">
           <textarea rows={2} value={text} autoFocus placeholder="z.B. 7b am Tensionboard 40°, Engadiner unter 2:30, schmerzfrei 10 km laufen" onChange={(e) => setText(e.target.value)} />
@@ -627,6 +649,8 @@ function GoalsCard({ filter }: { filter: Filter }) {
         </button>
       )}
       {showDone && done.map(row)}
+        </>
+      )}
     </div>
   )
 }
