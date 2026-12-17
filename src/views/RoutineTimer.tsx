@@ -8,6 +8,7 @@ import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { Session } from '../lib/types'
 import { addCoreToStrength } from './StrengthLog'
+import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
 
 export const fmtSec = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} min` : `${s} s`)
 
@@ -25,10 +26,14 @@ export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStr
   const { config, get } = useStore()
   const plan = planId ? get(planId) : undefined
   const routine = plan ? routineFromSession(plan) : [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
-  const [phase, setPhase] = useState<'preview' | 'run' | 'done'>('preview')
-  const [startedAt, setStartedAt] = useState(0)
-  const [endedAt, setEndedAt] = useState(0)
-  const [doneItems, setDoneItems] = useState(0)
+  const route = `routine/${id}${intoStrength ? '?kraft=1' : planId ? `?plan=${encodeURIComponent(planId)}` : ''}`
+  // Laufende Routine (z.B. nach Wechsel in den Kalender) wieder aufnehmen
+  const [saved] = useState(() => readTimer('routine', route))
+  const [phase, setPhase] = useState<'preview' | 'run' | 'done'>(saved?.phase ?? 'preview')
+  const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
+  const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number) ?? 0)
+  const [doneItems, setDoneItems] = useState((saved?.data?.doneItems as number) ?? 0)
+  const base = (sub: string) => ({ route, title: routine?.name ?? 'Routine', icon: routine?.kind === 'core' ? '💪' : '🧘', startedAt: startedAt || Date.now(), sub })
 
   if (!routine) return <div className="page"><p className="muted">Routine nicht gefunden.</p></div>
   if (phase === 'preview')
@@ -48,14 +53,19 @@ export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStr
     return (
       <Runner
         r={routine}
+        init={saved?.phase === 'run' ? saved : undefined}
+        onState={(st, sub) => writeTimer('routine', { ...base(sub), phase: 'run', ...st })}
         onEnd={(n) => {
           if (intoStrength) {
+            writeTimer('routine', null)
             addCoreToStrength(routine.id, n, Math.round((Date.now() - startedAt) / 1000))
             return go('kraft')
           }
+          const end = Date.now()
           setDoneItems(n)
-          setEndedAt(Date.now())
+          setEndedAt(end)
           setPhase('done')
+          writeTimer('routine', { ...base(`${n}/${routine.items.length} Übungen`), phase: 'done', idx: 0, endAt: end, pausedLeft: null, data: { doneItems: n, endedAt: end } })
         }}
       />
     )
@@ -162,11 +172,14 @@ function Preview({ r, own, onStart, intoStrength, plan }: { r: TimedRoutine; own
   )
 }
 
-function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => void }) {
+type RunState = Pick<LiveTimer, 'idx' | 'endAt' | 'pausedLeft'>
+
+function Runner({ r, onEnd, init, onState }: { r: TimedRoutine; onEnd: (doneItems: number) => void; init?: LiveTimer; onState: (st: RunState, sub: string) => void }) {
   const steps = useMemo(() => routineSteps(r), [r])
-  const [idx, setIdx] = useState(0)
-  const [endAt, setEndAt] = useState(() => Date.now() + steps[0].sec * 1000)
-  const [pausedLeft, setPausedLeft] = useState<number | null>(null)
+  const [first] = useState<RunState>(() => (init ? resumeState(init, (i) => steps[i]?.sec) : { idx: 0, endAt: Date.now() + steps[0].sec * 1000, pausedLeft: null }))
+  const [idx, setIdx] = useState(first.idx)
+  const [endAt, setEndAt] = useState(first.endAt)
+  const [pausedLeft, setPausedLeft] = useState<number | null>(first.pausedLeft)
   const [now, setNow] = useState(() => Date.now())
   const lastBeep = useRef(-1)
   useWakeLock(true)
@@ -179,6 +192,12 @@ function Runner({ r, onEnd }: { r: TimedRoutine; onEnd: (doneItems: number) => v
   const step = steps[idx]
   const left = pausedLeft ?? Math.max(0, (endAt - now) / 1000)
   const secLeft = Math.ceil(left)
+  const report = useRef(onState)
+  report.current = onState
+  const itemNow = (step?.item ?? 0) + 1
+  useEffect(() => {
+    report.current({ idx, endAt, pausedLeft }, `Übung ${itemNow}/${r.items.length}`)
+  }, [idx, endAt, pausedLeft, itemNow, r.items.length])
   // Übung zählt als gemacht, sobald ihr letzter Arbeitsschritt vorbei ist
   const doneItems = (i: number) => new Set(steps.slice(0, i).filter((s, j) => s.kind === 'work' && steps.slice(j + 1).every((t) => t.item !== s.item || t.kind !== 'work')).map((s) => s.item)).size
 
@@ -267,6 +286,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
     const s = buildSession(r, doneItems, startedAt, min, rpe, notes, plan)
     try {
       await save(s, plan)
+      writeTimer('routine', null)
       go(`s/${encodeURIComponent(s.id)}`)
     } catch (e) {
       setErr(String(e))
@@ -311,7 +331,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Speichern'}
       </button>
-      <button className="btn" onClick={() => go(core ? 'rumpf' : 'mobility')}>
+      <button className="btn" onClick={() => (writeTimer('routine', null), go(core ? 'rumpf' : 'mobility'))}>
         Verwerfen
       </button>
     </div>

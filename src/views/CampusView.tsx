@@ -1,3 +1,4 @@
+import { liveChanged } from '../lib/live'
 import { useEffect, useRef, useState } from 'react'
 import { fmtDuration } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
@@ -58,6 +59,7 @@ export function CampusView({ sub, id }: { sub?: string; id?: string }) {
   useEffect(() => {
     if (live) localStorage.setItem(KEY, JSON.stringify(live))
     else localStorage.removeItem(KEY)
+    liveChanged()
   }, [live])
   useWakeLock(!!live)
 
