@@ -73,6 +73,9 @@ export const EXERCISES: ExDef[] = [
   { id: 'swimmer', name: 'Schwimmer', cat: 'core', strava: 'SUPERMAN', cue: 'Bauchlage, Arme und Beine gegengleich flattern, Blick zum Boden.' },
   { id: 'mountain-climber', name: 'Mountain Climber', cat: 'core', strava: 'MOUNTAIN_CLIMBER', cue: 'Stütz, Knie abwechselnd zügig zur Brust, Hüfte tief.' },
   { id: 'plank', name: 'Unterarmstütz (Plank)', cat: 'core', strava: 'PLANK_GENERIC', cue: 'Ellbogen unter den Schultern, Bauch und Gesäss fest.' },
+  // Ersatz ohne Klimmzugstange (Reise)
+  { id: 'l-sit-floor', name: 'L-Sitz im Stütz', cat: 'core', strava: 'V_UP', cue: 'Hände neben der Hüfte auf Boden, zwei Stühlen oder Parallettes, Schultern runterdrücken, Beine gestreckt anheben. Leichter: ein Bein oder beide Knie angezogen (Tuck).' },
+  { id: 'reverse-crunch', name: 'Reverse Crunch', cat: 'core', strava: 'REVERSE_CRUNCH', cue: 'Rückenlage, Hände hinter dem Kopf festhalten. Becken einrollen, Knie bzw. Beine Richtung Kopf, langsam absenken. Schwerer: Beine gestreckt oder Dragon-Flag-Negatives.' },
   { id: 'row-crunch', name: 'Rudern', cat: 'core', strava: 'SIT_UP_GENERIC', cue: 'Sitzend zurückgelehnt, Knie anziehen und strecken, Füsse in der Luft.' },
   // Knie
   { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Langsam (3 s) seitlich absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
@@ -195,9 +198,13 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
 
 const CORE_ORDER = ['jackknife', 'side-plank-r', 'side-plank-l', 'l-sit', 'core-pushup', 'toes-to-bar', 'swimmer', 'mountain-climber', 'plank', 'row-crunch']
 
+// Reise-Variante: hängender L-Sitz und Toes to Bar durch Bodenübungen ersetzt
+const CORE_TRAVEL = CORE_ORDER.map((ex) => (ex === 'l-sit' ? 'l-sit-floor' : ex === 'toes-to-bar' ? 'reverse-crunch' : ex))
+
 export const CORE_ROUTINES: TimedRoutine[] = [
   { id: 'rumpf-short', name: 'Rumpf Short', kind: 'core', note: '10 Übungen, je 35 s Belastung und 15 s Pause.', restSec: 15, items: CORE_ORDER.map((ex) => ({ ex, sec: 35 })) },
   { id: 'rumpf-extreme', name: 'Rumpf Extreme', kind: 'core', note: '10 Übungen, je 45 s Belastung und 15 s Pause.', restSec: 15, items: CORE_ORDER.map((ex) => ({ ex, sec: 45 })) },
+  { id: 'rumpf-reise', name: 'Rumpf Reise', kind: 'core', note: 'Ohne Klimmzugstange: 10 Übungen, je 35 s Belastung und 15 s Pause. L-Sitz im Stütz und Reverse Crunch statt der Stangen-Übungen.', restSec: 15, items: CORE_TRAVEL.map((ex) => ({ ex, sec: 35 })) },
 ]
 
 // ---------- Timer-Schritte ----------
