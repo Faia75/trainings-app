@@ -174,7 +174,7 @@ function RoutineBuilder({ routine, isOwn }: { routine?: TimedRoutine; isOwn: boo
       })}
       <div className="trk-label">Übung hinzufügen</div>
       <div className="trk-chips">
-        {(['mobility', 'stretch', 'core', 'knee'] as ExCat[]).map((c) => (
+        {(['mobility', 'stretch', 'core', 'knee', 'ankle'] as ExCat[]).map((c) => (
           <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
             {EX_CAT_LABEL[c]}
           </button>
