@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fmtSec } from '../lib/dates'
 import { beep, bluetoothAvailable, useProgressor, useWakeLock, type Sample } from '../lib/progressor'
 import { go } from '../lib/router'
+import { applyTests, evaluateTests, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import { useStore } from '../lib/store'
 import type { FingerBlock, FingerResult, Session } from '../lib/types'
 
@@ -24,7 +25,7 @@ const BLOCK_REST_SEC = 120
 export function buildSteps(blocks: FingerBlock[]): Step[] {
   const steps: Step[] = []
   blocks.forEach((b, bi) => {
-    if (bi > 0) steps.push({ kind: 'rest', sec: BLOCK_REST_SEC, label: `Pause vor: ${b.name}` })
+    if (bi > 0) steps.push({ kind: 'rest', sec: b.blockRestSec ?? BLOCK_REST_SEC, label: `Pause vor: ${b.name}` })
     steps.push({ kind: 'prep', sec: PREP_SEC, label: b.name })
     const sw = b.switchSec ?? 5
     const swap = () => sw > 0 && steps.push({ kind: 'rest', sec: sw, label: SWITCH })
@@ -64,7 +65,7 @@ export function buildSteps(blocks: FingerBlock[]): Step[] {
 const handLabel = (h: string) => (h === 'left' ? 'Links' : h === 'right' ? 'Rechts' : 'Beide Hände')
 
 export function FingerTrainer({ id }: { id?: string }) {
-  const { get, save } = useStore()
+  const { get, save, config, saveConfig } = useStore()
   const stored = id ? get(id) : undefined
   // Hangboard-Routine direkt gestartet: Einheit existiert noch nicht, sie wird erst am Ende gespeichert
   const [draft] = useState<Session | undefined>(() => {
@@ -77,7 +78,11 @@ export function FingerTrainer({ id }: { id?: string }) {
     }
   })
   const session = stored ?? draft
-  const blocks = useMemo(() => session?.finger?.blocks ?? [], [session])
+  // Geplante Einheiten: Ziellasten in % von MVC/CF jetzt aus dem Profil ausrechnen
+  const blocks = useMemo(
+    () => (session?.status === 'done' ? session?.finger?.blocks ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger)),
+    [session, config.finger],
+  )
   const steps = useMemo(() => buildSteps(blocks), [blocks])
   const dev = useProgressor()
 
@@ -223,6 +228,12 @@ export function FingerTrainer({ id }: { id?: string }) {
       if (!next.durationMin) next.durationMin = Math.round(steps.reduce((a, s) => a + s.sec, 0) / 60)
       await save(next, stored)
       if (draft) localStorage.removeItem(HANG_DRAFT)
+      // Test-Blöcke (MVC/CF) automatisch ins Fingerkraft-Profil übernehmen
+      const tests = evaluateTests(blocks, next.finger!.results ?? [], session.date, session.id)
+      if (tests.length) {
+        const edge = blocks.find((b) => b.test)?.edgeMm
+        await saveConfig({ ...config, finger: applyTests(config.finger, tests, edge) })
+      }
       await dev.disconnect()
       go(`s/${encodeURIComponent(session.id)}`)
     } catch (e) {
@@ -275,6 +286,9 @@ export function FingerTrainer({ id }: { id?: string }) {
           {finished && 'Fertig! 💪'}
         </div>
         {step?.kind === 'work' && <div className="hand">{handLabel(step.hand)}</div>}
+        {step?.kind === 'work' && block?.test && (
+          <div className="hint">{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</div>
+        )}
         {step && <div className="timer">{fmtSec(Math.ceil(remaining))}</div>}
         <div className="force">
           <span className="kg">{current.toFixed(1)}</span> kg
@@ -284,7 +298,9 @@ export function FingerTrainer({ id }: { id?: string }) {
           <div className="target-bar">
             <div style={{ width: `${Math.min(100, pct / 1.5)}%` }} className={pct >= 95 ? 'ok' : ''} />
             <span className="mark" style={{ left: `${100 / 1.5}%` }} />
-            <span className="label">Ziel {target} kg</span>
+            <span className="label">
+              Ziel {target} kg{block?.pct ? ` · ${block.pct} % ${refLabel(block.pctOf)}` : ''}
+            </span>
           </div>
         ) : null}
         <canvas ref={canvas} className="live-chart" width={600} height={180} />

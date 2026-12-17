@@ -106,6 +106,8 @@ export function SettingsView() {
       <GymSettings key={JSON.stringify(config.gyms ?? null)} />
       <ColorSettings />
 
+      <FingerProfileSettings key={JSON.stringify(config.finger ?? null)} />
+
       <section>
         <h3>Tindeq Progressor</h3>
         <p className="muted">
@@ -223,6 +225,82 @@ function ColorSettings() {
       {ENDURANCE_TYPES.map(row)}
       <div className="color-group">Mobilität & Physio</div>
       {HEALTH_TYPES.map(row)}
+    </section>
+  )
+}
+
+/** Maximalkraft und Critical Force pro Hand: Grundlage für %-Ziele (wie FTP). Nach jedem Test automatisch aktualisiert. */
+function FingerProfileSettings() {
+  const { config, saveConfig } = useStore()
+  const p = config.finger ?? {}
+  const [v, setV] = useState({ mvcL: p.mvcL, mvcR: p.mvcR, cfL: p.cfL, cfR: p.cfR })
+  const [msg, setMsg] = useState('')
+  const field = (k: keyof typeof v, label: string) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        step="0.5"
+        value={v[k] ?? ''}
+        onChange={(e) => setV({ ...v, [k]: e.target.value === '' ? undefined : Number(e.target.value) })}
+      />
+    </label>
+  )
+  const store = async () => {
+    await saveConfig({ ...config, finger: { ...p, ...v, updated: new Date().toISOString().slice(0, 10) } })
+    setMsg('Gespeichert. Geplante Einheiten rechnen ihre Ziele jetzt damit.')
+  }
+  const hist = [...(p.history ?? [])].reverse().slice(0, 12)
+  const pct = (cf?: number, mvc?: number) => (cf && mvc ? ` (${Math.round((cf / mvc) * 100)} %)` : '')
+  return (
+    <section>
+      <h3>Fingerkraft (Tindeq)</h3>
+      <p className="muted">
+        Wie die FTP beim Rad: Einheiten mit Ziel in % von MVC oder CF rechnen ihre kg pro Hand daraus. Nach einem Max- oder CF-Test werden die Werte
+        automatisch übernommen{p.edgeMm ? `, Referenz ${p.edgeMm} mm Half Crimp` : ''}.
+      </p>
+      <div className="grid3">
+        {field('mvcL', 'MVC links kg')}
+        {field('mvcR', 'MVC rechts kg')}
+        <span />
+        {field('cfL', 'CF links kg')}
+        {field('cfR', 'CF rechts kg')}
+      </div>
+      <p className="muted">
+        CF/MVC: L{pct(v.cfL, v.mvcL) || ' –'} · R{pct(v.cfR, v.mvcR) || ' –'}
+        {(p.wL || p.wR) && ` · W′ L ${p.wL ?? '–'} / R ${p.wR ?? '–'} kg·s`}
+        {p.updated && ` · Stand ${p.updated}`}
+      </p>
+      <button className="btn small" onClick={store}>
+        Speichern
+      </button>
+      {msg && <p className="hint">{msg}</p>}
+      {hist.length > 0 && (
+        <table className="results">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Test</th>
+              <th>Hand</th>
+              <th>kg</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hist.map((h, i) => (
+              <tr key={i}>
+                <td>{h.date}</td>
+                <td>{h.kind === 'cf' ? 'CF' : 'MVC'}</td>
+                <td>{h.hand === 'left' ? 'L' : 'R'}</td>
+                <td>
+                  {h.kg.toFixed(1)}
+                  {h.wPrime !== undefined ? ` · W′ ${h.wPrime}` : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   )
 }

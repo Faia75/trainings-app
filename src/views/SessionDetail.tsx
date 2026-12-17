@@ -16,6 +16,7 @@ import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
 import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
+import { applyTests, evaluateTests, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import type { FingerBlock, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
 import { CampusRow } from './CampusView'
@@ -141,7 +142,7 @@ export function SessionDetail({ id }: { id: string }) {
         {s.status !== 'done' && workoutKind(s, config) && (
           <button className="btn primary start-workout" onClick={() => startWorkout(s, config)}>
             ▶ Workout starten
-            <small>{WORKOUT_HINT[workoutKind(s, config)!]}</small>
+            <small>{s.finger?.blocks.some((b) => b.mode === 'pull') ? 'Tindeq mit Live-Kraftkurve' : WORKOUT_HINT[workoutKind(s, config)!]}</small>
           </button>
         )}
         {s.status === 'planned' && (
@@ -182,6 +183,8 @@ export const blockSummary = (b: FingerBlock) =>
       ({ alternate: 'einarmig abwechselnd', left: 'links', right: 'rechts', each: 'L + R je Wdh.', eachSet: 'Satz L, dann R' } as Record<string, string>)[b.hand],
     `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
     b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
+    b.test && (b.test === 'cf' ? 'CF-Test' : 'Max-Test'),
+    b.pct && `${b.pct} % ${refLabel(b.pctOf)}`,
     b.targetKg && `Ziel ${b.targetKg} kg`,
     (b.kgL || b.kgR) && `${b.mode === 'pull' ? 'Ziel ' : ''}L ${b.kgL ?? '–'} kg / R ${b.kgR ?? '–'} kg`,
     b.addedKg ? `${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg Zusatz` : undefined,
@@ -190,11 +193,38 @@ export const blockSummary = (b: FingerBlock) =>
     .join(' · ')
 
 function FingerDetail({ s }: { s: Session }) {
+  const { config, saveConfig } = useStore()
   const f = s.finger!
+  // Geplant: Ziellasten mit dem aktuellen Profil anzeigen
+  const blocks = s.status === 'done' ? f.blocks : resolveBlocks(f.blocks, config.finger)
+  const tests = s.status === 'done' ? evaluateTests(f.blocks, f.results ?? [], s.date, s.id) : []
+  const taken = (config.finger?.history ?? []).some((h) => h.sessionId === s.id)
   return (
     <section>
       <h3>Fingerkraft-Blöcke</h3>
-      {f.blocks.map((b, i) => {
+      {tests.length > 0 && (
+        <div className="card block">
+          <strong>Testergebnis</strong>
+          {tests.map((t, i) => (
+            <span key={i} className="sub">
+              {t.kind === 'cf' ? 'Critical Force' : 'Maximalkraft'} {t.hand === 'left' ? 'links' : 'rechts'}: <b>{t.kg.toFixed(1)} kg</b>
+              {t.wPrime !== undefined && ` · W′ ${t.wPrime} kg·s`}
+              {t.kind === 'cf' && (() => {
+                const mvc = tests.find((x) => x.kind === 'mvc' && x.hand === t.hand)?.kg ?? (t.hand === 'left' ? config.finger?.mvcL : config.finger?.mvcR)
+                return mvc ? ` · ${Math.round((t.kg / mvc) * 100)} % der Maximalkraft` : ''
+              })()}
+            </span>
+          ))}
+          {taken ? (
+            <span className="sub muted">Ins Fingerkraft-Profil übernommen (Einstellungen).</span>
+          ) : (
+            <button className="btn small" onClick={() => saveConfig({ ...config, finger: applyTests(config.finger, tests, f.blocks.find((b) => b.test)?.edgeMm) })}>
+              Ins Fingerkraft-Profil übernehmen
+            </button>
+          )}
+        </div>
+      )}
+      {blocks.map((b, i) => {
         const res = (f.results ?? []).filter((r) => r.block === i)
         const peak = res.length ? Math.max(...res.map((r) => r.peakKg)) : 0
         const avg = res.length ? res.reduce((a, r) => a + r.avgKg, 0) / res.length : 0

@@ -330,7 +330,35 @@ export function FingerEditor({ blocks, onChange, tool = 'hang' }: { blocks: Fing
                 <input type="number" inputMode="numeric" value={b.switchSec ?? 5} onChange={(e) => upd(i, { switchSec: Number(e.target.value) || 0 })} />
               </label>
             )}
-            {perHand(b) ? (
+            {b.mode !== 'hang' && (
+              <>
+                <label>
+                  Test
+                  <select value={b.test ?? ''} onChange={(e) => upd(i, { test: (e.target.value || undefined) as FingerBlock['test'] })}>
+                    <option value="">–</option>
+                    <option value="mvc">Max-Test (MVC)</option>
+                    <option value="cf">CF-Test</option>
+                  </select>
+                </label>
+                <label>
+                  Ziel in % von
+                  <select value={b.pctOf ?? ''} onChange={(e) => upd(i, { pctOf: (e.target.value || undefined) as FingerBlock['pctOf'] })}>
+                    <option value="">– (fixe kg)</option>
+                    <option value="mvc">MVC</option>
+                    <option value="cf">CF</option>
+                  </select>
+                </label>
+                {b.pctOf && (
+                  <label>
+                    %
+                    <input type="number" inputMode="numeric" value={b.pct ?? ''} onChange={(e) => upd(i, { pct: num(e.target.value) })} />
+                  </label>
+                )}
+              </>
+            )}
+            {perHand(b) && b.pctOf && b.pct ? (
+              <p className="muted">kg pro Hand werden beim Start aus dem Fingerkraft-Profil berechnet.</p>
+            ) : perHand(b) ? (
               <>
                 <label>
                   {b.mode === 'lift' ? 'kg links' : 'Ziel L kg'}

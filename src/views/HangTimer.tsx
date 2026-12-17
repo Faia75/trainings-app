@@ -5,6 +5,7 @@ import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import type { FingerBlock, Session } from '../lib/types'
+import { resolveBlocks } from '../lib/fingerProfile'
 import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 
 // Hangboard-Timer ohne Messgerät: Zusatzgewicht je Block, Vollbild in Phasenfarbe, früh beenden, Ausführung bewerten.
@@ -27,7 +28,7 @@ const loadLabel = (b: FingerBlock, hand: string) => {
 }
 
 export function HangTimer({ id }: { id: string }) {
-  const { get } = useStore()
+  const { get, config } = useStore()
   const stored = get(id)
   const [draft] = useState<Session | undefined>(() => {
     if (stored) return undefined
@@ -39,7 +40,9 @@ export function HangTimer({ id }: { id: string }) {
     }
   })
   const session = stored ?? draft
-  const [blocks, setBlocks] = useState<FingerBlock[]>(() => session?.finger?.blocks.map((b) => ({ ...b })) ?? [])
+  const [blocks, setBlocks] = useState<FingerBlock[]>(() =>
+    session?.status === 'done' ? session.finger?.blocks.map((b) => ({ ...b })) ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger),
+  )
   const [phase, setPhase] = useState<'setup' | 'run' | 'done'>('setup')
   const [startedAt, setStartedAt] = useState(0)
   const [endedAt, setEndedAt] = useState(0)
