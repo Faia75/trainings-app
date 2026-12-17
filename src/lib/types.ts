@@ -86,7 +86,34 @@ export interface FingerBlock {
   kgL?: number // Crimpblock: Gewicht am Block bzw. Tindeq-Ziel für die linke Hand
   kgR?: number // … für die rechte Hand
   switchSec?: number // Pause zum Handwechsel (Standard 5 s)
+  blockRestSec?: number // Pause vor diesem Block (Standard 120 s)
+  pct?: number // Ziellast in % des Referenzwerts (pctOf) pro Hand, wird beim Start in kgL/kgR umgerechnet
+  pctOf?: 'mvc' | 'cf' // Referenz: Maximalkraft oder Critical Force aus dem Fingerkraft-Profil
+  test?: 'mvc' | 'cf' // Test-Block: Ergebnis wird nach dem Speichern ins Fingerkraft-Profil übernommen
   notes?: string
+}
+
+/** Ein Testergebnis pro Hand (Maximalkraft bzw. Critical Force). */
+export interface FingerTest {
+  date: string
+  kind: 'mvc' | 'cf'
+  hand: 'left' | 'right'
+  kg: number
+  wPrime?: number // W' in kg·s (nur CF-Test)
+  sessionId?: string
+}
+
+/** Aktuelle Referenzwerte für prozentuale Ziellasten (wie die FTP beim Radfahren). */
+export interface FingerProfile {
+  mvcL?: number
+  mvcR?: number
+  cfL?: number
+  cfR?: number
+  wL?: number // W' links (kg·s)
+  wR?: number
+  edgeMm?: number
+  updated?: string
+  history?: FingerTest[]
 }
 
 /** Messergebnis einer Wiederholung mit dem Progressor. */
@@ -192,6 +219,7 @@ export interface AppConfig {
   gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
+  finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
 }
 
 /** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */

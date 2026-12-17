@@ -11,7 +11,14 @@ export const FINGER_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
   {
     name: 'Max-Test 20 mm (einarmig)',
     blocks: [
-      { name: 'Peak-Force-Test', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'alternate', hangSec: 5, restSec: 120, reps: 6, sets: 1, setRestSec: 0, notes: '3× pro Hand, maximal ziehen, bester Wert zählt' },
+      { name: 'Peak-Force-Test', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'alternate', hangSec: 5, restSec: 120, reps: 6, sets: 1, setRestSec: 0, test: 'mvc', notes: '3× pro Hand, maximal ziehen, bester Wert zählt' },
+    ],
+  },
+  {
+    name: 'CF-Test 7/3 (einarmig)',
+    blocks: [
+      { name: 'CF-Test links', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'left', hangSec: 7, restSec: 3, reps: 24, sets: 1, setRestSec: 0, test: 'cf', notes: '24× 7 s voll ziehen / 3 s Pause. CF = Ø der letzten 6 Wdh.' },
+      { name: 'CF-Test rechts', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'right', hangSec: 7, restSec: 3, reps: 24, sets: 1, setRestSec: 0, test: 'cf', blockRestSec: 1200, notes: '24× 7 s voll ziehen / 3 s Pause' },
     ],
   },
   {
