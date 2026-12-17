@@ -1,5 +1,5 @@
 import { Sketch } from '../components/Sketch'
-import { exDef, sketchOf } from '../lib/exercises'
+import { exDef, matchExercise, sketchOf } from '../lib/exercises'
 import { startWorkout, workoutKind, type WorkoutKind } from '../lib/workout'
 
 const WORKOUT_HINT: Record<WorkoutKind, string> = {
@@ -107,7 +107,11 @@ export function SessionDetail({ id }: { id: string }) {
                 disabled={busy}
                 onChange={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
               />
-              {e.code && exDef(e.code) && <Sketch {...sketchOf(exDef(e.code)!)} size={56} />}
+              {(() => {
+                // Bibliotheks-Übung über code, sonst über den Namen (z.B. "Lateral Step-down links")
+                const d = (e.code && exDef(e.code)) || matchExercise(e.name)
+                return d && <Sketch {...sketchOf(d)} size={56} />
+              })()}
               <span>
                 <strong>{e.name}</strong>
                 <span className="sub">
