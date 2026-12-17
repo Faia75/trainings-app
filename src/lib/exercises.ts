@@ -1,6 +1,6 @@
 // Übungsbibliothek mit Skizze, Hinweis und passendem Strava-Übungstyp (für den Upload mit Muskelkarte).
 
-export type ExCat = 'mobility' | 'stretch' | 'strength' | 'core' | 'knee'
+export type ExCat = 'mobility' | 'stretch' | 'strength' | 'core' | 'knee' | 'ankle'
 
 export interface ExDef {
   id: string
@@ -22,6 +22,7 @@ export const EX_CAT_LABEL: Record<ExCat, string> = {
   strength: 'Kraft',
   core: 'Rumpf',
   knee: 'Knie',
+  ankle: 'Sprunggelenk',
 }
 
 export const EXERCISES: ExDef[] = [
@@ -76,6 +77,9 @@ export const EXERCISES: ExDef[] = [
   // Knie
   { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Langsam (3 s) seitlich absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
   { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6 },
+  // Sprunggelenk
+  { id: 'ankle-band-mob', name: 'Band-Mobilisation Sprunggelenk', cat: 'ankle', strava: 'STRETCH', cue: 'Band tief direkt über dem Fussgelenk, zieht nach hinten. Ausfallschritt, hinteres Bein lang. Knie über die Zehen nach vorn schieben, Ferse bleibt am Boden, 2 s halten.', perSide: true, sets: 3, reps: 10 },
+  { id: 'tib-raise', name: 'Tibialis Raises an der Wand', cat: 'ankle', strava: 'CALF_RAISE_GENERIC', cue: 'Rücken an der Wand, Beine gestreckt, Fersen vor der Wand. Fussspitzen hochziehen, abwechselnd Zehen gestreckt und eingezogen.', sets: 3, reps: 20 },
 ]
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
@@ -84,6 +88,8 @@ export const exDef = (id: string) => BY_ID.get(id)
 const ALIASES: [RegExp, string][] = [
   [/step.?down/i, 'step-down'],
   [/reverse.?nordic/i, 'reverse-nordic'],
+  [/tib(ialis)?.?raise/i, 'tib-raise'],
+  [/band.?mob|talar|dorsalext/i, 'ankle-band-mob'],
   [/klimmz|pull.?up/i, 'weighted-pullup'],
   [/bankdr|bench/i, 'bench'],
   [/kreuzheb|deadlift/i, 'deadlift'],

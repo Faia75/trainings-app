@@ -294,7 +294,7 @@ function Picker({ onPick, onClose }: { onPick: (id: string) => void; onClose: ()
           </button>
         </div>
         <div className="trk-chips">
-          {(['strength', 'core', 'knee'] as ExCat[]).map((c) => (
+          {(['strength', 'core', 'knee', 'ankle'] as ExCat[]).map((c) => (
             <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
               {EX_CAT_LABEL[c]}
             </button>

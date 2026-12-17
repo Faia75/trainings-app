@@ -242,6 +242,27 @@ const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M26,22 A26,26 0 0,0 22,38', dash: true, accent: true }],
   },
 
+  'ankle-band-mob': {
+    h: [50, 8], n: [48, 16], p: [44, 36],
+    a1: [[54, 25], [60, 42]], a2: [[52, 26], [58, 43]],
+    l1: [[62, 47], [56, 64]], l2: [[36, 50], [26, 63]],
+    props: [
+      { k: 'rect', x: 6, y: 48, w: 3, h: 16 },
+      { k: 'line', d: 'M9,60 L56,61', accent: true },
+      { k: 'line', d: 'M66,46 L74,46 M71,43 L74,46 L71,49', dash: true, accent: true },
+    ],
+  },
+  'tib-raise': {
+    h: [36, 10], n: [36, 18], p: [37, 38],
+    a1: [[37, 28], [38, 37]], a2: [[36, 28], [37, 37]],
+    l1: [[46, 51], [55, 63]], l2: [[45, 51], [54, 64]],
+    props: [
+      { k: 'rect', x: 30, y: -2, w: 4, h: 66 },
+      { k: 'line', d: 'M55,63 L60,56', accent: true },
+      { k: 'line', d: 'M63,62 A7,7 0 0,0 63,53', dash: true, accent: true },
+    ],
+  },
+
   // ---------- Rumpf ----------
   jackknife: {
     h: [30, 36], n: [35, 42], p: [47, 60],
