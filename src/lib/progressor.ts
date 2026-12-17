@@ -18,9 +18,25 @@ export function useProgressor() {
   const [battery, setBattery] = useState<string | null>(null)
   const listeners = useRef(new Set<(s: Sample) => void>())
   const last = useRef<Sample>({ t: 0, kg: 0 })
+  const demo = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const connect = useCallback(async () => {
     setError(null)
+    // Demo ohne Gerät (zum Testen der Ansicht): localStorage ta-demo-force = "1"
+    if (localStorage.getItem('ta-demo-force') === '1') {
+      const t0 = performance.now()
+      demo.current = setInterval(() => {
+        const t = performance.now()
+        const c = ((t - t0) / 1000) % 10
+        const kg = c < 7 ? Math.min(1, c * 2) * (26 + 2 * Math.sin(c * 3)) + Math.random() : Math.random() * 0.4
+        const s = { t, kg }
+        last.current = s
+        listeners.current.forEach((fn) => fn(s))
+      }, 25)
+      setBattery('Demo')
+      setStatus('connected')
+      return
+    }
     if (!bluetoothAvailable()) {
       setError('Dieser Browser kann kein Bluetooth. Auf iPhone/iPad die App in Bluefy öffnen.')
       setStatus('error')
@@ -55,6 +71,11 @@ export function useProgressor() {
   }, [])
 
   const disconnect = useCallback(async () => {
+    if (demo.current) {
+      clearInterval(demo.current)
+      demo.current = null
+      setStatus('idle')
+    }
     const d = dev.current
     if (!d) return
     try {
@@ -81,6 +102,7 @@ export function useProgressor() {
 
   useEffect(
     () => () => {
+      if (demo.current) clearInterval(demo.current)
       const d = dev.current
       if (d) {
         d.stop().catch(() => {})

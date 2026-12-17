@@ -1,3 +1,4 @@
+import { liveChanged } from '../lib/live'
 import { useEffect, useRef, useState } from 'react'
 import { CORE_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
@@ -67,6 +68,7 @@ export function StrengthLog() {
     setLiveState(l)
     if (l) localStorage.setItem(KEY, JSON.stringify(l))
     else localStorage.removeItem(KEY)
+    liveChanged()
   }
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500)

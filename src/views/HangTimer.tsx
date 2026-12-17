@@ -7,6 +7,7 @@ import { WorkoutProgress } from '../components/WorkoutProgress'
 import type { FingerBlock, Session } from '../lib/types'
 import { resolveBlocks } from '../lib/fingerProfile'
 import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
+import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
 
 // Hangboard-Timer ohne Messgerät: Zusatzgewicht je Block, Vollbild in Phasenfarbe, früh beenden, Ausführung bewerten.
 
@@ -40,13 +41,26 @@ export function HangTimer({ id }: { id: string }) {
     }
   })
   const session = stored ?? draft
+  const route = `hangtimer/${id}`
+  // Laufendes Training (z.B. nach Wechsel in den Kalender) wieder aufnehmen
+  const [saved] = useState(() => readTimer('hang', route))
   const [blocks, setBlocks] = useState<FingerBlock[]>(() =>
-    session?.status === 'done' ? session.finger?.blocks.map((b) => ({ ...b })) ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger),
+    (saved?.data?.blocks as FingerBlock[] | undefined) ??
+    (session?.status === 'done' ? session.finger?.blocks.map((b) => ({ ...b })) ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger)),
   )
-  const [phase, setPhase] = useState<'setup' | 'run' | 'done'>('setup')
-  const [startedAt, setStartedAt] = useState(0)
-  const [endedAt, setEndedAt] = useState(0)
-  const [doneReps, setDoneReps] = useState(0)
+  const [phase, setPhase] = useState<'setup' | 'run' | 'done'>(saved?.phase ?? 'setup')
+  const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
+  const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number) ?? 0)
+  const [doneReps, setDoneReps] = useState((saved?.data?.doneReps as number) ?? 0)
+  const crimpTool = session?.finger?.tool === 'crimpblock' || blocks.some((b) => b.mode === 'lift')
+  const base = (): Omit<LiveTimer, 'phase' | 'idx' | 'endAt' | 'pausedLeft'> => ({
+    route,
+    title: session?.title ?? 'Hangboard',
+    icon: crimpTool ? '🧱' : '✋',
+    startedAt,
+    draftId: draft?.id,
+    data: { blocks },
+  })
 
   if (!session) return <div className="page"><p className="muted">Training nicht gefunden.</p></div>
   const crimp = session.finger?.tool === 'crimpblock' || blocks.some((b) => b.mode === 'lift')
@@ -69,10 +83,14 @@ export function HangTimer({ id }: { id: string }) {
         title={session.title}
         crimp={crimp}
         blocks={blocks}
+        init={saved?.phase === 'run' ? saved : undefined}
+        onState={(st, sub) => writeTimer('hang', { ...base(), startedAt: startedAt || Date.now(), phase: 'run', ...st, sub })}
         onEnd={(reps) => {
+          const end = Date.now()
           setDoneReps(reps)
-          setEndedAt(Date.now())
+          setEndedAt(end)
           setPhase('done')
+          writeTimer('hang', { ...base(), phase: 'done', idx: 0, endAt: end, pausedLeft: null, sub: `${reps} ${crimp ? 'Züge' : 'Hangs'}`, data: { blocks, doneReps: reps, endedAt: end } })
         }}
       />
     )
@@ -126,11 +144,28 @@ function Setup({ title, blocks, setBlocks, onStart, crimp }: { title: string; bl
   )
 }
 
-function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: FingerBlock[]; onEnd: (doneReps: number) => void; crimp: boolean }) {
+type RunState = Pick<LiveTimer, 'idx' | 'endAt' | 'pausedLeft'>
+
+function Runner({
+  title,
+  blocks,
+  onEnd,
+  crimp,
+  init,
+  onState,
+}: {
+  title: string
+  blocks: FingerBlock[]
+  onEnd: (doneReps: number) => void
+  crimp: boolean
+  init?: LiveTimer
+  onState: (st: RunState, sub: string) => void
+}) {
   const steps = useMemo(() => buildSteps(blocks), [blocks])
-  const [idx, setIdx] = useState(0)
-  const [endAt, setEndAt] = useState(() => Date.now() + (steps[0]?.sec ?? 0) * 1000)
-  const [pausedLeft, setPausedLeft] = useState<number | null>(null)
+  const [first] = useState<RunState>(() => (init ? resumeState(init, (i) => steps[i]?.sec) : { idx: 0, endAt: Date.now() + (steps[0]?.sec ?? 0) * 1000, pausedLeft: null }))
+  const [idx, setIdx] = useState(first.idx)
+  const [endAt, setEndAt] = useState(first.endAt)
+  const [pausedLeft, setPausedLeft] = useState<number | null>(first.pausedLeft)
   const [now, setNow] = useState(() => Date.now())
   const lastBeep = useRef(-1)
   useWakeLock(true)
@@ -145,6 +180,12 @@ function Runner({ title, blocks, onEnd, crimp }: { title: string; blocks: Finger
   const secLeft = Math.ceil(left)
   const doneReps = steps.slice(0, idx).filter((s) => s.kind === 'work').length
   const totalReps = steps.filter((s) => s.kind === 'work').length
+  // Stand sichern, damit das Training unter "Aufzeichnen" fortgesetzt werden kann
+  const report = useRef(onState)
+  report.current = onState
+  useEffect(() => {
+    report.current({ idx, endAt, pausedLeft }, `${doneReps}/${totalReps} ${crimp ? 'Züge' : 'Hangs'}`)
+  }, [idx, endAt, pausedLeft, doneReps, totalReps, crimp])
 
   const goTo = (i: number) => {
     if (i >= steps.length) return onEnd(totalReps)
@@ -278,6 +319,7 @@ function Finish({
     try {
       await save(next, stored)
       if (isDraft) localStorage.removeItem(HANG_DRAFT)
+      writeTimer('hang', null)
       go(`s/${encodeURIComponent(next.id)}`)
     } catch (e) {
       setErr(String(e))
@@ -332,7 +374,7 @@ function Finish({
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}
       </button>
-      <button className="btn" onClick={() => (isDraft && localStorage.removeItem(HANG_DRAFT), go(crimp ? 'crimpblock' : 'hangboard'))}>
+      <button className="btn" onClick={() => (isDraft && localStorage.removeItem(HANG_DRAFT), writeTimer('hang', null), go(crimp ? 'crimpblock' : 'hangboard'))}>
         Verwerfen
       </button>
     </div>

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fmtSec } from '../lib/dates'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { beep, bluetoothAvailable, useProgressor, useWakeLock, type Sample } from '../lib/progressor'
-import { go } from '../lib/router'
+import { back, go } from '../lib/router'
+import { readTimer, resumeState, writeTimer } from '../lib/live'
+import { WorkoutProgress } from '../components/WorkoutProgress'
 import { applyTests, evaluateTests, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import { useStore } from '../lib/store'
 import type { FingerBlock, FingerResult, Session } from '../lib/types'
@@ -62,7 +63,17 @@ export function buildSteps(blocks: FingerBlock[]): Step[] {
   return steps
 }
 
-const handLabel = (h: string) => (h === 'left' ? 'Links' : h === 'right' ? 'Rechts' : 'Beide Hände')
+const handShort = (h: string) => (h === 'left' ? 'L' : h === 'right' ? 'R' : 'Max')
+/** Welche Hände ein Block nutzt (für die Spalten "Max pro Satz"). */
+const handsOf = (b: FingerBlock): ('left' | 'right' | 'both')[] =>
+  b.hand === 'both' ? ['both'] : b.hand === 'left' ? ['left'] : b.hand === 'right' ? ['right'] : ['left', 'right']
+const clock = (sec: number) => {
+  const s = Math.max(0, Math.round(sec))
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+const PHASE_NAME = { prep: 'Bereit machen', work: 'Ziehen', rest: 'Pause', long: 'Satzpause', block: 'Blockpause', switch: 'Hand wechseln' }
+const phaseOf = (st?: Step) =>
+  !st ? undefined : st.kind !== 'rest' ? st.kind : st.label === SWITCH ? 'switch' : st.label.startsWith('Pause vor') ? 'block' : st.label === 'Satzpause' ? 'long' : 'rest'
 
 export function FingerTrainer({ id }: { id?: string }) {
   const { get, save, config, saveConfig } = useStore()
@@ -86,17 +97,24 @@ export function FingerTrainer({ id }: { id?: string }) {
   const steps = useMemo(() => buildSteps(blocks), [blocks])
   const dev = useProgressor()
 
+  // Laufendes Training wieder aufnehmen (nach Wechsel in eine andere Ansicht immer pausiert, Gerät neu verbinden)
+  const route = id ? `train/${id}` : ''
+  const [saved] = useState(() => (route ? readTimer('finger', route) : null))
+  const [resumed] = useState(() => (saved ? resumeState(saved, (i) => steps[i]?.sec, true) : null))
+
   const [running, setRunning] = useState(false)
-  const [stepIdx, setStepIdx] = useState(-1) // -1 = noch nicht gestartet
-  const [remaining, setRemaining] = useState(0)
-  const [results, setResults] = useState<FingerResult[]>(session?.finger?.results ?? [])
+  const [stepIdx, setStepIdx] = useState(resumed?.idx ?? -1) // -1 = noch nicht gestartet
+  const [remaining, setRemaining] = useState(resumed?.pausedLeft ?? 0)
+  const [results, setResults] = useState<FingerResult[]>((saved?.data?.results as FingerResult[]) ?? session?.finger?.results ?? [])
+  const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
   const [saving, setSaving] = useState(false)
+  const [sureCancel, setSureCancel] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [current, setCurrent] = useState(0)
   const [repPeak, setRepPeak] = useState(0)
 
   const stepEnd = useRef(0)
-  const pausedLeft = useRef<number | null>(null)
+  const pausedLeft = useRef<number | null>(resumed?.pausedLeft ?? null)
   const workSamples = useRef<Sample[]>([])
   const history = useRef<Sample[]>([])
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -170,6 +188,22 @@ export function FingerTrainer({ id }: { id?: string }) {
     [stepIdx, steps, finishWork],
   )
 
+  // Ziel für die Grafik: im Zug das aktuelle, in Pausen schon das nächste
+  const nextWork = steps.slice(Math.max(0, stepIdx + 1)).find((s) => s.kind === 'work') as Extract<Step, { kind: 'work' }> | undefined
+  const cw = step?.kind === 'work' ? step : stepIdx < 0 ? (steps.find((s) => s.kind === 'work') as Extract<Step, { kind: 'work' }> | undefined) : nextWork
+  const block = cw ? blocks[cw.block] : undefined
+  const target = block && cw ? loadFor(block, cw.hand) : undefined
+
+  // Gesamtuhr auch in Pausen weiterzählen lassen
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!startedAt) return
+    const t = setInterval(() => tick((x) => x + 1), 1000)
+    return () => clearInterval(t)
+  }, [startedAt])
+  const repPeakRef = useRef(0)
+  repPeakRef.current = repPeak
+
   // Timer-Schleife + Live-Chart
   useEffect(() => {
     let raf = 0
@@ -186,16 +220,39 @@ export function FingerTrainer({ id }: { id?: string }) {
         if (left <= 0) enter(stepIdx + 1)
       }
       setCurrent(dev.last.current.kg)
-      draw(canvas.current, history.current, step?.kind === 'work' && blocks[step.block] ? loadFor(blocks[step.block], step.hand) : undefined)
+      draw(canvas.current, history.current, target, step?.kind === 'work', step?.kind === 'work' ? repPeakRef.current : undefined)
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [running, step, stepIdx, enter, dev.last, blocks])
+  }, [running, step, stepIdx, enter, dev.last, target])
+  // Stand sichern, damit das Training unter "Aufzeichnen" fortgesetzt oder abgebrochen werden kann
+  const doneWork = steps.slice(0, Math.max(0, stepIdx)).filter((s) => s.kind === 'work').length
+  const workSteps = steps.filter((s) => s.kind === 'work').length
+  useEffect(() => {
+    if (!route || !session || stepIdx < 0) return
+    const left = running ? Math.max(0, (stepEnd.current - performance.now()) / 1000) : pausedLeft.current ?? 0
+    writeTimer('finger', {
+      route,
+      title: session.title,
+      icon: '📈',
+      sub: finished ? `${results.length} Züge gemessen` : `${doneWork}/${workSteps} Züge`,
+      startedAt: startedAt || Date.now(),
+      phase: finished ? 'done' : 'run',
+      idx: stepIdx,
+      endAt: Date.now() + left * 1000,
+      pausedLeft: running ? null : left,
+      draftId: draft?.id,
+      data: { results },
+    })
+  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft])
 
   const start = () => {
     beep(880, 60) // Audio auf iOS per Nutzeraktion freischalten
+    // Phase, Kraft, Kurve und Sätze auf einen Blick: zur Fortschrittsleiste scrollen
+    document.querySelector('.ft .wo-prog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     if (stepIdx < 0) {
+      setStartedAt(Date.now())
       setRunning(true)
       enter(0)
     } else if (pausedLeft.current !== null) {
@@ -214,6 +271,13 @@ export function FingerTrainer({ id }: { id?: string }) {
       pausedLeft.current = steps[stepIdx + 1]?.sec ?? 0
     }
   }
+  const cancel = async () => {
+    writeTimer('finger', null)
+    if (draft) localStorage.removeItem(HANG_DRAFT)
+    await dev.disconnect()
+    if (session?.finger?.tool === 'crimpblock') go('crimpblock')
+    else back('tracker')
+  }
 
   const saveResults = async () => {
     if (!session) return
@@ -225,9 +289,10 @@ export function FingerTrainer({ id }: { id?: string }) {
         status: 'done',
         finger: { blocks, results: [...results].sort((a, b) => a.block - b.block || a.set - b.set || a.rep - b.rep) },
       }
-      if (!next.durationMin) next.durationMin = Math.round(steps.reduce((a, s) => a + s.sec, 0) / 60)
+      if (!next.durationMin) next.durationMin = Math.round((startedAt ? Date.now() - startedAt : steps.reduce((a, s) => a + s.sec * 1000, 0)) / 60000)
       await save(next, stored)
       if (draft) localStorage.removeItem(HANG_DRAFT)
+      writeTimer('finger', null)
       // Test-Blöcke (MVC/CF) automatisch ins Fingerkraft-Profil übernehmen
       const tests = evaluateTests(blocks, next.finger!.results ?? [], session.date, session.id)
       if (tests.length) {
@@ -242,19 +307,33 @@ export function FingerTrainer({ id }: { id?: string }) {
     }
   }
 
-  const block = step?.kind === 'work' ? blocks[step.block] : undefined
-  const nextWork = steps.slice(Math.max(0, stepIdx + 1)).find((s) => s.kind === 'work') as Extract<Step, { kind: 'work' }> | undefined
-  const target = block && step?.kind === 'work' ? loadFor(block, step.hand) : undefined
-  const pct = target ? Math.min(150, (current / target) * 100) : 0
-  const workSteps = steps.filter((s) => s.kind === 'work').length
-  const doneWork = steps.slice(0, Math.max(0, stepIdx)).filter((s) => s.kind === 'work').length
+  const ph = phaseOf(step)
+  const pct = target && step?.kind === 'work' ? (current / target) * 100 : 0
+  const peakPct = target && repPeak ? (repPeak / target) * 100 : 0
+  const curBlock = cw ? cw.block : finished ? blocks.length : 0
+  const leftSec = remaining + steps.slice(Math.max(0, stepIdx + 1)).reduce((a, s) => a + s.sec, 0)
+  const elapsed = startedAt ? (Date.now() - startedAt) / 1000 : 0
+  const pullSec = results.reduce((a, r) => a + r.durationSec, 0)
+  // Max pro Satz und Hand (inkl. laufender Wiederholung)
+  const setMax = (bi: number, set: number, hand: string) => {
+    let m = 0
+    for (const r of results) if (r.block === bi && r.set === set && (r.hand ?? 'both') === hand) m = Math.max(m, r.peakKg)
+    if (step?.kind === 'work' && step.block === bi && step.set === set && step.hand === hand) m = Math.max(m, repPeak)
+    return m || undefined
+  }
+  const upcoming = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i > curBlock)
+  const doneBlocks = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i < curBlock && results.some((r) => r.block === i))
 
   return (
-    <div className={`page trainer ${step?.kind ?? ''}`}>
+    <div className={`page trainer ft ${step?.kind ?? ''}`}>
+      <div className="ft-head">
+        <b>{session ? session.title : 'Freie Messung'}</b>
+        {startedAt > 0 && <span className="muted">⏱ {clock(elapsed)}</span>}
+      </div>
       <div className="device-bar">
         {dev.status === 'connected' ? (
           <>
-            <span className="dot on" /> Progressor verbunden {dev.battery && <span className="muted">· {dev.battery}</span>}
+            <span className="dot on" /> Progressor {dev.battery && <span className="muted">· {dev.battery}</span>}
             <button className="btn small" onClick={dev.tare}>
               Tara
             </button>
@@ -274,47 +353,106 @@ export function FingerTrainer({ id }: { id?: string }) {
       {!bluetoothAvailable() && (
         <p className="hint">Bluetooth geht in Safari nicht. Für Live-Messung die App in Bluefy öffnen. Der Timer funktioniert trotzdem.</p>
       )}
+      {saved && !running && stepIdx >= 0 && !finished && dev.status !== 'connected' && (
+        <p className="hint">Training fortgesetzt. Progressor neu verbinden, dann ▶ Weiter.</p>
+      )}
       {dev.error && <p className="error">{dev.error}</p>}
 
-      <div className="live">
-        <div className="phase">
-          {!step && !finished && (session ? session.title : 'Freie Messung')}
-          {step?.kind === 'prep' && `Bereit machen · ${step.label}`}
-          {step?.kind === 'rest' && step.label}
-          {step?.kind === 'work' &&
-            `${block?.name} · Satz ${step.set + 1}/${block?.sets} · Wdh. ${step.rep + 1}/${block?.reps}`}
-          {finished && 'Fertig! 💪'}
-        </div>
-        {step?.kind === 'work' && <div className="hand">{handLabel(step.hand)}</div>}
-        {step?.kind === 'work' && block?.test && (
-          <div className="hint">{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</div>
-        )}
-        {step && <div className="timer">{fmtSec(Math.ceil(remaining))}</div>}
-        <div className="force">
-          <span className="kg">{current.toFixed(1)}</span> kg
-          {step?.kind === 'work' && <span className="peak"> · Peak {repPeak.toFixed(1)}</span>}
-        </div>
-        {target ? (
-          <div className="target-bar">
-            <div style={{ width: `${Math.min(100, pct / 1.5)}%` }} className={pct >= 95 ? 'ok' : ''} />
-            <span className="mark" style={{ left: `${100 / 1.5}%` }} />
-            <span className="label">
-              Ziel {target} kg{block?.pct ? ` · ${block.pct} % ${refLabel(block.pctOf)}` : ''}
-            </span>
+      {blocks.length > 0 && (
+        <WorkoutProgress
+          items={blocks.map((b, i) => ({
+            label: b.name,
+            total: b.sets,
+            done: i < curBlock ? b.sets : i === curBlock && cw ? cw.set : 0,
+          }))}
+          current={curBlock}
+        />
+      )}
+
+      {steps.length > 0 && (
+        <div className={`ft-phase ${ph ?? 'idle'}`}>
+          <div className="ft-phase-top">
+            <span>{finished ? 'Fertig 💪' : ph ? `${PHASE_NAME[ph]}${running ? '' : ' · pausiert'}` : 'Bereit?'}</span>
+            {cw && !finished && cw.hand !== 'both' && (
+              <b className={`ft-hand ${step?.kind === 'work' ? '' : 'next'}`}>
+                {step?.kind === 'work' ? '' : 'als Nächstes '}
+                {cw.hand === 'left' ? '◀ LINKS' : 'RECHTS ▶'}
+              </b>
+            )}
           </div>
-        ) : null}
-        <canvas ref={canvas} className="live-chart" width={600} height={180} />
-        {(step?.kind === 'rest' || step?.kind === 'prep') && nextWork && (
-          <p className="muted">
-            Als nächstes: {blocks[nextWork.block].name}, {handLabel(nextWork.hand)}
-            {loadFor(blocks[nextWork.block], nextWork.hand) ? `, Ziel ${loadFor(blocks[nextWork.block], nextWork.hand)} kg` : ''}
-          </p>
-        )}
-        {steps.length > 0 && (
-          <div className="progress">
-            <div style={{ width: `${(doneWork / workSteps) * 100}%` }} />
-          </div>
-        )}
+          {!finished && <div className="ft-sec">{stepIdx < 0 ? '–' : Math.ceil(remaining)}</div>}
+          {block && cw && !finished && (
+            <div className="ft-what">
+              <b>
+                {step?.kind === 'work' ? '' : 'Als Nächstes: '}
+                {block.name}
+              </b>
+              <span>
+                Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
+                {block.grip ? ` · ${block.grip}` : ''}
+                {block.edgeMm ? ` ${block.edgeMm} mm` : ''}
+              </span>
+              {target ? (
+                <span className="ft-target">
+                  Ziel {target} kg{block.pct ? ` (${block.pct} % ${refLabel(block.pctOf)})` : ''}
+                </span>
+              ) : null}
+              {block.test && <span>{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</span>}
+            </div>
+          )}
+          {step && step.sec > 0 && !finished && (
+            <div className="ft-bar">
+              <i style={{ width: `${Math.min(100, (1 - remaining / step.sec) * 100)}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="ft-force">
+        <div>
+          <span>Aktuell</span>
+          <b className={target && step?.kind === 'work' ? (pct >= 95 ? 'ok' : pct >= 80 ? 'near' : '') : ''}>{current.toFixed(1)}</b>
+          <small>kg{target && step?.kind === 'work' ? ` · ${Math.round(pct)} %` : ''}</small>
+        </div>
+        <div>
+          <span>Max Wdh.</span>
+          <b>{step?.kind === 'work' && repPeak ? repPeak.toFixed(1) : '–'}</b>
+          <small>{peakPct ? `${Math.round(peakPct)} % vom Ziel` : 'kg'}</small>
+        </div>
+        <div>
+          <span>Ziel</span>
+          <b className="tgt">{target ?? '–'}</b>
+          <small>kg</small>
+        </div>
+      </div>
+      <canvas ref={canvas} className="live-chart" />
+
+      {block && cw && (
+        <SetTable
+          title={`Max pro Satz · ${block.name}`}
+          b={block}
+          bi={cw.block}
+          curSet={step?.kind === 'work' ? cw.set : -1}
+          setMax={setMax}
+          target={(h) => loadFor(block, h)}
+        />
+      )}
+
+      <div className="ft-stats">
+        <div>
+          <b>
+            {doneWork}/{workSteps}
+          </b>
+          <span>Züge</span>
+        </div>
+        <div>
+          <b>{clock(pullSec)}</b>
+          <span>Zugzeit</span>
+        </div>
+        <div>
+          <b>{clock(leftSec)}</b>
+          <span>noch</span>
+        </div>
       </div>
 
       <div className="actions">
@@ -338,7 +476,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         )}
         {session && results.length > 0 && (finished || !running) && (
           <button className="btn primary" disabled={saving} onClick={saveResults}>
-            {saving ? 'Speichere…' : `Ergebnisse speichern (${results.length})`}
+            {saving ? 'Speichere…' : `${finished ? '' : 'Beenden & '}Ergebnisse speichern (${results.length})`}
           </button>
         )}
         {session && finished && results.length === 0 && (
@@ -346,12 +484,45 @@ export function FingerTrainer({ id }: { id?: string }) {
             Als erledigt speichern
           </button>
         )}
+        {session && stepIdx >= 0 && !running && (
+          <button className={`btn ${sureCancel ? 'danger' : ''}`} onClick={() => (sureCancel ? cancel() : setSureCancel(true))}>
+            {sureCancel ? 'Wirklich abbrechen? Nichts wird gespeichert' : '✕ Training abbrechen'}
+          </button>
+        )}
       </div>
       {err && <p className="error">{err}</p>}
 
-      {results.length > 0 && (
+      {upcoming.length > 0 && (
         <section>
-          <h3>Diese Session</h3>
+          <h3>Noch offen</h3>
+          {upcoming.map(({ b, i }) => (
+            <div key={i} className="ft-up">
+              <b>{b.name}</b>
+              <span className="muted">
+                {b.sets}×{b.reps} · {b.hangSec}/{b.restSec} s{handsOf(b).length > 1 ? ' · L+R' : ''}
+                {handsOf(b)
+                  .map((h) => loadFor(b, h))
+                  .filter(Boolean).length
+                  ? ` · Ziel ${[...new Set(handsOf(b).map((h) => loadFor(b, h)).filter(Boolean))].join('/')} kg`
+                  : ''}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {doneBlocks.length > 0 && (
+        <section>
+          <h3>Erledigt</h3>
+          {doneBlocks.map(({ b, i }) => (
+            <SetTable key={i} title={b.name} b={b} bi={i} curSet={-1} setMax={setMax} target={(h) => loadFor(b, h)} compact />
+          ))}
+        </section>
+      )}
+
+      {results.length > 0 && (
+        <details className="ft-details">
+          <summary>Alle Wiederholungen ({results.length})</summary>
           <table className="results">
             <thead>
               <tr>
@@ -363,61 +534,150 @@ export function FingerTrainer({ id }: { id?: string }) {
               </tr>
             </thead>
             <tbody>
-              {results.map((r, i) => (
-                <tr key={i}>
-                  <td>{blocks[r.block]?.name}</td>
-                  <td>
-                    {r.set + 1}/{r.rep + 1}
-                  </td>
-                  <td>{r.hand === 'left' ? 'L' : r.hand === 'right' ? 'R' : '–'}</td>
-                  <td>{r.peakKg.toFixed(1)}</td>
-                  <td>{r.avgKg.toFixed(1)}</td>
-                </tr>
-              ))}
+              {[...results]
+                .sort((a, b) => a.block - b.block || a.set - b.set || a.rep - b.rep)
+                .map((r, i) => (
+                  <tr key={i}>
+                    <td>{blocks[r.block]?.name}</td>
+                    <td>
+                      {r.set + 1}/{r.rep + 1}
+                    </td>
+                    <td>{r.hand === 'left' ? 'L' : r.hand === 'right' ? 'R' : '–'}</td>
+                    <td>{r.peakKg.toFixed(1)}</td>
+                    <td>{r.avgKg.toFixed(1)}</td>
+                  </tr>
+                ))}
             </tbody>
           </table>
-        </section>
+        </details>
       )}
+    </div>
+  )
+}
+
+/** Maximaler Zug je Satz (und Hand), eingefärbt im Vergleich zum Ziel. */
+function SetTable({
+  title,
+  b,
+  bi,
+  curSet,
+  setMax,
+  target,
+  compact,
+}: {
+  title: string
+  b: FingerBlock
+  bi: number
+  curSet: number
+  setMax: (bi: number, set: number, hand: string) => number | undefined
+  target: (hand: string) => number | undefined
+  compact?: boolean
+}) {
+  const hands = handsOf(b)
+  const tone = (kg: number | undefined, t: number | undefined) => (!kg || !t ? '' : kg >= t * 0.95 ? 'ok' : kg >= t * 0.85 ? 'near' : 'low')
+  return (
+    <div className={`ft-sets ${compact ? 'compact' : ''}`}>
+      <div className="ft-sets-title">{title}</div>
+      <div className="ft-sets-grid" style={{ gridTemplateColumns: `auto repeat(${b.sets}, 1fr)` }}>
+        <span />
+        {Array.from({ length: b.sets }, (_, s) => (
+          <span key={s} className={`ft-sets-h ${s === curSet ? 'cur' : ''}`}>
+            S{s + 1}
+          </span>
+        ))}
+        {hands.map((h) => (
+          <Fragment key={h}>
+            <span className="ft-sets-h">{handShort(h)}</span>
+            {Array.from({ length: b.sets }, (_, s) => {
+              const kg = setMax(bi, s, h)
+              return (
+                <span key={s} className={`ft-cell ${tone(kg, target(h))} ${s === curSet ? 'cur' : ''}`}>
+                  {kg ? kg.toFixed(1) : '–'}
+                </span>
+              )
+            })}
+          </Fragment>
+        ))}
+      </div>
     </div>
   )
 }
 
 const round1 = (v: number) => Math.round(v * 10) / 10
 
-function draw(c: HTMLCanvasElement | null, samples: Sample[], target?: number) {
+function draw(c: HTMLCanvasElement | null, samples: Sample[], target: number | undefined, active: boolean, peak?: number) {
   if (!c) return
+  // Scharf auf Retina: Canvas an die angezeigte Grösse anpassen
+  const dpr = window.devicePixelRatio || 1
+  const cw = Math.round(c.clientWidth * dpr)
+  const ch = Math.round(c.clientHeight * dpr)
+  if (cw && (c.width !== cw || c.height !== ch)) {
+    c.width = cw
+    c.height = ch
+  }
   const g = c.getContext('2d')
   if (!g) return
   const { width: W, height: H } = c
   g.clearRect(0, 0, W, H)
   const now = performance.now()
   const max = Math.max(20, target ? target * 1.3 : 0, ...samples.map((s) => s.kg)) * 1.05
-  const y = (kg: number) => H - (kg / max) * (H - 10)
-  g.strokeStyle = 'rgba(255,255,255,0.08)'
+  const pad = 6 * dpr
+  const y = (kg: number) => H - pad - (kg / max) * (H - 2 * pad)
+  g.font = `${11 * dpr}px -apple-system, system-ui, sans-serif`
   g.lineWidth = 1
-  for (let kg = 10; kg < max; kg += 10) {
+  const stepKg = max > 80 ? 20 : 10
+  for (let kg = stepKg; kg < max; kg += stepKg) {
+    g.strokeStyle = 'rgba(255,255,255,0.07)'
     g.beginPath()
     g.moveTo(0, y(kg))
     g.lineTo(W, y(kg))
     g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.35)'
+    g.fillText(String(kg), 4 * dpr, y(kg) - 3 * dpr)
   }
+  if (samples.length) {
+    g.strokeStyle = '#a855f7'
+    g.lineWidth = 3 * dpr
+    g.lineJoin = 'round'
+    g.beginPath()
+    samples.forEach((s, i) => {
+      const x = W - ((now - s.t) / 10000) * W
+      if (i) g.lineTo(x, y(s.kg))
+      else g.moveTo(x, y(s.kg))
+    })
+    g.stroke()
+  }
+  // Max der laufenden Wiederholung
+  if (peak && active) {
+    g.strokeStyle = 'rgba(255,255,255,0.7)'
+    g.lineWidth = 1 * dpr
+    g.setLineDash([3 * dpr, 4 * dpr])
+    g.beginPath()
+    g.moveTo(0, y(peak))
+    g.lineTo(W, y(peak))
+    g.stroke()
+    g.setLineDash([])
+    g.fillStyle = 'rgba(255,255,255,0.85)'
+    const t = `Max ${peak.toFixed(1)}`
+    g.fillText(t, 30 * dpr, y(peak) + (peak < (target ?? 0) ? 14 : -5) * dpr)
+  }
+  // Rote Zielgerade mit Wert (in Pausen blasser: Ziel des nächsten Zugs)
   if (target) {
-    g.strokeStyle = '#22c55e'
-    g.setLineDash([8, 6])
+    g.strokeStyle = active ? '#ef4444' : 'rgba(239,68,68,0.45)'
+    g.lineWidth = 2.5 * dpr
     g.beginPath()
     g.moveTo(0, y(target))
     g.lineTo(W, y(target))
     g.stroke()
-    g.setLineDash([])
+    const label = `Ziel ${target} kg`
+    g.font = `600 ${12 * dpr}px -apple-system, system-ui, sans-serif`
+    const w = g.measureText(label).width + 10 * dpr
+    const ly = Math.max(2 * dpr, y(target) - 20 * dpr)
+    g.fillStyle = active ? '#ef4444' : 'rgba(239,68,68,0.55)'
+    g.beginPath()
+    g.roundRect(W - w - 4 * dpr, ly, w, 17 * dpr, 4 * dpr)
+    g.fill()
+    g.fillStyle = '#fff'
+    g.fillText(label, W - w + 1 * dpr, ly + 12.5 * dpr)
   }
-  if (!samples.length) return
-  g.strokeStyle = '#a855f7'
-  g.lineWidth = 3
-  g.beginPath()
-  samples.forEach((s, i) => {
-    const x = W - ((now - s.t) / 10000) * W
-    if (i) g.lineTo(x, y(s.kg))
-    else g.moveTo(x, y(s.kg))
-  })
-  g.stroke()
 }

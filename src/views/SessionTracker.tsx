@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
+import { liveChanged, liveEntries, onLiveChange } from '../lib/live'
 import { SteepSketch } from '../components/Steepness'
 import { typeInfo } from '../lib/categories'
 import {
@@ -70,6 +71,7 @@ export function SessionTracker({ type: initialType }: { type?: string }) {
   useEffect(() => {
     if (live) localStorage.setItem(KEY, JSON.stringify(live))
     else localStorage.removeItem(KEY)
+    liveChanged()
   }, [live])
   useWakeLock(!!live)
 
@@ -100,7 +102,9 @@ function Setup({
   onResume: () => void
   onDiscard: () => void
 }) {
-  const [campusLive, setCampusLive] = useState(() => !!localStorage.getItem('ta-live-campus'))
+  const [, refresh] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => onLiveChange(refresh), [])
+  const others = liveEntries().filter((e) => e.key !== 'ta-live')
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
   const { config } = useStore()
@@ -135,14 +139,9 @@ function Setup({
           onDiscard={onDiscard}
         />
       )}
-      {campusLive && (
-        <ResumeCard
-          title="🪜 Campus-Session läuft"
-          sub="Noch nicht beendet"
-          onResume={() => go('campus')}
-          onDiscard={() => (localStorage.removeItem('ta-live-campus'), setCampusLive(false))}
-        />
-      )}
+      {others.map((e) => (
+        <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
+      ))}
       <div className="trk-types">
         {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
           <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
@@ -223,7 +222,6 @@ function Setup({
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('kraft')}>
           <span>🏋️</span>
           Krafttraining
-          {localStorage.getItem('ta-live-kraft') && <i className="live-dot static" />}
         </button>
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('rumpf')}>
           <span>💪</span>
@@ -650,7 +648,7 @@ export function ResumeCard({ title, sub, onResume, onDiscard }: { title: string;
           ▶ Fortsetzen
         </button>
         <button className={`btn ${sure ? 'danger' : ''}`} onClick={() => (sure ? onDiscard() : setSure(true))}>
-          {sure ? 'Wirklich verwerfen?' : 'Verwerfen'}
+          {sure ? 'Wirklich abbrechen? Nichts wird gespeichert' : '✕ Abbrechen'}
         </button>
       </div>
     </div>

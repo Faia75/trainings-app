@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useReducer } from 'react'
+import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
 import { CalendarView } from './views/CalendarView'
@@ -32,6 +33,9 @@ export default function App() {
   const { loading, error, reload, backend } = useStore()
   const [page, a] = parts
   const top = TOP.includes(page) || !page
+  const [, refresh] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => onLiveChange(refresh), [])
+  const live = anyLive()
 
   useEffect(() => {
     if (!page) go('kalender')
@@ -119,7 +123,7 @@ export default function App() {
         {NAV.map((n) => (
           <button key={n.key} className={n.pages.includes(page) ? 'on' : ''} onClick={() => go(n.key)}>
             <span>{n.icon}</span>
-            {n.key === 'tracker' && localStorage.getItem('ta-live') && <i className="live-dot" />}
+            {n.key === 'tracker' && live && <i className="live-dot" />}
             {n.label}
           </button>
         ))}
