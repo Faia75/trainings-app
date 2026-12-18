@@ -268,6 +268,33 @@ export function FingerTrainer({ id }: { id?: string }) {
     pausedLeft.current = Math.max(0, (stepEnd.current - performance.now()) / 1000)
     setRunning(false)
   }
+  // Zurückspringen: Wiederholung bzw. ganze Übung nochmals (Messwerte werden beim neuen Durchgang überschrieben)
+  const jump = (i: number, maxSec?: number) => {
+    enter(i)
+    const sec = Math.min(steps[i]?.sec ?? 0, maxSec ?? Infinity)
+    stepEnd.current = performance.now() + sec * 1000
+    setRemaining(sec)
+    if (pausedLeft.current !== null) pausedLeft.current = sec
+  }
+  const lastWorkIdx = () => {
+    for (let i = Math.min(stepIdx, steps.length - 1); i >= 0; i--) if (steps[i].kind === 'work') return i
+    return -1
+  }
+  const redoRep = () => {
+    const w = lastWorkIdx()
+    if (w < 0) return
+    // kurze Vorbereitung (max. 10 s) vor der Wiederholung, falls davor eine Pause liegt
+    if (w > 0 && steps[w - 1].kind !== 'work') jump(w - 1, 10)
+    else jump(w)
+  }
+  const redoBlock = () => {
+    const w = lastWorkIdx()
+    if (w < 0) return
+    const bi = (steps[w] as Extract<Step, { kind: 'work' }>).block
+    const first = steps.findIndex((x) => x.kind === 'work' && x.block === bi)
+    setResults((prev) => prev.filter((r) => r.block !== bi))
+    jump(first > 0 && steps[first - 1].kind === 'prep' ? first - 1 : first)
+  }
   const skip = () => {
     enter(stepIdx + 1)
     if (pausedLeft.current !== null) {
@@ -476,6 +503,16 @@ export function FingerTrainer({ id }: { id?: string }) {
               <button className="btn" onClick={skip}>
                 Überspringen ⏭
               </button>
+            )}
+            {stepIdx >= 0 && lastWorkIdx() >= 0 && (
+              <>
+                <button className="btn" onClick={redoRep}>
+                  ↺ Wdh. nochmals
+                </button>
+                <button className="btn" onClick={redoBlock}>
+                  ⏮ Übung neu
+                </button>
+              </>
             )}
           </>
         )}

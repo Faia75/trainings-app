@@ -197,6 +197,31 @@ function Runner({
     lastBeep.current = -1
   }
 
+  // Zurückspringen: letzte Wiederholung oder ganze Übung nochmals
+  const jumpTo = (i: number, maxSec?: number) => {
+    setIdx(i)
+    setEndAt(Date.now() + Math.min(steps[i].sec, maxSec ?? Infinity) * 1000)
+    setPausedLeft(null)
+    lastBeep.current = -1
+  }
+  const lastWork = () => {
+    for (let i = Math.min(idx, steps.length - 1); i >= 0; i--) if (steps[i].kind === 'work') return i
+    return -1
+  }
+  const redoRep = () => {
+    const w = lastWork()
+    if (w < 0) return
+    if (w > 0 && steps[w - 1].kind !== 'work') jumpTo(w - 1, 10)
+    else jumpTo(w)
+  }
+  const redoBlock = () => {
+    const w = lastWork()
+    if (w < 0) return
+    const bi = (steps[w] as Extract<(typeof steps)[number], { kind: 'work' }>).block
+    const first = steps.findIndex((x) => x.kind === 'work' && x.block === bi)
+    jumpTo(first > 0 && steps[first - 1].kind === 'prep' ? first - 1 : first)
+  }
+
   // Phasenwechsel und Countdown-Töne
   useEffect(() => {
     if (pausedLeft !== null || !step) return
@@ -276,6 +301,8 @@ function Runner({
           {pausedLeft === null ? '⏸ Pause' : '▶ Weiter'}
         </button>
         <button onClick={() => goTo(idx + 1)}>⏭ Weiter</button>
+        {lastWork() >= 0 && <button onClick={redoRep}>↺ Wdh.</button>}
+        {lastWork() >= 0 && <button onClick={redoBlock}>⏮ Übung</button>}
         <button className="stop" onClick={() => onEnd(doneReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0))}>
           ■ Beenden
         </button>
