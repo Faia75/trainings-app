@@ -10,7 +10,8 @@ const M = 10 // Rand für Pinch-Klammern
 
 function HoldShape({ h, active }: { h: Hold; active: boolean }) {
   const s = h.shape
-  const fill = active ? ACCENT : HOLE
+  const fill = active ? ACCENT : h.lip ? 'none' : HOLE
+  if (s.t === 'rect' && h.lip) return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.w, s.h) / 4} fill={fill} />
   if (s.t === 'rect') return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.w, s.h) / 2} fill={fill} />
   if (s.t === 'circle') return <circle cx={s.cx} cy={s.cy} r={s.r} fill={fill} />
   return null
@@ -41,19 +42,36 @@ function PinchMark({ h, d }: { h: Hold; d: GripDevice }) {
 export function DeviceSketch({ device, hold, height = 150, override }: { device?: string; hold?: string; height?: number; override?: GripDevice }) {
   const d = override ?? deviceById(device)
   if (!d) return null
-  const vb = `${-M} ${-M} ${d.w + 2 * M} ${d.h + 2 * M}`
+  const faces = d.faces?.length ? d.faces : [{ name: '' }]
+  const GAP = 14
+  const LABEL = d.faces?.length ? 14 : 0
+  const W = faces.length * d.w + (faces.length - 1) * GAP
+  const vb = `${-M} ${-M} ${W + 2 * M} ${d.h + 2 * M + LABEL}`
   return (
-    <svg viewBox={vb} height={height} style={{ width: 'auto', display: 'block' }} role="img" aria-label={d.name}>
-      <rect x={0} y={0} width={d.w} height={d.h} rx={12} fill={WOOD} stroke={WOOD_EDGE} strokeWidth={2} />
-      {d.holds.map((h) => (
-        <HoldShape key={h.id} h={h} active={h.id === hold} />
-      ))}
-      <circle cx={d.w / 2} cy={d.h / 2} r={4.5} fill="#2440c8" />
-      {d.holds
-        .filter((h) => (h.shape.t === 'edge' || h.shape.t === 'span') && h.id === hold)
-        .map((h) => (
-          <PinchMark key={h.id} h={h} d={d} />
-        ))}
+    <svg viewBox={vb} height={height} style={{ width: 'auto', display: 'block', maxWidth: '100%' }} role="img" aria-label={d.name}>
+      {faces.map((f, i) => {
+        const holds = d.holds.filter((h) => (h.face ?? 0) === i)
+        return (
+          <g key={i} transform={`translate(${i * (d.w + GAP)},0)`}>
+            <rect x={0} y={0} width={d.w} height={d.h} rx={12} fill={WOOD} stroke={WOOD_EDGE} strokeWidth={2} />
+            {'recess' in f && f.recess && <rect x={f.recess.x} y={f.recess.y} width={f.recess.w} height={f.recess.h} rx={6} fill={HOLE} />}
+            {holds.map((h) => (
+              <HoldShape key={h.id} h={h} active={h.id === hold} />
+            ))}
+            <circle cx={d.w / 2} cy={d.h / 2} r={4.5} fill="#2440c8" />
+            {holds
+              .filter((h) => (h.shape.t === 'edge' || h.shape.t === 'span') && h.id === hold)
+              .map((h) => (
+                <PinchMark key={h.id} h={h} d={d} />
+              ))}
+            {f.name && (
+              <text x={d.w / 2} y={d.h + M + 8} textAnchor="middle" fontSize={9} fill="#cbd5e1">
+                {f.name}
+              </text>
+            )}
+          </g>
+        )
+      })}
     </svg>
   )
 }

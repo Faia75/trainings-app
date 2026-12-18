@@ -10,6 +10,8 @@ export interface Hold {
   sizeMm?: number // Tiefe der Leiste / des Lochs bzw. Breite des Pinch
   fingers?: number
   grip: Grip // übliche Griffart
+  face?: number // Seite des Geräts (Index in GripDevice.faces), Standard 0
+  lip?: boolean // Rand einer Mulde: nur sichtbar, wenn ausgewählt
   primary?: boolean // Half Crimp auf diesem Griff = Standard-Referenz im Fingerkraft-Profil
   shape:
     | { t: 'rect'; x: number; y: number; w: number; h: number }
@@ -26,6 +28,7 @@ export interface GripDevice {
   depth: number
   holds: Hold[]
   note?: string
+  faces?: { name: string; recess?: { x: number; y: number; w: number; h: number } }[] // mehrere Seiten nebeneinander zeichnen
 }
 
 export const DEVICES: GripDevice[] = [
@@ -53,17 +56,20 @@ export const DEVICES: GripDevice[] = [
     w: 110,
     h: 66,
     depth: 35,
-    note: 'Ansicht von oben auf die Seite mit der grossen Mulde. Leisten an den 4 Längskanten: Block so drehen, dass die gewünschte Kante oben ist.',
+    note: 'Rechteckig, auf beiden Seiten eine rechteckige Mulde. Die Ränder der Mulden sind die Leisten: Seite A 6/10 mm, Seite B 15/20 mm. 2-Finger-Löcher an der kurzen Seite der Mulde.',
+    faces: [
+      { name: 'Seite A · 6 / 10 mm', recess: { x: 16, y: 6, w: 78, h: 50 } },
+      { name: 'Seite B · 15 / 20 mm', recess: { x: 16, y: 15, w: 78, h: 31 } },
+    ],
     holds: [
-      { id: 'e20', name: 'Leiste 20 mm', kind: 'edge', sizeMm: 20, fingers: 4, grip: 'half crimp', shape: { t: 'edge', side: 'top' }, hint: 'Block drehen, bis die 20-mm-Kante oben ist' },
-      { id: 'e15', name: 'Leiste 15 mm', kind: 'edge', sizeMm: 15, fingers: 4, grip: 'half crimp', shape: { t: 'edge', side: 'top' }, hint: 'Block drehen, bis die 15-mm-Kante oben ist' },
-      { id: 'e10', name: 'Leiste 10 mm', kind: 'edge', sizeMm: 10, fingers: 4, grip: 'half crimp', shape: { t: 'edge', side: 'top' }, hint: 'Block drehen, bis die 10-mm-Kante oben ist' },
-      { id: 'e6', name: 'Leiste 6 mm', kind: 'edge', sizeMm: 6, fingers: 4, grip: 'half crimp', shape: { t: 'edge', side: 'top' }, hint: 'Block drehen, bis die 6-mm-Kante oben ist' },
-      { id: 'pinch-open', name: 'Zange offen', kind: 'pinch', sizeMm: 66, grip: 'pinch', shape: { t: 'span', x1: 55, y1: 0, x2: 55, y2: 66 }, hint: 'Von oben greifen, Daumen vorne, Finger hinten über die volle Breite' },
-      { id: 'pinch-incut', name: 'Zange hinterschnitten', kind: 'pinch', grip: 'pinch', shape: { t: 'span', x1: 40, y1: 13, x2: 40, y2: 53 }, hint: 'Daumen und Finger in die Mulde, hinterschnittene Ränder' },
-      { id: 'jug', name: 'Jug (Mulde)', kind: 'pocket', fingers: 4, grip: 'open hand', shape: { t: 'rect', x: 12, y: 10, w: 86, h: 46 }, hint: 'Ganze Hand in die grosse Mulde, offen oder hinterschnitten' },
-      { id: 'p2-6', name: '2-Finger-Loch 6/10 mm', kind: 'pocket', sizeMm: 6, fingers: 2, grip: 'pocket', shape: { t: 'rect', x: 12, y: 10, w: 14, h: 46 }, hint: 'Ende der Mulde, Block senkrecht' },
-      { id: 'p2-15', name: '2-Finger-Loch 15/20 mm', kind: 'pocket', sizeMm: 15, fingers: 2, grip: 'pocket', shape: { t: 'rect', x: 84, y: 10, w: 14, h: 46 }, hint: 'Anderes Ende der Mulde, Block senkrecht' },
+      { id: 'e6', name: 'Leiste 6 mm', kind: 'edge', sizeMm: 6, fingers: 4, grip: 'half crimp', face: 0, lip: true, shape: { t: 'rect', x: 16, y: 0, w: 78, h: 6 }, hint: 'Seite A, langer Muldenrand, Finger in die Mulde' },
+      { id: 'e10', name: 'Leiste 10 mm', kind: 'edge', sizeMm: 10, fingers: 4, grip: 'half crimp', face: 0, lip: true, shape: { t: 'rect', x: 16, y: 56, w: 78, h: 10 }, hint: 'Seite A, anderer langer Muldenrand' },
+      { id: 'e15', name: 'Leiste 15 mm', kind: 'edge', sizeMm: 15, fingers: 4, grip: 'half crimp', face: 1, lip: true, shape: { t: 'rect', x: 16, y: 0, w: 78, h: 15 }, hint: 'Seite B, langer Muldenrand, Finger in die Mulde' },
+      { id: 'e20', name: 'Leiste 20 mm', kind: 'edge', sizeMm: 20, fingers: 4, grip: 'half crimp', face: 1, lip: true, shape: { t: 'rect', x: 16, y: 46, w: 78, h: 20 }, hint: 'Seite B, anderer langer Muldenrand' },
+      { id: 'p2-6', name: '2-Finger-Loch 6/10 mm', kind: 'pocket', sizeMm: 6, fingers: 2, grip: 'pocket', face: 0, lip: true, shape: { t: 'rect', x: 0, y: 6, w: 16, h: 50 }, hint: 'Seite A, an der kurzen Seite greifen, 2 Finger in die Mulde' },
+      { id: 'p2-15', name: '2-Finger-Loch 15/20 mm', kind: 'pocket', sizeMm: 15, fingers: 2, grip: 'pocket', face: 1, lip: true, shape: { t: 'rect', x: 0, y: 15, w: 16, h: 31 }, hint: 'Seite B, an der kurzen Seite greifen, 2 Finger in die Mulde' },
+      { id: 'pinch-open', name: 'Zange offen', kind: 'pinch', grip: 'pinch', face: 0, shape: { t: 'span', x1: 55, y1: 0, x2: 55, y2: 66 }, hint: 'Von oben über die volle Breite greifen, Daumen vorne, Finger hinten' },
+      { id: 'pinch-incut', name: 'Zange hinterschnitten', kind: 'pinch', grip: 'pinch', face: 0, shape: { t: 'span', x1: 55, y1: 6, x2: 55, y2: 56 }, hint: 'Daumen und Finger an die Muldenränder' },
     ],
   },
 ]
