@@ -30,7 +30,7 @@ const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'track
 
 export default function App() {
   const { parts, query } = useRoute()
-  const { loading, error, reload, backend } = useStore()
+  const { loading, error, reload, backend, pending, online, sync } = useStore()
   const [page, a] = parts
   const top = TOP.includes(page) || !page
   const [, refresh] = useReducer((x: number) => x + 1, 0)
@@ -113,6 +113,12 @@ export default function App() {
         {top ? <h1>Training</h1> : <button className="icon back" onClick={() => back()}>‹ Zurück</button>}
         <span className="status">
           {backend.kind === 'local' && <span className="pill warn" onClick={() => go('einstellungen')}>lokal</span>}
+          {!online && <span className="pill warn">offline</span>}
+          {pending > 0 && (
+            <span className="pill warn" onClick={() => void sync()} title="Wird hochgeladen, sobald wieder Netz da ist">
+              ⏳ {pending} nicht synchronisiert
+            </span>
+          )}
           {loading && <span className="spinner" />}
           <button className="icon" onClick={() => reload()} aria-label="Neu laden">⟳</button>
         </span>
