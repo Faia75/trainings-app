@@ -36,7 +36,6 @@ export const DEVICES: GripDevice[] = [
   {
     id: 'lb-cube',
     name: 'Linebreaker Cube',
-    dot: true,
     w: 101,
     h: 138,
     depth: 35,
