@@ -5,6 +5,7 @@ import { readTimer, resumeState, writeTimer } from '../lib/live'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
+import { cleanCurve } from '../lib/forceCurve'
 import { blockSummary } from './SessionDetail'
 import { holdOf } from '../lib/devices'
 import { useStore } from '../lib/store'
@@ -164,7 +165,7 @@ export function FingerTrainer({ id }: { id?: string }) {
       peakKg: round1(peak),
       avgKg: round1(avg),
       durationSec: round1((samples[samples.length - 1].t - t0) / 1000),
-      curve: Array.from(curve, (v) => round1(v ?? 0)),
+      curve: cleanCurve(Array.from(curve)),
     }
     setResults((prev) => [...prev.filter((x) => !(x.block === r.block && x.set === r.set && x.rep === r.rep && x.hand === r.hand)), r])
   }, [])

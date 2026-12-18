@@ -1,3 +1,4 @@
+import { cleanCurve } from '../lib/forceCurve'
 import { useState, type ReactNode } from 'react'
 import { shortDate } from '../lib/dates'
 
@@ -249,7 +250,8 @@ export function LineChart({
 }
 
 /** Kraftkurve einer Wiederholung (10 Hz). */
-export function ForceCurve({ curve, target, height = 60 }: { curve: number[]; target?: number; height?: number }) {
+export function ForceCurve({ curve: raw, target, height = 60 }: { curve: number[]; target?: number; height?: number }) {
+  const curve = cleanCurve(raw) // alte Kurven enthalten noch 0-Lücken
   const W = 200
   const H = height
   const max = Math.max(1, target ?? 0, ...curve) * 1.1
@@ -282,5 +284,85 @@ export function SplitBar({ parts }: { parts: { label: string; value: number; col
         ))}
       </div>
     </div>
+  )
+}
+
+/** CF-Test: Kraftverlauf über alle Wiederholungen (7 s Zug / 3 s Pause) mit CF-Linie und Fläche darüber (W′). */
+export function CfChart({
+  reps,
+  hangSec,
+  restSec,
+  cf,
+  mvc,
+  color = 'var(--finger)',
+}: {
+  reps: { curve?: number[]; avgKg: number }[]
+  hangSec: number
+  restSec: number
+  cf: number
+  mvc?: number
+  color?: string
+}) {
+  const W = 320
+  const H = 150
+  const L = 26 // Platz für Achse
+  const B = 16
+  const period = hangSec + restSec
+  const total = reps.length * period
+  const curves = reps.map((r) => cleanCurve(r.curve ?? []))
+  const top = Math.max(cf * 1.2, mvc ?? 0, ...curves.flat()) * 1.08
+  const x = (sec: number) => L + (sec / total) * (W - L - 4)
+  const y = (kg: number) => H - B - (kg / top) * (H - B - 6)
+  // durchgehender Pfad: Kurven an ihren Zeitpunkten, dazwischen 0
+  let d = ''
+  curves.forEach((c, i) => {
+    const t0 = i * period
+    if (!c.length) return
+    d += `M${x(t0)},${y(0)} ` + c.map((v, j) => `L${x(t0 + j / 10)},${y(v)}`).join(' ') + ` L${x(t0 + c.length / 10)},${y(0)} `
+  })
+  const ticks: number[] = []
+  const step = top > 60 ? 20 : 10
+  for (let k = step; k < top; k += step) ticks.push(k)
+  const id = `cfclip-${Math.round(cf * 10)}-${reps.length}`
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="cf-chart" style={{ width: '100%', height: 'auto', display: 'block' }}>
+      <defs>
+        <clipPath id={id}>
+          <rect x={0} y={0} width={W} height={y(cf)} />
+        </clipPath>
+      </defs>
+      {ticks.map((k) => (
+        <g key={k}>
+          <line x1={L} x2={W} y1={y(k)} y2={y(k)} stroke="rgba(255,255,255,.08)" />
+          <text x={L - 4} y={y(k) + 3} textAnchor="end" fontSize={8} fill="#8b93a5">
+            {k}
+          </text>
+        </g>
+      ))}
+      <line x1={L} x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.2)" />
+      {/* Fläche über CF = W′ */}
+      <path d={d} fill="#f59e0b" opacity={0.45} clipPath={`url(#${id})`} />
+      <path d={d} fill="none" stroke={color} strokeWidth={1.3} />
+      {reps.map((r, i) =>
+        r.avgKg > 0 ? <circle key={i} cx={x(i * period + hangSec / 2)} cy={y(r.avgKg)} r={1.8} fill="#fff" /> : null,
+      )}
+      {mvc ? (
+        <g>
+          <line x1={L} x2={W} y1={y(mvc)} y2={y(mvc)} stroke="#94a3b8" strokeDasharray="2 3" />
+          <text x={W - 2} y={y(mvc) - 3} textAnchor="end" fontSize={8} fill="#94a3b8" stroke="#151821" strokeWidth={3} paintOrder="stroke">
+            MVC {mvc.toFixed(1)}
+          </text>
+        </g>
+      ) : null}
+      <line x1={L} x2={W} y1={y(cf)} y2={y(cf)} stroke="#22c55e" strokeWidth={1.5} strokeDasharray="5 3" />
+      <text x={W - 2} y={y(cf) - 3} textAnchor="end" fontSize={9} fontWeight={700} fill="#22c55e" stroke="#151821" strokeWidth={3} paintOrder="stroke">
+        CF {cf.toFixed(1)} kg
+      </text>
+      {[0, 60, 120, 180, 240].filter((s) => s <= total).map((s) => (
+        <text key={s} x={x(s)} y={H - 4} textAnchor={s === 0 ? 'start' : x(s) > W - 20 ? 'end' : 'middle'} fontSize={8} fill="#8b93a5">
+          {s / 60} min
+        </text>
+      ))}
+    </svg>
   )
 }

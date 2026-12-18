@@ -9,7 +9,7 @@ const WORKOUT_HINT: Record<WorkoutKind, string> = {
   sets: 'Sätze abhaken mit Pausen-Timer',
 }
 import { useState } from 'react'
-import { ForceCurve } from '../components/Charts'
+import { CfChart, ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
@@ -218,6 +218,27 @@ function FingerDetail({ s }: { s: Session }) {
               })()}
             </span>
           ))}
+          {f.blocks.map((b, bi) =>
+            b.test !== 'cf'
+              ? null
+              : (['left', 'right'] as const).map((hand) => {
+                  const reps = (f.results ?? []).filter((r) => r.block === bi && (r.hand === hand || (r.hand === 'both' && b.hand === hand))).sort((a, c) => a.set - c.set || a.rep - c.rep)
+                  const t = tests.find((x) => x.kind === 'cf' && x.hand === hand && x.ref === (refKey(b) === 'default' ? undefined : refKey(b)))
+                  if (!reps.length || !t) return null
+                  const mvc = tests.find((x) => x.kind === 'mvc' && x.hand === hand && x.ref === t.ref)?.kg ?? (t.ref ? undefined : hand === 'left' ? config.finger?.mvcL : config.finger?.mvcR)
+                  return (
+                    <div key={`${bi}-${hand}`} className="cf-block">
+                      <b>
+                        CF-Verlauf {hand === 'left' ? 'links' : 'rechts'} · {reps.length} Wdh.
+                      </b>
+                      <CfChart reps={reps} hangSec={b.hangSec} restSec={b.restSec} cf={t.kg} mvc={mvc} />
+                      <span className="sub muted">
+                        Start {reps[0].peakKg.toFixed(1)} kg → letzte 6 Wdh. Ø {t.kg.toFixed(1)} kg. Orange Fläche über der CF = W′ ({t.wPrime} kg·s). Punkte = Ø pro Wdh.
+                      </span>
+                    </div>
+                  )
+                }),
+          )}
           {taken ? (
             <span className="sub muted">Ins Fingerkraft-Profil übernommen (Einstellungen).</span>
           ) : (
