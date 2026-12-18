@@ -50,7 +50,7 @@ export function DeviceSketch({ device, hold, height = 150, override }: { device?
       ))}
       <circle cx={d.w / 2} cy={d.h / 2} r={4.5} fill="#2440c8" />
       {d.holds
-        .filter((h) => h.kind === 'pinch' && h.id === hold)
+        .filter((h) => (h.shape.t === 'edge' || h.shape.t === 'span') && h.id === hold)
         .map((h) => (
           <PinchMark key={h.id} h={h} d={d} />
         ))}

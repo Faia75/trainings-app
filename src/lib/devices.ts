@@ -47,6 +47,25 @@ export const DEVICES: GripDevice[] = [
       { id: 'pinch-mid', name: 'Pinch Mitte (29er- bis 2F-Loch)', kind: 'pinch', grip: 'pinch', shape: { t: 'span', x1: 40, y1: 65, x2: 63, y2: 65 }, hint: 'Daumen im Einfingerloch, Finger im Zweifingerloch' },
     ],
   },
+  {
+    id: 'cff-pocket-plus',
+    name: 'Captain Fingerfood POCKET+',
+    w: 110,
+    h: 66,
+    depth: 35,
+    note: 'Lage der Griffe geschätzt (nach Produkttext), bitte mit Foto abgleichen.',
+    holds: [
+      { id: 'e20', name: 'Leiste 20 mm', kind: 'edge', sizeMm: 20, fingers: 4, grip: 'half crimp', shape: { t: 'rect', x: 8, y: 6, w: 44, h: 12 } },
+      { id: 'e15', name: 'Leiste 15 mm', kind: 'edge', sizeMm: 15, fingers: 4, grip: 'half crimp', shape: { t: 'rect', x: 58, y: 6, w: 44, h: 12 } },
+      { id: 'e10', name: 'Leiste 10 mm', kind: 'edge', sizeMm: 10, fingers: 4, grip: 'half crimp', shape: { t: 'rect', x: 8, y: 48, w: 44, h: 12 } },
+      { id: 'e6', name: 'Leiste 6 mm', kind: 'edge', sizeMm: 6, fingers: 4, grip: 'half crimp', shape: { t: 'rect', x: 58, y: 48, w: 44, h: 12 } },
+      { id: 'p2-15', name: '2-Finger-Loch 15/20 mm', kind: 'pocket', sizeMm: 15, fingers: 2, grip: 'pocket', shape: { t: 'rect', x: 22, y: 25, w: 16, h: 16 } },
+      { id: 'p2-6', name: '2-Finger-Loch 6/10 mm', kind: 'pocket', sizeMm: 6, fingers: 2, grip: 'pocket', shape: { t: 'rect', x: 72, y: 25, w: 16, h: 16 } },
+      { id: 'pinch-open', name: 'Zange offen (Aussenkante)', kind: 'pinch', sizeMm: 35, grip: 'pinch', shape: { t: 'edge', side: 'left' }, hint: 'Daumen vorne, Finger hinten über die 3,5 cm Dicke' },
+      { id: 'pinch-under', name: 'Zange hinterschnitten (Aussenkante)', kind: 'pinch', sizeMm: 35, grip: 'pinch', shape: { t: 'edge', side: 'right' } },
+      { id: 'jug', name: 'Jug (Aufwärmen)', kind: 'edge', grip: 'open hand', shape: { t: 'edge', side: 'top' } },
+    ],
+  },
 ]
 
 // Eigene Crimpblöcke aus config.json (devices), vom Store bei jedem Laden gesetzt
