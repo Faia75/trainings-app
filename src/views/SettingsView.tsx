@@ -3,6 +3,9 @@ import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/ba
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
 import { GymSettings } from './GymSettings'
+import { DEVICES } from '../lib/devices'
+import { refKey, refName, refVals } from '../lib/fingerProfile'
+import type { FingerRef } from '../lib/types'
 import type { Group, Session, SessionType } from '../lib/types'
 import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
 
@@ -229,52 +232,79 @@ function ColorSettings() {
   )
 }
 
-/** Maximalkraft und Critical Force pro Hand: Grundlage für %-Ziele (wie FTP). Nach jedem Test automatisch aktualisiert. */
+/** Maximalkraft und Critical Force pro Hand und Griff: Grundlage für %-Ziele (wie FTP). Nach jedem Test automatisch aktualisiert. */
 function FingerProfileSettings() {
   const { config, saveConfig } = useStore()
   const p = config.finger ?? {}
-  const [v, setV] = useState({ mvcL: p.mvcL, mvcR: p.mvcR, cfL: p.cfL, cfR: p.cfR })
+  const keys = ['default', ...Object.keys(p.refs ?? {})]
+  const [vals, setVals] = useState<Record<string, FingerRef>>(() =>
+    Object.fromEntries(keys.map((k) => [k, { ...(refVals(p, k) ?? {}) }])),
+  )
+  const [add, setAdd] = useState('')
   const [msg, setMsg] = useState('')
-  const field = (k: keyof typeof v, label: string) => (
+  const set = (k: string, f: keyof FingerRef, v: string) =>
+    setVals({ ...vals, [k]: { ...vals[k], [f]: v === '' ? undefined : Number(v) } })
+  const field = (k: string, f: keyof FingerRef, label: string) => (
     <label>
       {label}
-      <input
-        type="number"
-        inputMode="decimal"
-        step="0.5"
-        value={v[k] ?? ''}
-        onChange={(e) => setV({ ...v, [k]: e.target.value === '' ? undefined : Number(e.target.value) })}
-      />
+      <input type="number" inputMode="decimal" step="0.5" value={vals[k]?.[f] ?? ''} onChange={(e) => set(k, f, e.target.value)} />
     </label>
   )
   const store = async () => {
-    await saveConfig({ ...config, finger: { ...p, ...v, updated: new Date().toISOString().slice(0, 10) } })
+    const day = new Date().toISOString().slice(0, 10)
+    const { mvcL, mvcR, cfL, cfR } = vals.default ?? {}
+    const refs = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== 'default').map(([k, v]) => [k, { ...p.refs?.[k], ...v, updated: day }]))
+    await saveConfig({ ...config, finger: { ...p, mvcL, mvcR, cfL, cfR, refs, updated: day } })
     setMsg('Gespeichert. Geplante Einheiten rechnen ihre Ziele jetzt damit.')
   }
-  const hist = [...(p.history ?? [])].reverse().slice(0, 12)
-  const pct = (cf?: number, mvc?: number) => (cf && mvc ? ` (${Math.round((cf / mvc) * 100)} %)` : '')
+  const pinchKeys = DEVICES.flatMap((d) => d.holds.filter((h) => h.kind === 'pinch').map((h) => refKey({ device: d.id, hold: h.id, grip: 'pinch' })))
+  const hist = [...(p.history ?? [])].reverse().slice(0, 16)
+  const pct = (cf?: number, mvc?: number) => (cf && mvc ? `${Math.round((cf / mvc) * 100)} %` : '–')
   return (
     <section>
       <h3>Fingerkraft (Tindeq)</h3>
       <p className="muted">
-        Wie die FTP beim Rad: Einheiten mit Ziel in % von MVC oder CF rechnen ihre kg pro Hand daraus. Nach einem Max- oder CF-Test werden die Werte
-        automatisch übernommen{p.edgeMm ? `, Referenz ${p.edgeMm} mm Half Crimp` : ''}.
+        Wie die FTP beim Rad: Einheiten mit Ziel in % von MVC oder CF rechnen ihre kg pro Hand aus dem Wert ihres Griffs. Nach einem Max- oder CF-Test
+        werden die Werte automatisch übernommen.
       </p>
-      <div className="grid3">
-        {field('mvcL', 'MVC links kg')}
-        {field('mvcR', 'MVC rechts kg')}
-        <span />
-        {field('cfL', 'CF links kg')}
-        {field('cfR', 'CF rechts kg')}
+      {Object.keys(vals).map((k) => {
+        const r = (k === 'default' ? p : p.refs?.[k]) ?? {}
+        return (
+          <div key={k} className="card">
+            <b>{refName(k)}</b>
+            <div className="grid3">
+              {field(k, 'mvcL', 'MVC L kg')}
+              {field(k, 'mvcR', 'MVC R kg')}
+              <span />
+              {field(k, 'cfL', 'CF L kg')}
+              {field(k, 'cfR', 'CF R kg')}
+            </div>
+            <p className="muted">
+              CF/MVC: L {pct(vals[k]?.cfL, vals[k]?.mvcL)} · R {pct(vals[k]?.cfR, vals[k]?.mvcR)}
+              {(r.wL || r.wR) && ` · W′ L ${r.wL ?? '–'} / R ${r.wR ?? '–'} kg·s`}
+              {r.updated && ` · Stand ${r.updated}`}
+            </p>
+          </div>
+        )
+      })}
+      <div className="row wrap">
+        <select value={add} onChange={(e) => setAdd(e.target.value)}>
+          <option value="">+ Griff hinzufügen…</option>
+          {pinchKeys
+            .filter((k) => !vals[k])
+            .map((k) => (
+              <option key={k} value={k}>
+                {refName(k)}
+              </option>
+            ))}
+        </select>
+        <button className="btn small" disabled={!add} onClick={() => (setVals({ ...vals, [add]: {} }), setAdd(''))}>
+          Hinzufügen
+        </button>
+        <button className="btn small primary" onClick={store}>
+          Speichern
+        </button>
       </div>
-      <p className="muted">
-        CF/MVC: L{pct(v.cfL, v.mvcL) || ' –'} · R{pct(v.cfR, v.mvcR) || ' –'}
-        {(p.wL || p.wR) && ` · W′ L ${p.wL ?? '–'} / R ${p.wR ?? '–'} kg·s`}
-        {p.updated && ` · Stand ${p.updated}`}
-      </p>
-      <button className="btn small" onClick={store}>
-        Speichern
-      </button>
       {msg && <p className="hint">{msg}</p>}
       {hist.length > 0 && (
         <table className="results">
@@ -290,7 +320,10 @@ function FingerProfileSettings() {
             {hist.map((h, i) => (
               <tr key={i}>
                 <td>{h.date}</td>
-                <td>{h.kind === 'cf' ? 'CF' : 'MVC'}</td>
+                <td>
+                  {h.kind === 'cf' ? 'CF' : 'MVC'}
+                  {h.ref ? ` · ${refName(h.ref)}` : ''}
+                </td>
                 <td>{h.hand === 'left' ? 'L' : 'R'}</td>
                 <td>
                   {h.kg.toFixed(1)}

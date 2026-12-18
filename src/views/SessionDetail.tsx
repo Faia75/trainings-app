@@ -16,7 +16,9 @@ import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
 import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
-import { applyTests, evaluateTests, refLabel, resolveBlocks } from '../lib/fingerProfile'
+import { applyTests, evaluateTests, refKey, refLabel, refName, resolveBlocks } from '../lib/fingerProfile'
+import { GripSketch } from '../components/GripSketch'
+import { holdOf } from '../lib/devices'
 import type { FingerBlock, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
 import { CampusRow } from './CampusView'
@@ -177,14 +179,15 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 export const blockSummary = (b: FingerBlock) =>
   [
     b.mode === 'pull' ? 'Tindeq' : b.mode === 'lift' ? 'Crimpblock' : 'Hang',
-    b.grip,
-    b.edgeMm && `${b.edgeMm} mm`,
+    holdOf(b.device, b.hold)?.name ?? b.grip,
+    !holdOf(b.device, b.hold) && b.edgeMm && `${b.edgeMm} mm`,
+    holdOf(b.device, b.hold) && b.grip !== holdOf(b.device, b.hold)!.grip && b.grip,
     b.hand !== 'both' &&
       ({ alternate: 'einarmig abwechselnd', left: 'links', right: 'rechts', each: 'L + R je Wdh.', eachSet: 'Satz L, dann R' } as Record<string, string>)[b.hand],
     `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
     b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
     b.test && (b.test === 'cf' ? 'CF-Test' : 'Max-Test'),
-    b.pct && `${b.pct} % ${refLabel(b.pctOf)}`,
+    b.pct && `${b.pct} % ${refLabel(b.pctOf)}${b.refGrip ? ` (${b.refGrip})` : ''}`,
     b.targetKg && `Ziel ${b.targetKg} kg`,
     (b.kgL || b.kgR) && `${b.mode === 'pull' ? 'Ziel ' : ''}L ${b.kgL ?? '–'} kg / R ${b.kgR ?? '–'} kg`,
     b.addedKg ? `${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg Zusatz` : undefined,
@@ -207,10 +210,10 @@ function FingerDetail({ s }: { s: Session }) {
           <strong>Testergebnis</strong>
           {tests.map((t, i) => (
             <span key={i} className="sub">
-              {t.kind === 'cf' ? 'Critical Force' : 'Maximalkraft'} {t.hand === 'left' ? 'links' : 'rechts'}: <b>{t.kg.toFixed(1)} kg</b>
+              {t.kind === 'cf' ? 'Critical Force' : 'Maximalkraft'} {t.ref ? `${refName(t.ref)} ` : ''}{t.hand === 'left' ? 'links' : 'rechts'}: <b>{t.kg.toFixed(1)} kg</b>
               {t.wPrime !== undefined && ` · W′ ${t.wPrime} kg·s`}
               {t.kind === 'cf' && (() => {
-                const mvc = tests.find((x) => x.kind === 'mvc' && x.hand === t.hand)?.kg ?? (t.hand === 'left' ? config.finger?.mvcL : config.finger?.mvcR)
+                const mvc = tests.find((x) => x.kind === 'mvc' && x.hand === t.hand && x.ref === t.ref)?.kg ?? (t.ref ? undefined : t.hand === 'left' ? config.finger?.mvcL : config.finger?.mvcR)
                 return mvc ? ` · ${Math.round((t.kg / mvc) * 100)} % der Maximalkraft` : ''
               })()}
             </span>
@@ -218,7 +221,7 @@ function FingerDetail({ s }: { s: Session }) {
           {taken ? (
             <span className="sub muted">Ins Fingerkraft-Profil übernommen (Einstellungen).</span>
           ) : (
-            <button className="btn small" onClick={() => saveConfig({ ...config, finger: applyTests(config.finger, tests, f.blocks.find((b) => b.test)?.edgeMm) })}>
+            <button className="btn small" onClick={() => saveConfig({ ...config, finger: applyTests(config.finger, tests, f.blocks.find((b) => b.test && refKey(b) === 'default')?.edgeMm) })}>
               Ins Fingerkraft-Profil übernehmen
             </button>
           )}
@@ -232,6 +235,7 @@ function FingerDetail({ s }: { s: Session }) {
           <div key={i} className="card block">
             <strong>{b.name}</strong>
             <span className="sub">{blockSummary(b)}</span>
+            <GripSketch device={b.device} hold={b.hold} grip={b.grip} height={90} />
             {b.notes && <span className="sub">{b.notes}</span>}
             {res.length > 0 && (
               <>

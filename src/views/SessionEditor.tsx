@@ -1,3 +1,4 @@
+import { DEVICES, holdOf } from '../lib/devices'
 import { useState } from 'react'
 import { ALL_TYPES, typeInfo } from '../lib/categories'
 import { today } from '../lib/dates'
@@ -289,6 +290,30 @@ export function FingerEditor({ blocks, onChange, tool = 'hang' }: { blocks: Fing
                 ))}
               </select>
             </label>
+            {b.mode !== 'hang' && (
+              <label>
+                Crimpblock-Griff
+                <select
+                  value={b.device && b.hold ? `${b.device}|${b.hold}` : ''}
+                  onChange={(e) => {
+                    const [device, hold] = e.target.value.split('|')
+                    const h = holdOf(device, hold)
+                    upd(i, h ? { device, hold, grip: h.grip, edgeMm: h.kind === 'pinch' ? undefined : h.sizeMm } : { device: undefined, hold: undefined })
+                  }}
+                >
+                  <option value="">– ohne Skizze</option>
+                  {DEVICES.map((d) => (
+                    <optgroup key={d.id} label={d.name}>
+                      {d.holds.map((h) => (
+                        <option key={h.id} value={`${d.id}|${h.id}`}>
+                          {h.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Leiste mm
               <input type="number" inputMode="numeric" value={b.edgeMm ?? ''} onChange={(e) => upd(i, { edgeMm: num(e.target.value) })} />
@@ -348,6 +373,15 @@ export function FingerEditor({ blocks, onChange, tool = 'hang' }: { blocks: Fing
                     <option value="cf">CF</option>
                   </select>
                 </label>
+                {b.pctOf && b.grip !== 'half crimp' && (
+                  <label>
+                    Referenz
+                    <select value={b.refGrip ?? ''} onChange={(e) => upd(i, { refGrip: (e.target.value || undefined) as Grip | undefined })}>
+                      <option value="">eigener Griff ({b.grip})</option>
+                      <option value="half crimp">Half Crimp (Standard)</option>
+                    </select>
+                  </label>
+                )}
                 {b.pctOf && (
                   <label>
                     %

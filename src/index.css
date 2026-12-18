@@ -643,3 +643,9 @@ nav button { padding: 4px 8px; position: relative; }
 @media (min-width: 700px) { .ft-sec { font-size: 6rem; } .ft .live-chart { height: 240px; } }
 .ft .wo-prog { scroll-margin-top: 64px; }
 @media (max-width: 420px) { .ft .live-chart { height: 140px; } .ft-sec { font-size: 3.6rem; } }
+
+/* Crimpblock-Skizze (Griff + Handhaltung) */
+.grip-sketch { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+.grip-sketch-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.grip-sketch-side b { font-size: 14px; }
+.grip-sketch-side small { color: var(--muted, #9ca3af); font-size: 12px; line-height: 1.3; }
