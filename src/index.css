@@ -661,3 +661,4 @@ nav button { padding: 4px 8px; position: relative; }
 .hang-hand.right:not(.next) { background: #db2777; }
 .hang-hand.next.left { color: #93c5fd; }
 .hang-hand.next.right { color: #f9a8d4; }
+.cf-block { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
