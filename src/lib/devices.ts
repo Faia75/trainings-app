@@ -28,6 +28,7 @@ export interface GripDevice {
   depth: number
   holds: Hold[]
   note?: string
+  dot?: boolean // Aufhängepunkt (blauer Punkt) in der Mitte zeigen
   faces?: { name: string; recess?: { x: number; y: number; w: number; h: number } }[] // mehrere Seiten nebeneinander zeichnen
 }
 
@@ -35,6 +36,7 @@ export const DEVICES: GripDevice[] = [
   {
     id: 'lb-cube',
     name: 'Linebreaker Cube',
+    dot: true,
     w: 101,
     h: 138,
     depth: 35,
