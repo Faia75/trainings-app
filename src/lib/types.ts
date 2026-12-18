@@ -1,3 +1,4 @@
+import type { GripDevice } from './devices'
 import type { TimedRoutine } from './exercises'
 
 // Datenmodell der Trainings-App.
@@ -236,6 +237,7 @@ export interface AppConfig {
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
+  devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
 }
 
 /** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */

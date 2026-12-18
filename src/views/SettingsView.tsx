@@ -3,7 +3,8 @@ import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/ba
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
 import { GymSettings } from './GymSettings'
-import { DEVICES } from '../lib/devices'
+import { allDevices } from '../lib/devices'
+import { DeviceSettings } from './DeviceSettings'
 import { refKey, refName, refVals } from '../lib/fingerProfile'
 import type { FingerRef } from '../lib/types'
 import type { Group, Session, SessionType } from '../lib/types'
@@ -109,6 +110,7 @@ export function SettingsView() {
       <GymSettings key={JSON.stringify(config.gyms ?? null)} />
       <ColorSettings />
 
+      <DeviceSettings />
       <FingerProfileSettings key={JSON.stringify(config.finger ?? null)} />
 
       <section>
@@ -257,7 +259,7 @@ function FingerProfileSettings() {
     await saveConfig({ ...config, finger: { ...p, mvcL, mvcR, cfL, cfR, refs, updated: day } })
     setMsg('Gespeichert. Geplante Einheiten rechnen ihre Ziele jetzt damit.')
   }
-  const pinchKeys = DEVICES.flatMap((d) => d.holds.filter((h) => h.kind === 'pinch').map((h) => refKey({ device: d.id, hold: h.id, grip: 'pinch' })))
+  const pinchKeys = allDevices().flatMap((d) => d.holds.filter((h) => h.kind === 'pinch').map((h) => refKey({ device: d.id, hold: h.id, grip: 'pinch' })))
   const hist = [...(p.history ?? [])].reverse().slice(0, 16)
   const pct = (cf?: number, mvc?: number) => (cf && mvc ? `${Math.round((cf / mvc) * 100)} %` : '–')
   return (

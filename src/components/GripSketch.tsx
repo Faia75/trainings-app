@@ -38,8 +38,8 @@ function PinchMark({ h, d }: { h: Hold; d: GripDevice }) {
 }
 
 /** Vorderansicht des Geräts, aktiver Griff orange. */
-export function DeviceSketch({ device, hold, height = 150 }: { device?: string; hold?: string; height?: number }) {
-  const d = deviceById(device)
+export function DeviceSketch({ device, hold, height = 150, override }: { device?: string; hold?: string; height?: number; override?: GripDevice }) {
+  const d = override ?? deviceById(device)
   if (!d) return null
   const vb = `${-M} ${-M} ${d.w + 2 * M} ${d.h + 2 * M}`
   return (

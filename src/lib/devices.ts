@@ -49,7 +49,14 @@ export const DEVICES: GripDevice[] = [
   },
 ]
 
-export const deviceById = (id?: string) => DEVICES.find((d) => d.id === id)
+// Eigene Crimpblöcke aus config.json (devices), vom Store bei jedem Laden gesetzt
+let custom: GripDevice[] = []
+export const setCustomDevices = (list?: GripDevice[]) => {
+  custom = list ?? []
+}
+export const allDevices = () => [...DEVICES, ...custom.filter((c) => !DEVICES.some((d) => d.id === c.id))]
+export const isBuiltIn = (id: string) => DEVICES.some((d) => d.id === id)
+export const deviceById = (id?: string) => allDevices().find((d) => d.id === id)
 export const holdOf = (device?: string, hold?: string) => deviceById(device)?.holds.find((h) => h.id === hold)
 export const holdLabel = (device?: string, hold?: string) => {
   const d = deviceById(device)

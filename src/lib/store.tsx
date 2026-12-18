@@ -1,3 +1,4 @@
+import { setCustomDevices } from './devices'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, createBackend, type Backend } from './backend'
 import { addDays, monthKey, monthsBetween, today } from './dates'
@@ -97,6 +98,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     applyGroupColors(c.groupColors)
     return { ...DEFAULT_CONFIG, ...c }
   })
+  setCustomDevices(config.devices) // eigene Crimpblöcke für Skizzen und Auswahl
   const configSha = useRef<string | undefined>(undefined)
   const [outbox, setOutboxState] = useState<Op[]>(() => readJson<Op[]>(OUTBOX_KEY, []))
   const outboxRef = useRef(outbox)

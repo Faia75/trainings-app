@@ -1,4 +1,4 @@
-import { DEVICES, holdOf } from '../lib/devices'
+import { allDevices, holdOf } from '../lib/devices'
 import { useState } from 'react'
 import { ALL_TYPES, typeInfo } from '../lib/categories'
 import { today } from '../lib/dates'
@@ -302,7 +302,7 @@ export function FingerEditor({ blocks, onChange, tool = 'hang' }: { blocks: Fing
                   }}
                 >
                   <option value="">– ohne Skizze</option>
-                  {DEVICES.map((d) => (
+                  {allDevices().map((d) => (
                     <optgroup key={d.id} label={d.name}>
                       {d.holds.map((h) => (
                         <option key={h.id} value={`${d.id}|${h.id}`}>
