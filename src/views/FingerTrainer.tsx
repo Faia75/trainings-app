@@ -5,6 +5,7 @@ import { readTimer, resumeState, writeTimer } from '../lib/live'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
+import { blockSummary } from './SessionDetail'
 import { holdOf } from '../lib/devices'
 import { useStore } from '../lib/store'
 import type { FingerBlock, FingerResult, Session } from '../lib/types'
@@ -399,6 +400,8 @@ export function FingerTrainer({ id }: { id?: string }) {
                 </span>
               ) : null}
               {block.test && <span>{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</span>}
+              <span className="ft-detail">{blockSummary(block)}</span>
+              {block.notes && <span className="ft-detail">{block.notes}</span>}
               <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={130} />
             </div>
           )}
