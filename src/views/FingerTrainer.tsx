@@ -376,13 +376,13 @@ export function FingerTrainer({ id }: { id?: string }) {
         <div className={`ft-phase ${ph ?? 'idle'}`}>
           <div className="ft-phase-top">
             <span>{finished ? 'Fertig 💪' : ph ? `${PHASE_NAME[ph]}${running ? '' : ' · pausiert'}` : 'Bereit?'}</span>
-            {cw && !finished && cw.hand !== 'both' && (
-              <b className={`ft-hand ${step?.kind === 'work' ? '' : 'next'}`}>
-                {step?.kind === 'work' ? '' : 'als Nächstes '}
-                {cw.hand === 'left' ? '◀ LINKS' : 'RECHTS ▶'}
-              </b>
-            )}
           </div>
+          {cw && !finished && cw.hand !== 'both' && (
+            <div className={`ft-handbig ${cw.hand} ${step?.kind === 'work' ? '' : 'next'}`}>
+              {step?.kind === 'work' ? '' : 'Als Nächstes: '}
+              {cw.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}
+            </div>
+          )}
           {!finished && <div className="ft-sec">{stepIdx < 0 ? '–' : Math.ceil(remaining)}</div>}
           {block && cw && !finished && (
             <div className="ft-what">

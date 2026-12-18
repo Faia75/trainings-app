@@ -237,9 +237,9 @@ function Runner({
         />
       )}
       <div className="hang-phase">{step.kind === 'rest' && kind === 'long' && step.label.startsWith('Pause vor') ? 'Blockpause' : step.kind === 'work' && crimp ? 'Ziehen' : ph.label}</div>
-      {step.kind === 'work' && step.hand !== 'both' && <div className={`hang-hand ${step.hand}`}>{step.hand === 'left' ? '◀ LINKS' : 'RECHTS ▶'}</div>}
+      {step.kind === 'work' && step.hand !== 'both' && <div className={`hang-hand ${step.hand}`}>{step.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}</div>}
       {step.kind !== 'work' && nextWork?.kind === 'work' && nextWork.hand !== 'both' && (
-        <div className={`hang-hand next ${nextWork.hand}`}>als Nächstes: {nextWork.hand === 'left' ? '◀ links' : 'rechts ▶'}</div>
+        <div className={`hang-hand next ${nextWork.hand}`}>als Nächstes: {nextWork.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}</div>
       )}
       <div className="hang-sec">{secLeft}</div>
       <div className="hang-bar">
