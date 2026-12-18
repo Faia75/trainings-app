@@ -7,6 +7,7 @@ import { WorkoutProgress } from '../components/WorkoutProgress'
 import type { FingerBlock, Session } from '../lib/types'
 import { resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
+import { blockSummary } from './SessionDetail'
 import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
 
@@ -251,6 +252,8 @@ function Runner({
             Satz {step.set + 1}/{block.sets} · Wdh. {step.rep + 1}/{block.reps} · {handLabel(step.hand)}
           </span>
           <span className="hang-kg">{loadLabel(block, step.hand)}</span>
+          <span className="ft-detail">{blockSummary(block)}</span>
+          {block.notes && <span className="ft-detail">{block.notes}</span>}
           <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={120} />
         </div>
       )}
@@ -263,6 +266,8 @@ function Runner({
             {nextBlock.edgeMm ? ` ${nextBlock.edgeMm} mm` : ''}
           </span>
           <span className="hang-kg">{loadLabel(nextBlock, nextWork.hand)}</span>
+          <span className="ft-detail">{blockSummary(nextBlock)}</span>
+          {nextBlock.notes && <span className="ft-detail">{nextBlock.notes}</span>}
           <GripSketch device={nextBlock.device} hold={nextBlock.hold} grip={nextBlock.grip} height={120} />
         </div>
       )}
