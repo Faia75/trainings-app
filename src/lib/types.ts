@@ -1,3 +1,4 @@
+import type { GripDevice } from './devices'
 import type { TimedRoutine } from './exercises'
 
 // Datenmodell der Trainings-App.
@@ -89,6 +90,9 @@ export interface FingerBlock {
   blockRestSec?: number // Pause vor diesem Block (Standard 120 s)
   pct?: number // Ziellast in % des Referenzwerts (pctOf) pro Hand, wird beim Start in kgL/kgR umgerechnet
   pctOf?: 'mvc' | 'cf' // Referenz: Maximalkraft oder Critical Force aus dem Fingerkraft-Profil
+  device?: string // Crimpblock/Griffgerät (src/lib/devices.ts), z.B. "lb-cube"
+  hold?: string // Griff am Gerät, z.B. "e15" oder "pinch-w"
+  refGrip?: Grip // Referenzwert eines anderen Griffs nutzen (z.B. Open Hand in % der Half-Crimp-MVC)
   test?: 'mvc' | 'cf' // Test-Block: Ergebnis wird nach dem Speichern ins Fingerkraft-Profil übernommen
   notes?: string
 }
@@ -101,6 +105,18 @@ export interface FingerTest {
   kg: number
   wPrime?: number // W' in kg·s (nur CF-Test)
   sessionId?: string
+  ref?: string // Referenz-Schlüssel (refKey), ohne Angabe = Standard (Half Crimp)
+}
+
+/** Referenzwerte eines Griffs pro Hand. */
+export interface FingerRef {
+  mvcL?: number
+  mvcR?: number
+  cfL?: number
+  cfR?: number
+  wL?: number
+  wR?: number
+  updated?: string
 }
 
 /** Aktuelle Referenzwerte für prozentuale Ziellasten (wie die FTP beim Radfahren). */
@@ -114,6 +130,7 @@ export interface FingerProfile {
   edgeMm?: number
   updated?: string
   history?: FingerTest[]
+  refs?: Record<string, FingerRef> // weitere Griffe (z.B. Pinch), Schlüssel aus refKey()
 }
 
 /** Messergebnis einer Wiederholung mit dem Progressor. */
@@ -220,6 +237,7 @@ export interface AppConfig {
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
+  devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
 }
 
 /** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */

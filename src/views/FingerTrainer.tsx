@@ -3,7 +3,9 @@ import { beep, bluetoothAvailable, useProgressor, useWakeLock, type Sample } fro
 import { back, go } from '../lib/router'
 import { readTimer, resumeState, writeTimer } from '../lib/live'
 import { WorkoutProgress } from '../components/WorkoutProgress'
-import { applyTests, evaluateTests, refLabel, resolveBlocks } from '../lib/fingerProfile'
+import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../lib/fingerProfile'
+import { GripSketch } from '../components/GripSketch'
+import { holdOf } from '../lib/devices'
 import { useStore } from '../lib/store'
 import type { FingerBlock, FingerResult, Session } from '../lib/types'
 
@@ -296,7 +298,7 @@ export function FingerTrainer({ id }: { id?: string }) {
       // Test-Blöcke (MVC/CF) automatisch ins Fingerkraft-Profil übernehmen
       const tests = evaluateTests(blocks, next.finger!.results ?? [], session.date, session.id)
       if (tests.length) {
-        const edge = blocks.find((b) => b.test)?.edgeMm
+        const edge = blocks.find((b) => b.test && refKey(b) === 'default')?.edgeMm
         await saveConfig({ ...config, finger: applyTests(config.finger, tests, edge) })
       }
       await dev.disconnect()
@@ -389,8 +391,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               </b>
               <span>
                 Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
-                {block.grip ? ` · ${block.grip}` : ''}
-                {block.edgeMm ? ` ${block.edgeMm} mm` : ''}
+                {holdOf(block.device, block.hold) ? ` · ${holdOf(block.device, block.hold)!.name}` : `${block.grip ? ` · ${block.grip}` : ''}${block.edgeMm ? ` ${block.edgeMm} mm` : ''}`}
               </span>
               {target ? (
                 <span className="ft-target">
@@ -398,6 +399,7 @@ export function FingerTrainer({ id }: { id?: string }) {
                 </span>
               ) : null}
               {block.test && <span>{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</span>}
+              <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={130} />
             </div>
           )}
           {step && step.sec > 0 && !finished && (
@@ -499,6 +501,7 @@ export function FingerTrainer({ id }: { id?: string }) {
             <div key={i} className="ft-up">
               <b>{b.name}</b>
               <span className="muted">
+                {holdOf(b.device, b.hold) ? `${holdOf(b.device, b.hold)!.name} · ` : ''}
                 {b.sets}×{b.reps} · {b.hangSec}/{b.restSec} s{handsOf(b).length > 1 ? ' · L+R' : ''}
                 {handsOf(b)
                   .map((h) => loadFor(b, h))
