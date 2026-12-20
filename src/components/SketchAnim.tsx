@@ -70,6 +70,7 @@ const ANIMS: Record<string, Anim> = {
     hold: 1.2,
     frames: [{ h: [50, 4], n: [50, 12], p: [50, 30], a1: [[56, 20], [55, 30]], a2: [[44, 20], [45, 30]] }],
   },
+  'straddle-fold-flat': { hold: 1.8, frames: [{ h: [50, 6], n: [49, 13], a1: [[52, 22], [46, 30]], a2: [[50, 22], [44, 30]] }] },
   'wall-frog': { hold: 1.6, frames: [{ l1: [[60, 32], [64, 12]], l2: [[40, 32], [36, 12]] }] },
   'wall-straddle': { hold: 1.6, frames: [{ l1: [[52, 23], [53, 2]], l2: [[48, 23], [47, 2]] }] },
   // ---------- Dehnen (Grundpose = gedehnt, wird länger gehalten) ----------

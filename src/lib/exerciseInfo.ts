@@ -222,6 +222,13 @@ export const EX_INFO: Record<string, ExInfo> = {
     tips: ['Gesäss nach hinten schieben.', 'Später mit leichter Kurzhantel.'],
     errors: ['Rundrücken.'],
   },
+  'straddle-fold-flat': {
+    t: { stretch: S('hamstring', 'adductor'), strength: S('lower-back') },
+    feel: 'Rückseite und Innenseite der Oberschenkel, nicht im unteren Rücken.',
+    steps: ['Beine so breit wie möglich, Fussspitzen leicht nach aussen.', 'Rücken gerade und lang, Brust nach vorn.', 'Aus der Hüfte nach vorn kippen, so weit es mit geradem Rücken geht, halten und mit jedem Ausatmen etwas tiefer.'],
+    tips: ['Becken nach vorn kippen, Gesäss nach hinten oben.', 'Hände auf die Oberschenkel, später frei.', 'Knie gestreckt, aber nicht durchgedrückt.'],
+    errors: ['Rücken wird rund, um tiefer zu kommen.', 'Kopf hängt nach unten.'],
+  },
   'wall-frog': {
     t: { stretch: S('adductor') },
     feel: 'Leiste und Innenseite der Oberschenkel, ganz passiv.',
