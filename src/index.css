@@ -683,6 +683,38 @@ nav button { padding: 4px 8px; position: relative; }
 .trk-types.four button { font-size: .78rem; padding: 12px 2px; text-align: center; }
 .seg.period button { font-size: .84rem; padding-left: 2px; padding-right: 2px; }
 
+/* Übungsdetail: Animation, Körperkarte, Hinweise */
+.ex-tile .ex-more { color: var(--accent); font-size: .7rem; margin-top: auto; }
+.ex-detail h2 { margin: 10px 0 4px; }
+.ex-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.ex-anim { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.anim-wrap { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 8px 4px; color: var(--text); max-width: 100%; }
+.anim-wrap .sketch { display: block; max-width: 100%; height: auto; }
+.anim-state { position: absolute; right: 10px; top: 8px; font-size: .7rem; color: var(--muted); }
+.small { font-size: .75rem; }
+.ex-map { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.bodymap { max-width: 100%; height: auto; }
+.bodymap .bm-body { stroke: #2f3542; stroke-linecap: round; }
+.bodymap .bm-head, .bodymap .bm-trunk { fill: #2f3542; }
+.bodymap .bm-m { fill: #3a4150; stroke: #4a5263; stroke-width: .4; }
+.bodymap .bm-m.on.stretch { fill: #facc15; stroke: #fde68a; }
+.bodymap .bm-m.on.strength { fill: #ef4444; stroke: #fca5a5; }
+.bodymap .bm-m.on.mobile { fill: #38bdf8; stroke: #bae6fd; }
+.bodymap .bm-cap { fill: var(--muted); font-size: 4.5px; }
+.ex-legend { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; min-width: 180px; flex: 1; }
+.ex-leg { display: flex; gap: 8px; align-items: flex-start; }
+.ex-leg i { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 3px; }
+.ex-leg.stretch i { background: #facc15; }
+.ex-leg.strength i { background: #ef4444; }
+.ex-leg.mobile i { background: #38bdf8; }
+.ex-feel { background: var(--card); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 6px; margin: 10px 0; }
+.ex-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.ex-list.ok li::marker { content: '✓  '; color: #4ade80; }
+.ex-list.bad li::marker { content: '✕  '; color: #f87171; }
+.ex-caution { display: flex; flex-direction: column; gap: 2px; background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.35); border-radius: 10px; padding: 8px 10px; margin-top: 14px; font-size: .9rem; }
+.ex-nav { display: flex; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.ex-nav .btn { font-size: .8rem; }
+
 /* Strava-Upload: Schalter pro Kategorie und pro Einheit */
 .strava-row { padding: 6px 0; }
 .strava-row input, .strava-choice input { width: 20px; height: 20px; flex: 0 0 auto; }
