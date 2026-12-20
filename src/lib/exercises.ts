@@ -49,6 +49,15 @@ export const EXERCISES: ExDef[] = [
   { id: 'hamstring', name: 'Beinrückseite', cat: 'stretch', strava: 'STANDING_HAMSTRING_STRETCH', cue: 'Ferse vorn, Bein gestreckt, aus der Hüfte vorbeugen, Rücken gerade.', perSide: true, sec: 45 },
   { id: 'quad-stretch', name: 'Oberschenkel vorne', cat: 'stretch', strava: 'STANDING_QUAD_STRETCH', cue: 'Ferse zum Gesäss, Knie zeigen nach unten, Becken aufrichten.', perSide: true, sec: 45 },
   { id: 'calf', name: 'Waden', cat: 'stretch', strava: 'TOES_AGAINST_WALL_CALF_STRETCH', cue: 'Hinteres Bein gestreckt, Ferse am Boden.', perSide: true, sec: 30 },
+  // Vorübungen Frosch & Pancake
+  { id: 'adductor-rock', name: 'Adduktoren-Rock-back', cat: 'mobility', strava: 'STRETCH', cue: 'Vierfüssler, ein Bein gestreckt zur Seite, Fuss flach. Mit langem Rücken das Gesäss Richtung Ferse schaukeln, langsam.', perSide: true, sec: 40 },
+  { id: 'cossack', name: 'Cossack Squat', cat: 'mobility', strava: 'STRETCH', cue: 'Tief auf ein Bein, das andere gestreckt, Fussspitze oben. Fersen am Boden, nur so tief wie das Knie schmerzfrei ist. Anfangs mit Hand am Boden.', perSide: true, sec: 40 },
+  { id: 'frog-rock', name: 'Frosch-Schaukeln', cat: 'mobility', strava: 'STRETCH', cue: 'Aus der Froschposition langsam vor und zurück schaukeln, hinten 2–3 s bleiben. Polster unter die Knie.', sec: 60 },
+  { id: 'butterfly', name: 'Schmetterling', cat: 'stretch', strava: 'STRETCH', cue: 'Fusssohlen zusammen, Rücken lang. 5 s Knie gegen die Ellbogen drücken, lösen, tiefer sinken.', sec: 60 },
+  { id: 'half-frog', name: 'Halber Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, ein Knie seitlich auf Hüfthöhe anwinkeln, Becken flach. Knieschonende Vorstufe zum Frosch.', perSide: true, sec: 45 },
+  { id: 'standing-pancake', name: 'Stehender Pancake', cat: 'stretch', strava: 'STRETCH', cue: 'Breiter Stand, mit langem Rücken aus der Hüfte nach vorn klappen und langsam wieder auf. Später mit leichter Kurzhantel.', sec: 45 },
+  { id: 'wall-frog', name: 'Wand-Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Fusssohlen flach an der Wand, Knie 90°. Knie passiv nach aussen sinken lassen, Füsse bleiben hüftbreit.', sec: 90 },
+  { id: 'wall-straddle', name: 'Wand-Grätsche', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Beine als V passiv nach aussen sinken lassen.', sec: 90 },
   { id: 'cobra', name: 'Kobra', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, Hände unter den Schultern, Brust heben, Becken bleibt unten.', sec: 45 },
   // Kraft
   { id: 'weighted-pullup', name: 'Klimmzug mit Gewicht', cat: 'strength', strava: 'PULL_UP_GENERIC', cue: 'Aktive Schultern, Kinn über die Stange, kontrolliert ablassen.', sets: 4, reps: 5 },
@@ -177,6 +186,14 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
     note: 'Für hohe Tritte, Frosch und Drop-Knee. Schont das Knie: alles ohne Ziehen im Gelenk.',
     restSec: 5,
     items: [it('hip-flexor', 45), it('ninety-ninety', 60), it('frog', 75), it('pigeon', 60), it('pancake', 60), it('hamstring', 40), it('quad-stretch', 40), it('deep-squat', 60)],
+  },
+  {
+    id: 'frog-pancake-15',
+    name: 'Frosch & Pancake Vorbereitung (15 min)',
+    kind: 'stretch',
+    note: 'Vorübungen für Frosch und Pancake, 3× pro Woche aufgewärmt. Knie: Polster unter, Unterschenkel parallel; zieht es innen am Knie, beim Halben Frosch bleiben.',
+    restSec: 5,
+    items: [it('adductor-rock'), it('cossack'), it('butterfly'), it('half-frog'), it('frog-rock'), it('wall-frog'), it('standing-pancake'), it('wall-straddle'), it('frog', 60), it('pancake', 60)],
   },
   {
     id: 'shoulders-10',

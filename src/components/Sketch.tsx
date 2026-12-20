@@ -134,6 +134,68 @@ const POSES: Record<string, Pose> = {
     l1: [[70, 61], [90, 63]], l2: [[30, 61], [10, 63]],
     props: [{ k: 'line', d: 'M50,32 L50,38', dash: true, accent: true }],
   },
+  // ---------- Vorübungen Frosch & Pancake ----------
+  // Ansicht von oben (wie Frosch): ein Knie unter der Hüfte, das andere Bein gestreckt zur Seite, Gesäss schaukelt zurück.
+  'adductor-rock': {
+    noFloor: true,
+    h: [50, 12], n: [50, 21], p: [50, 42],
+    a1: [[58, 25], [58, 14]], a2: [[42, 25], [42, 14]],
+    l1: [[70, 43], [90, 44]], l2: [[38, 46], [38, 62]],
+    props: [{ k: 'line', d: 'M50,50 L50,60 M47,57 L50,60 L53,57', dash: false, accent: true }],
+  },
+  // Bauchlage von oben: ein Knie seitlich auf Hüfthöhe, anderes Bein lang.
+  'half-frog': {
+    noFloor: true,
+    h: [50, 10], n: [50, 19], p: [50, 41],
+    a1: [[60, 23], [60, 11]], a2: [[40, 23], [40, 11]],
+    l1: [[70, 40], [71, 56]], l2: [[48, 53], [47, 64]],
+    props: [{ k: 'line', d: 'M76,34 L84,34', dash: true, accent: true }],
+  },
+  // Frosch von oben, Becken schaukelt vor und zurück.
+  'frog-rock': {
+    noFloor: true,
+    h: [50, 12], n: [50, 21], p: [50, 42],
+    a1: [[58, 25], [58, 13]], a2: [[42, 25], [42, 13]],
+    l1: [[71, 44], [71, 62]], l2: [[29, 44], [29, 62]],
+    props: [{ k: 'line', d: 'M50,47 L50,61 M47,50 L50,47 L53,50 M47,58 L50,61 L53,58', accent: true }],
+  },
+  // Sitzend von vorn, Fusssohlen zusammen, Knie sinken nach aussen.
+  butterfly: {
+    h: [50, 13], n: [50, 21], p: [50, 52],
+    a1: [[57, 38], [53, 59]], a2: [[43, 38], [47, 59]],
+    l1: [[73, 55], [53, 61]], l2: [[27, 55], [47, 61]],
+    props: [{ k: 'line', d: 'M78,47 L80,56', dash: true, accent: true }, { k: 'line', d: 'M22,47 L20,56', dash: true, accent: true }],
+  },
+  // Von vorn: tief auf einem Bein, das andere gestreckt zur Seite, Fussspitze oben.
+  cossack: {
+    h: [39, 22], n: [40, 30], p: [40, 51],
+    a1: [[48, 37], [44, 41]], a2: [[33, 37], [37, 41]],
+    l1: [[62, 57], [84, 62]], l2: [[24, 46], [27, 64]],
+    props: [{ k: 'line', d: 'M84,62 L85,56', accent: true }, { k: 'line', d: 'M46,14 L66,14', dash: true, accent: true }],
+  },
+  // Von vorn: breiter Stand, aus der Hüfte nach vorn geklappt, Hände Richtung Boden.
+  'standing-pancake': {
+    h: [50, 50], n: [50, 42], p: [50, 30],
+    a1: [[57, 52], [57, 62]], a2: [[43, 52], [43, 62]],
+    l1: [[64, 47], [77, 64]], l2: [[36, 47], [23, 64]],
+    props: [{ k: 'line', d: 'M64,24 Q70,34 62,40', dash: true, accent: true }],
+  },
+  // Rückenlage, Gesäss an der Wand, Füsse an der Wand, Knie 90° nach aussen sinken lassen (Blick auf die Wand).
+  'wall-frog': {
+    noFloor: true,
+    h: [50, 64], n: [50, 56], p: [50, 40],
+    a1: [[60, 58], [70, 61]], a2: [[40, 58], [30, 61]],
+    l1: [[72, 38], [70, 12]], l2: [[28, 38], [30, 12]],
+    props: [{ k: 'line', d: 'M78,34 L86,34', dash: true, accent: true }, { k: 'line', d: 'M22,34 L14,34', dash: true, accent: true }, { k: 'line', d: 'M64,12 L76,12', accent: true }, { k: 'line', d: 'M24,12 L36,12', accent: true }],
+  },
+  // Rückenlage, Gesäss an der Wand, Beine als V an der Wand nach aussen sinken lassen (Blick auf die Wand).
+  'wall-straddle': {
+    noFloor: true,
+    h: [50, 64], n: [50, 56], p: [50, 40],
+    a1: [[60, 58], [70, 61]], a2: [[40, 58], [30, 61]],
+    l1: [[64, 23], [78, 5]], l2: [[36, 23], [22, 5]],
+    props: [{ k: 'line', d: 'M84,10 L88,18', dash: true, accent: true }, { k: 'line', d: 'M16,10 L12,18', dash: true, accent: true }],
+  },
   hamstring: {
     h: [66, 24], n: [60, 28], p: [44, 39],
     a1: [[60, 38], [57, 47]], a2: [[58, 38], [55, 46]],
