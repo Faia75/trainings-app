@@ -227,12 +227,13 @@ export const POSES: Record<string, Pose> = {
   },
 
   // ---------- Kraft ----------
+  // Oberste Position: Kinn über der Stange, Ellbogen voll gebeugt.
   'weighted-pullup': {
     noFloor: true,
-    h: [50, 12], n: [50, 20], p: [50, 41],
-    a1: [[63, 16], [61, 4]], a2: [[37, 16], [39, 4]],
-    l1: [[53, 53], [49, 63]], l2: [[47, 53], [51, 63]],
-    props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,41 L50,47' }, { k: 'rect', x: 45, y: 47, w: 10, h: 6 }],
+    h: [50, -1], n: [50, 7], p: [50, 28],
+    a1: [[61, 13], [61, 4]], a2: [[39, 13], [39, 4]],
+    l1: [[53, 40], [49, 50]], l2: [[47, 40], [51, 50]],
+    props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,28 L50,34' }, { k: 'rect', x: 45, y: 34, w: 10, h: 6 }],
   },
   bench: {
     h: [69, 39], n: [61, 41], p: [39, 41],
@@ -298,10 +299,11 @@ export const POSES: Record<string, Pose> = {
     a1: [[52, 30], [63, 30]], a2: [[50, 30], [61, 31]],
     props: [{ k: 'db', x: 65, y: 30, v: true }, { k: 'line', d: 'M70,32 A6,6 0 0,0 69,24', dash: true, accent: true }],
   },
+  // Tiefste Position: Standbein auf der Box gebeugt, Knie über dem Fuss, Ferse des freien Beins tippt Richtung Boden.
   'step-down': {
-    h: [44, 1], n: [44, 8], p: [45, 27],
-    a1: [[52, 13], [60, 14]], a2: [[37, 13], [29, 14]],
-    l1: [[45, 39], [44, 50]], l2: [[52, 39], [60, 60]],
+    h: [47, 11], n: [45, 19], p: [39, 37],
+    a1: [[53, 23], [61, 22]], a2: [[52, 24], [60, 23]],
+    l1: [[51, 42], [45, 50]], l2: [[48, 49], [56, 59]],
     props: [{ k: 'rect', x: 30, y: 50, w: 24, h: 14 }],
   },
   'reverse-nordic': {
@@ -346,7 +348,7 @@ export const POSES: Record<string, Pose> = {
   },
   'l-sit': {
     noFloor: true,
-    h: [46, 18], n: [50, 24], p: [50, 44],
+    h: [50, 16], n: [50, 24], p: [50, 44],
     a1: [[51, 14], [52, 4]], a2: [[49, 14], [48, 4]],
     l1: [[64, 44], [78, 44]], l2: [[64, 45.5], [78, 45.5]],
     props: [{ k: 'bar', y: 4 }],

@@ -15,7 +15,7 @@ interface Anim {
 
 const mx = (pts: [P, P]): [P, P] => pts.map(([x, y]) => [100 - x, y]) as [P, P]
 
-const ANIMS: Record<string, Anim> = {
+export const ANIMS: Record<string, Anim> = {
   // ---------- Mobilität ----------
   'arm-circles': {
     loop: true,
@@ -93,13 +93,17 @@ const ANIMS: Record<string, Anim> = {
     frames: [{ h: [74, 57], n: [66, 60], p: [42, 62], t: [54, 61], a1: [[60, 55], [65, 63]], a2: [[62, 55], [67, 64]] }],
   },
   // ---------- Kraft ----------
+  // Grundpose = oben (Kinn über der Stange), Bewegung bis in den gestreckten Hang.
   'weighted-pullup': {
+    move: 1.1,
+    hold: 0.5,
+    holdOther: 0.5,
     frames: [
       {
-        h: [50, 19], n: [50, 27], p: [50, 47],
-        a1: [[57, 15], [61, 4]], a2: [[43, 15], [39, 4]],
+        h: [50, 16], n: [50, 24], p: [50, 45],
+        a1: [[56, 14], [61, 4]], a2: [[44, 14], [39, 4]],
         l1: [[53, 57], [49, 66]], l2: [[47, 57], [51, 66]],
-        props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,47 L50,53' }, { k: 'rect', x: 45, y: 53, w: 10, h: 6 }],
+        props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,45 L50,51' }, { k: 'rect', x: 45, y: 51, w: 10, h: 6 }],
       },
     ],
   },
@@ -160,7 +164,7 @@ const ANIMS: Record<string, Anim> = {
   'reverse-wrist': { frames: [{ a1: [[52, 30], [62, 25]], a2: [[50, 30], [60, 26]], props: [{ k: 'db', x: 64, y: 23, v: true }] }] },
   'step-down': {
     move: 1.4,
-    frames: [{ h: [44, -4], n: [44, 3], p: [45, 22], a1: [[52, 8], [60, 9]], a2: [[37, 8], [29, 9]], l1: [[45, 36], [44, 50]], l2: [[52, 36], [56, 48]] }],
+    frames: [{ h: [44, 0], n: [44, 7], p: [45, 27], a1: [[52, 12], [60, 13]], a2: [[51, 13], [59, 14]], l1: [[45, 39], [44, 50]], l2: [[50, 38], [55, 48]] }],
   },
   'reverse-nordic': {
     move: 1.6,

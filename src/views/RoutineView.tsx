@@ -80,23 +80,25 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
   return (
     <div className="page tracker">
       <h2>🧘 Mobilität & Dehnen</h2>
-      <p className="muted">Routine wählen, mit Timer durchgehen oder ohne Timer als erledigt eintragen. Oder frei trainieren und Übung für Übung aufzeichnen.</p>
-      <button className="trk-save" onClick={() => go('mobil')}>
-        ▶ Freies Training (ad hoc)
+      <button className="card free-card" onClick={() => go('mobil')}>
+        <span className="free-icon">✍️</span>
+        <span>
+          <b>Frei trainieren</b>
+          <span className="sub">Übungen spontan wählen, Zeit je Übung, Countdown je Seite</span>
+        </span>
+        <span className="chev">›</span>
       </button>
+      <div className="trk-label">Gespeicherte Routinen</div>
       {DEFAULT_ROUTINES.map((r) => (
         <RoutineCard key={r.id} r={r} />
       ))}
-      {own.length > 0 && <div className="trk-label">Eigene Routinen</div>}
       {own.map((r) => (
         <RoutineCard key={r.id} r={r} own />
       ))}
       <button className="btn" onClick={() => go('mobility/neu')}>
         ＋ Eigene Routine
       </button>
-      <button className="btn" onClick={() => go('uebungen')}>
-        Alle Übungen mit Skizzen
-      </button>
+      <p className="hint">Routine antippen: mit Timer durchgehen oder ohne Timer als erledigt eintragen.</p>
     </div>
   )
 }

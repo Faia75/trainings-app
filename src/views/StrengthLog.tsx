@@ -1,15 +1,16 @@
 import { liveChanged } from '../lib/live'
 import { StravaChoice } from '../components/StravaChoice'
 import { useEffect, useRef, useState } from 'react'
-import { CORE_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, routineSec, sketchOf, type ExCat, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { SketchStrip } from './RoutineView'
+import { fmtSec } from './RoutineTimer'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
 import { beep } from '../lib/progressor'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
-import type { Exercise, Session } from '../lib/types'
+import type { AppConfig, Exercise, Session, StrengthRoutine } from '../lib/types'
 
 // Krafttraining live erfassen: Übungen mit Skizze, Sätze mit kg und Wiederholungen, Pausen-Timer.
 
@@ -29,7 +30,7 @@ interface LiveStrength {
   items: LiveItem[]
   restSec: number
   restUntil?: number
-  core?: { id: string; done: number; sec: number }[] // Rumpf-Blöcke mit Timer
+  core?: { id: string; done: number; sec: number }[] // Routinen-Blöcke mit Timer (Rumpf, Mobilität, Dehnen)
   planId?: string // gestartet aus einer geplanten Einheit: diese wird beim Speichern erledigt
   title?: string
 }
@@ -43,7 +44,14 @@ const load = (): LiveStrength | null => {
   }
 }
 
-/** Rumpf-Block (Short/Extreme) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
+/** Timer-Routine (Rumpf, Mobilität, Dehnen) nach id: Standard- und eigene Routinen. */
+export const timedRoutine = (id: string, config: AppConfig): TimedRoutine | undefined =>
+  [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
+
+const fromRoutine = (r: StrengthRoutine): LiveItem[] =>
+  r.items.map((x) => ({ ex: x.ex, name: x.name, sets: (x.sets.length ? x.sets : [{}]).map((st) => ({ kg: st.kg, reps: st.reps, done: false })) }))
+
+/** Timer-Routine (Rumpf, Mobilität …) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
 export function addCoreToStrength(id: string, done: number, sec: number) {
   const live = load() ?? { startedAt: Date.now() - sec * 1000, items: [], restSec: 120 }
   localStorage.setItem(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec }] }))
@@ -60,9 +68,13 @@ function lastItems(sessions: Session[]): LiveItem[] | undefined {
 }
 
 export function StrengthLog() {
-  const { sessions, save, get } = useStore()
+  const { sessions, save, get, config, saveConfig } = useStore()
   const [live, setLiveState] = useState<LiveStrength | null>(load)
   const [picker, setPicker] = useState(false)
+  const [routinePicker, setRoutinePicker] = useState(false)
+  const [saveAs, setSaveAs] = useState<string | null>(null)
+  const [savedMsg, setSavedMsg] = useState('')
+  const own = config.strengthRoutines ?? []
   const [finish, setFinish] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const setLive = (l: LiveStrength | null) => {
@@ -105,6 +117,19 @@ export function StrengthLog() {
             ↻ Wie letztes Mal ({prev.map((p) => exDef(p.ex)?.name).join(', ')})
           </button>
         )}
+        {own.length > 0 && <div className="trk-label">Gespeicherte Routinen</div>}
+        {own.map((r) => (
+          <div key={r.id} className="card routine-row">
+            <button className="routine-row-main" onClick={() => setLive({ startedAt: Date.now(), items: fromRoutine(r), restSec: 120, title: r.name })}>
+              <b>▶ {r.name}</b>
+              <span className="sub">{r.items.map((x) => x.name ?? exDef(x.ex)?.name ?? x.ex).join(', ')}</span>
+            </button>
+            <button className="icon" aria-label={`Routine ${r.name} löschen`} onClick={() => confirmDiscard('Nochmals tippen zum Löschen') && saveConfig({ ...config, strengthRoutines: own.filter((x) => x.id !== r.id) })}>
+              🗑
+            </button>
+          </div>
+        ))}
+        <p className="hint">Eigene Routine: Training zusammenstellen und im laufenden Training „Als Routine speichern“ tippen. Rumpf- und Mobilitätsroutinen lassen sich im Training als Block dazunehmen.</p>
       </div>
     )
   }
@@ -127,7 +152,7 @@ export function StrengthLog() {
   const curSet = cur ? cur.sets.findIndex((s) => !s.done) : -1
   const nameOf = (x: LiveItem) => x.name ?? exDef(x.ex)?.name ?? x.ex
 
-  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} plan={live.planId ? get(live.planId) : undefined} />
+  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} plan={live.planId ? get(live.planId) : undefined} config={config} />
 
   return (
     <div className="page tracker strength">
@@ -183,18 +208,18 @@ export function StrengthLog() {
         )
       })}
       {live.core?.map((c, i) => {
-        const r = CORE_ROUTINES.find((x) => x.id === c.id)
+        const r = timedRoutine(c.id, config)
         if (!r) return null
         return (
           <div key={`core${i}`} className="card str-item">
             <div className="str-head">
               <span>
-                <b>💪 {r.name}</b>
+                <b>{r.kind === 'core' ? '💪' : '🧘'} {r.name}</b>
                 <span className="sub">
                   {c.done}/{r.items.length} Übungen · {r.items[0].sec}/{r.restSec} s{c.done === r.items.length ? ' · komplett ✓' : ''}
                 </span>
               </span>
-              <button className="icon" onClick={() => setLive({ ...live, core: live.core!.filter((_, j) => j !== i) })} aria-label="Rumpf-Block entfernen">
+              <button className="icon" onClick={() => setLive({ ...live, core: live.core!.filter((_, j) => j !== i) })} aria-label="Routinen-Block entfernen">
                 ✕
               </button>
             </div>
@@ -205,13 +230,9 @@ export function StrengthLog() {
       <button className="btn" onClick={() => setPicker(true)}>
         ＋ Übung
       </button>
-      <div className="str-actions core-add">
-        {CORE_ROUTINES.map((r) => (
-          <button key={r.id} className="btn" onClick={() => go(`routine/${r.id}?kraft=1`)}>
-            💪 ＋ {r.name}
-          </button>
-        ))}
-      </div>
+      <button className="btn" onClick={() => setRoutinePicker(true)}>
+        ＋ Routine
+      </button>
       <div className="trk-label">Pause nach jedem Satz</div>
       <div className="trk-chips">
         {[60, 90, 120, 180, 240].map((s) => (
@@ -223,6 +244,40 @@ export function StrengthLog() {
       <button className="trk-save" disabled={!live.items.some((x) => x.sets.some((s) => s.done)) && !live.core?.some((c) => c.done > 0)} onClick={() => setFinish(true)}>
         ■ Training beenden
       </button>
+      {live.items.length > 0 &&
+        (saveAs === null ? (
+          <button className="btn" onClick={() => (setSaveAs(live.title && live.title !== 'Krafttraining' ? live.title : ''), setSavedMsg(''))}>
+            💾 Als Routine speichern
+          </button>
+        ) : (
+          <div className="card save-as">
+            <label>
+              Name der Routine
+              <input autoFocus value={saveAs} placeholder="z.B. Oberkörper A" onChange={(e) => setSaveAs(e.target.value)} />
+            </label>
+            <div className="row">
+              <button
+                className="btn primary"
+                disabled={!saveAs.trim()}
+                onClick={async () => {
+                  const name = saveAs.trim()
+                  const items = live.items.map((x) => ({ ex: x.ex, ...(x.name ? { name: x.name } : {}), sets: x.sets.map((st) => ({ kg: st.kg, reps: st.reps })) }))
+                  const same = own.find((r) => r.name.toLowerCase() === name.toLowerCase())
+                  const list = same ? own.map((r) => (r.id === same.id ? { ...r, name, items } : r)) : [...own, { id: newId(), name, items }]
+                  await saveConfig({ ...config, strengthRoutines: list })
+                  setSaveAs(null)
+                  setSavedMsg(same ? `Routine „${name}“ aktualisiert.` : `Routine „${name}“ gespeichert.`)
+                }}
+              >
+                Speichern
+              </button>
+              <button className="btn" onClick={() => setSaveAs(null)}>
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        ))}
+      {savedMsg && <p className="hint">{savedMsg}</p>}
       <button className="btn" onClick={() => confirmDiscard() && setLive(null)}>
         Verwerfen
       </button>
@@ -241,6 +296,18 @@ export function StrengthLog() {
           )}
         </div>
       )}
+      {routinePicker && (
+        <RoutinePicker
+          own={own}
+          timed={[...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])]}
+          onStrength={(r) => {
+            setLive({ ...live, items: [...live.items, ...fromRoutine(r)], title: live.items.length || live.core?.length ? live.title : r.name })
+            setRoutinePicker(false)
+          }}
+          onTimed={(r) => go(`routine/${r.id}?kraft=1`)}
+          onClose={() => setRoutinePicker(false)}
+        />
+      )}
       {picker && (
         <Picker
           onPick={(id) => {
@@ -257,10 +324,10 @@ export function StrengthLog() {
 
 // Kein window.confirm (blockiert Timer/Wake-Lock nicht, aber stört auf iOS): zweimal tippen
 let discardArmed = 0
-function confirmDiscard() {
+function confirmDiscard(text = 'Nochmals tippen zum Verwerfen') {
   if (Date.now() - discardArmed < 3000) return true
   discardArmed = Date.now()
-  alertHint('Nochmals tippen zum Verwerfen')
+  alertHint(text)
   return false
 }
 function alertHint(text: string) {
@@ -282,6 +349,71 @@ function SetRow({ n, s, onChange, onToggle }: { n: number; s: LiveSet; onChange:
         ✓
       </button>
     </>
+  )
+}
+
+/** Routine ins laufende Training: Kraft-Routinen bringen ihre Übungen mit, Timer-Routinen laufen als Block. */
+function RoutinePicker({
+  own,
+  timed,
+  onStrength,
+  onTimed,
+  onClose,
+}: {
+  own: StrengthRoutine[]
+  timed: TimedRoutine[]
+  onStrength: (r: StrengthRoutine) => void
+  onTimed: (r: TimedRoutine) => void
+  onClose: () => void
+}) {
+  const group = (label: string, list: TimedRoutine[]) =>
+    list.length > 0 && (
+      <>
+        <div className="trk-label">{label}</div>
+        {list.map((r) => (
+          <button key={r.id} className="card routine-card" onClick={() => onTimed(r)}>
+            <span className="routine-head">
+              <b>{r.name}</b>
+              <span className="muted">
+                {fmtSec(routineSec(r))} · {r.items.length} Übungen · mit Timer
+              </span>
+            </span>
+            <SketchStrip r={r} />
+          </button>
+        ))}
+      </>
+    )
+  return (
+    <div className="sheet" onClick={onClose}>
+      <div className="sheet-body" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <b>Routine hinzufügen</b>
+          <button className="icon" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <div className="trk-label">Krafttraining</div>
+        {own.length === 0 && <p className="hint">Noch keine gespeichert. Im Training „Als Routine speichern“ tippen.</p>}
+        {own.map((r) => (
+          <button key={r.id} className="card routine-card" onClick={() => onStrength(r)}>
+            <span className="routine-head">
+              <b>{r.name}</b>
+              <span className="muted">
+                {r.items.length} Übungen · {r.items.reduce((a, x) => a + x.sets.length, 0)} Sätze
+              </span>
+            </span>
+            <span className="sketch-strip">
+              {[...new Set(r.items.map((x) => x.ex))].slice(0, 7).map((id) => {
+                const d = exDef(id)
+                return d ? <Sketch key={id} {...sketchOf(d)} size={44} /> : null
+              })}
+            </span>
+          </button>
+        ))}
+        {group('Rumpf', timed.filter((r) => r.kind === 'core'))}
+        {group('Mobilität & Dehnen', timed.filter((r) => r.kind !== 'core'))}
+      </div>
+    </div>
   )
 }
 
@@ -323,7 +455,9 @@ function Finish({
   onSaved,
   save,
   plan,
+  config,
 }: {
+  config: AppConfig
   live: LiveStrength
   min: number
   onBack: () => void
@@ -355,13 +489,13 @@ function Finish({
     })
     .filter((e) => e.sets > 0)
   for (const c of live.core ?? []) {
-    const r = CORE_ROUTINES.find((x) => x.id === c.id)
+    const r = timedRoutine(c.id, config)
     r?.items.slice(0, c.done).forEach((x) => {
       const d = exDef(x.ex)
       exercises.push({ name: `${d?.name ?? x.ex} (${r.name})`, code: x.ex, stravaType: d?.strava, durationSec: x.sec, sets: 1, done: true })
     })
   }
-  const coreNames = (live.core ?? []).map((c) => CORE_ROUTINES.find((x) => x.id === c.id)?.name).filter(Boolean)
+  const coreNames = (live.core ?? []).map((c) => timedRoutine(c.id, config)?.name).filter(Boolean)
   const vol = live.items.reduce((a, it) => a + it.sets.filter((s) => s.done).reduce((b, s) => b + (s.kg ?? 0) * (s.reps ?? 0), 0), 0)
 
   const submit = async () => {
@@ -376,7 +510,7 @@ function Finish({
       section: plan?.section ?? 'climbing',
       type: plan?.type ?? 'strength',
       status: 'done',
-      title: plan?.title ?? (live.items.length ? (coreNames.length ? `Krafttraining + ${coreNames.join(' + ')}` : 'Krafttraining') : coreNames.join(' + ')),
+      title: plan?.title ?? (live.items.length ? [live.title ?? 'Krafttraining', ...coreNames].join(' + ') : coreNames.join(' + ')),
       durationMin: min,
       rpe,
       source: plan?.source ?? 'app',
@@ -420,7 +554,7 @@ function Finish({
             {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
           </div>
         ))}
-      {coreNames.length > 0 && <div className="muted">Rumpf: {coreNames.join(', ')}</div>}
+      {coreNames.length > 0 && <div className="muted">Routinen: {coreNames.join(', ')}</div>}
       <div className="trk-label">Wie hart war's? (RPE)</div>
       <div className="trk-rpe">
         {[4, 5, 6, 7, 8, 9, 10].map((n) => (
