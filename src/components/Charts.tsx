@@ -14,11 +14,13 @@ export function StackedBars({
   series,
   unit = 'h',
   xLabel,
+  legend = true,
 }: {
   rows: { label: string; values: Record<string, number> }[]
   series: Series[]
   unit?: 'h' | 'n'
   xLabel?: string
+  legend?: boolean
 }) {
   const [sel, setSel] = useState<number | null>(null)
   const W = 340
@@ -90,7 +92,7 @@ export function StackedBars({
             ))}
         </div>
       ) : (
-        <Legend series={series.filter((s) => rows.some((r) => r.values[s.key]))} />
+        legend && <Legend series={series.filter((s) => rows.some((r) => r.values[s.key]))} />
       )}
     </div>
   )
