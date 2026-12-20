@@ -714,3 +714,9 @@ nav button { padding: 4px 8px; position: relative; }
 .ex-caution { display: flex; flex-direction: column; gap: 2px; background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.35); border-radius: 10px; padding: 8px 10px; margin-top: 14px; font-size: .9rem; }
 .ex-nav { display: flex; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
 .ex-nav .btn { font-size: .8rem; }
+
+/* Strava-Upload: Schalter pro Kategorie und pro Einheit */
+.strava-row { padding: 6px 0; }
+.strava-row input, .strava-choice input { width: 20px; height: 20px; flex: 0 0 auto; }
+.strava-choice { margin: 12px 0; }
+.strava-choice .sub { font-size: .85rem; }

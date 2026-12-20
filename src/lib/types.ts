@@ -213,6 +213,7 @@ export interface Session {
   planName?: string // Name des Plans, aus dem die Einheit stammt
   planId?: string // id des Trainingsblocks (config.json planBlocks)
   noCalendar?: boolean // nicht in den Google-Kalender synchronisieren
+  strava?: boolean // zu Strava hochladen: true/false übersteuert die Kategorie-Einstellung, ohne = Standard
   source?: 'app' | 'claude' | 'strava'
   location?: string
   finger?: { tool?: 'hangboard' | 'crimpblock'; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
@@ -238,6 +239,13 @@ export interface AppConfig {
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
   devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
+  strava?: StravaSettings // Upload zu Strava (liest scripts/strava-push.mjs im Daten-Repo)
+}
+
+/** Welche Kategorien zu Strava gehen. Ohne Eintrag gilt der Standard (src/lib/strava.ts). */
+export interface StravaSettings {
+  types?: Partial<Record<SessionType, boolean>>
+  skipBlackroll?: boolean // reine Blackroll-Einheiten nicht hochladen (Standard: ja)
 }
 
 /** Boulderhalle mit eigenem Farbcode (colors: Farb-Schlüssel von leicht nach schwer). */
