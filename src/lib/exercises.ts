@@ -57,6 +57,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'half-frog', name: 'Halber Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, ein Knie seitlich auf Hüfthöhe anwinkeln, Becken flach. Knieschonende Vorstufe zum Frosch.', perSide: true, sec: 45 },
   { id: 'standing-pancake', name: 'Stehender Pancake', cat: 'stretch', strava: 'STRETCH', cue: 'Breiter Stand, mit langem Rücken aus der Hüfte nach vorn klappen und langsam wieder auf. Später mit leichter Kurzhantel.', sec: 45 },
   { id: 'wall-frog', name: 'Wand-Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Fusssohlen flach an der Wand, Knie 90°. Knie passiv nach aussen sinken lassen, Füsse bleiben hüftbreit.', sec: 90 },
+  { id: 'straddle-fold-flat', name: 'Stehende Grätsche, Rücken gerade', cat: 'stretch', strava: 'STRETCH', cue: 'Beine so breit wie möglich, Rücken gerade und lang. Aus der Hüfte so weit nach vorn kippen wie es mit geradem Rücken geht, halten und mit jedem Ausatmen etwas tiefer. Nicht rund werden.', sec: 60 },
   { id: 'wall-straddle', name: 'Wand-Grätsche', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Beine als V passiv nach aussen sinken lassen.', sec: 90 },
   { id: 'cobra', name: 'Kobra', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, Hände unter den Schultern, Brust heben, Becken bleibt unten.', sec: 45 },
   // Kraft
