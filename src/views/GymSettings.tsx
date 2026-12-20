@@ -38,7 +38,6 @@ export function GymSettings() {
 
   return (
     <section>
-      <h3>Boulderhallen & Farbcodes</h3>
       <p className="hint">Pro Halle die Griff-Farben von leicht nach schwer. Beim Aufzeichnen wählst du die Halle, die Farbtasten passen sich an.</p>
       {gyms.map((g, gi) => (
         <div key={g.id} className="card gym-card">

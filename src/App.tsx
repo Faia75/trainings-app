@@ -34,7 +34,7 @@ export default function App() {
   const { parts, query } = useRoute()
   const { loading, error, reload, backend, pending, online, sync } = useStore()
   const [page, a] = parts
-  const top = TOP.includes(page) || !page
+  const top = (TOP.includes(page) && !(page === 'einstellungen' && a)) || !page
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
@@ -73,7 +73,7 @@ export default function App() {
       view = <PlanView edit={a} />
       break
     case 'einstellungen':
-      view = <SettingsView />
+      view = <SettingsView key={a ?? 'list'} sub={a} />
       break
     case 's':
       view = <SessionDetail id={a} />
@@ -117,7 +117,7 @@ export default function App() {
       <header>
         {top ? <h1>Training</h1> : <button className="icon back" onClick={() => back()}>‹ Zurück</button>}
         <span className="status">
-          {backend.kind === 'local' && <span className="pill warn" onClick={() => go('einstellungen')}>lokal</span>}
+          {backend.kind === 'local' && <span className="pill warn" onClick={() => go('einstellungen/speicher')}>lokal</span>}
           {!online && <span className="pill warn">offline</span>}
           {pending > 0 && (
             <span className="pill warn" onClick={() => void sync()} title="Wird hochgeladen, sobald wieder Netz da ist">

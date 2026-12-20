@@ -226,6 +226,13 @@ export interface Session {
   endurance?: EnduranceData
 }
 
+/** Gespeichertes Krafttraining: Übungen mit Sätzen, Wiederholungen und Gewicht als Vorlage. */
+export interface StrengthRoutine {
+  id: string
+  name: string
+  items: { ex: string; name?: string; sets: { kg?: number; reps?: number }[] }[]
+}
+
 export interface AppConfig {
   hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt
   colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
@@ -237,6 +244,7 @@ export interface AppConfig {
   gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
+  strengthRoutines?: StrengthRoutine[] // gespeicherte Krafttrainings (Übungen mit Sätzen)
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
   devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
   strava?: StravaSettings // Upload zu Strava (liest scripts/strava-push.mjs im Daten-Repo)

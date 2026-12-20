@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
+import { go } from '../lib/router'
+import { gymsOf } from '../lib/climbing'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
@@ -11,16 +13,133 @@ import type { FingerRef } from '../lib/types'
 import type { Group, Session, SessionType } from '../lib/types'
 import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
 
-export function SettingsView() {
-  const { backend, config, saveConfig, sessions, save } = useStore()
+interface Page {
+  key: string
+  label: string
+  icon: string
+  bg: string // Farbe des Symbol-Kästchens (wie iOS-Einstellungen)
+  value?: (ctx: ReturnType<typeof useStore>) => string
+  view: () => React.ReactNode
+}
+
+const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
+  {
+    title: 'Daten',
+    pages: [
+      {
+        key: 'speicher',
+        label: 'Datenspeicher & Sync',
+        icon: '☁️',
+        bg: '#2563eb',
+        value: ({ backend }) => (backend.kind === 'github' ? 'GitHub' : 'nur lokal'),
+        view: () => <StorageSettings />,
+      },
+      { key: 'sicherung', label: 'Sicherung', icon: '💾', bg: '#64748b', value: () => 'Export / Import', view: () => <BackupSettings /> },
+    ],
+  },
+  {
+    title: 'Verbindungen',
+    pages: [
+      {
+        key: 'strava',
+        label: 'Strava-Upload',
+        icon: '⬆️',
+        bg: '#fc4c02',
+        value: ({ config }) => {
+          const n = [...CLIMB_TYPES, ...HEALTH_TYPES, ...ENDURANCE_TYPES].filter((t) => stravaTypeOn(t, config)).length
+          return n ? `${n} Kategorien` : 'aus'
+        },
+        view: () => <StravaSettings />,
+      },
+      {
+        key: 'tindeq',
+        label: 'Tindeq Progressor',
+        icon: '📶',
+        bg: '#0ea5e9',
+        value: () => (bluetoothAvailable() ? 'Bluetooth ✓' : 'kein Bluetooth'),
+        view: () => <TindeqSettings />,
+      },
+    ],
+  },
+  {
+    title: 'Training',
+    pages: [
+      {
+        key: 'fingerkraft',
+        label: 'Fingerkraft (MVC / CF)',
+        icon: '✋',
+        bg: '#a855f7',
+        value: ({ config }) => (config.finger?.mvcL || config.finger?.mvcR ? `MVC ${config.finger.mvcL ?? '–'} / ${config.finger.mvcR ?? '–'} kg` : ''),
+        view: () => <FingerProfileSettings />,
+      },
+      { key: 'crimpbloecke', label: 'Crimpblöcke', icon: '🧱', bg: '#7c3aed', value: () => `${allDevices().length}`, view: () => <DeviceSettings /> },
+      {
+        key: 'hallen',
+        label: 'Boulderhallen & Farbcodes',
+        icon: '🧗',
+        bg: '#16a34a',
+        value: ({ config }) => `${gymsOf(config).length}`,
+        view: () => <GymSettings />,
+      },
+      { key: 'ausdauer', label: 'Ausdauer', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Puls locker bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+    ],
+  },
+  {
+    title: 'Darstellung',
+    pages: [{ key: 'farben', label: 'Farben der Kategorien', icon: '🎨', bg: '#db2777', view: () => <ColorSettings /> }],
+  },
+]
+
+export const SETTINGS_PAGES = GROUPS_SETTINGS.flatMap((g) => g.pages)
+
+/** Einstellungen wie in iOS: Übersicht mit gruppierten Zeilen, Details auf eigener Seite (#/einstellungen/<key>). */
+export function SettingsView({ sub }: { sub?: string }) {
+  const ctx = useStore()
+  const { config } = ctx
+  const page = sub ? SETTINGS_PAGES.find((p) => p.key === sub) : undefined
+  if (page)
+    return (
+      <div className="page form settings-sub">
+        <h2>
+          <span className="set-icon" style={{ background: page.bg }}>
+            {page.icon}
+          </span>
+          {page.label}
+        </h2>
+        <div key={`${page.key}:${JSON.stringify(page.key === 'hallen' ? config.gyms ?? null : page.key === 'fingerkraft' ? config.finger ?? null : null)}`}>{page.view()}</div>
+      </div>
+    )
+  return (
+    <div className="page settings">
+      <h2>Einstellungen</h2>
+      {GROUPS_SETTINGS.map((g, i) => (
+        <div key={i}>
+          {g.title && <div className="set-group-title">{g.title}</div>}
+          <div className="set-group">
+            {g.pages.map((p) => (
+              <button key={p.key} className="set-row" onClick={() => go(`einstellungen/${p.key}`)}>
+                <span className="set-icon" style={{ background: p.bg }}>
+                  {p.icon}
+                </span>
+                <span className="set-label">{p.label}</span>
+                <span className="set-value">{p.value?.(ctx)}</span>
+                <span className="chev">›</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function StorageSettings() {
+  const { backend } = useStore()
   const cur = loadGithubSettings()
   const [owner, setOwner] = useState(cur?.owner ?? 'Faia75')
   const [repo, setRepo] = useState(cur?.repo ?? 'trainings-daten')
   const [token, setToken] = useState(cur?.token ?? '')
   const [msg, setMsg] = useState<string | null>(null)
-  const [hr, setHr] = useState(config.hrEasyMax)
-  const [importText, setImportText] = useState('')
-
   const connect = async () => {
     setMsg('Prüfe Zugriff…')
     try {
@@ -33,7 +152,83 @@ export function SettingsView() {
       setMsg('Fehler: ' + (e as Error).message)
     }
   }
+  return (
+    <section>
+      <p className="muted">
+        Aktuell: <strong>{backend.kind === 'github' ? `GitHub (${cur?.owner}/${cur?.repo})` : 'nur lokal auf diesem Gerät'}</strong>
+      </p>
+      <p className="hint">
+        Für Sync zwischen iPhone und iPad: GitHub-Token mit Schreibzugriff auf das Daten-Repo erstellen (github.com → Settings → Developer settings →
+        Fine-grained tokens → nur Repo „trainings-daten“, Berechtigung „Contents: Read and write“).
+      </p>
+      <label>
+        GitHub-Benutzer
+        <input value={owner} onChange={(e) => setOwner(e.target.value)} autoCapitalize="off" />
+      </label>
+      <label>
+        Daten-Repo
+        <input value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" />
+      </label>
+      <label>
+        Token
+        <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoCapitalize="off" autoComplete="off" />
+      </label>
+      <div className="actions">
+        <button className="btn primary" onClick={connect} disabled={!owner || !repo || !token}>
+          Verbinden
+        </button>
+        {cur && (
+          <button
+            className="btn"
+            onClick={() => {
+              saveGithubSettings(null)
+              location.reload()
+            }}
+          >
+            Trennen (lokal weiter)
+          </button>
+        )}
+      </div>
+      {msg && <p className="hint">{msg}</p>}
+    </section>
+  )
+}
 
+function EnduranceSettings() {
+  const { config, saveConfig } = useStore()
+  const [hr, setHr] = useState(config.hrEasyMax)
+  const [msg, setMsg] = useState('')
+  return (
+    <section>
+      <label>
+        Puls-Grenze locker (Ø Puls bis …)
+        <input type="number" inputMode="numeric" value={hr} onChange={(e) => setHr(Number(e.target.value))} />
+      </label>
+      <p className="hint">Einheiten mit tieferem Durchschnittspuls zählen in den Auswertungen als locker.</p>
+      <button className="btn small" onClick={() => saveConfig({ ...config, hrEasyMax: hr }).then(() => setMsg('Gespeichert.'))}>
+        Speichern
+      </button>
+      {msg && <p className="hint">{msg}</p>}
+    </section>
+  )
+}
+
+function TindeqSettings() {
+  return (
+    <section>
+      <p className="muted">
+        Bluetooth in diesem Browser: <strong>{bluetoothAvailable() ? 'verfügbar ✓' : 'nicht verfügbar'}</strong>
+        {!bluetoothAvailable() && ' – auf iPhone/iPad die App in der Bluefy-App öffnen.'}
+      </p>
+      <p className="hint">Ohne Tindeq lässt sich die Ansicht mit einem Demo-Gerät ausprobieren.</p>
+    </section>
+  )
+}
+
+function BackupSettings() {
+  const { sessions, save } = useStore()
+  const [importText, setImportText] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(sessions.filter((s) => s.source !== 'strava'), null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
@@ -41,7 +236,6 @@ export function SettingsView() {
     a.download = `training-export-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
   }
-
   const importJson = async () => {
     try {
       const list = JSON.parse(importText) as Session[]
@@ -53,93 +247,22 @@ export function SettingsView() {
       setMsg('Import fehlgeschlagen: ' + (e as Error).message)
     }
   }
-
   return (
-    <div className="page form">
-      <h2>Einstellungen</h2>
-
-      <section>
-        <h3>Datenspeicher</h3>
-        <p className="muted">
-          Aktuell: <strong>{backend.kind === 'github' ? `GitHub (${cur?.owner}/${cur?.repo})` : 'nur lokal auf diesem Gerät'}</strong>
-        </p>
-        <p className="hint">
-          Für Sync zwischen iPhone und iPad: GitHub-Token mit Schreibzugriff auf das Daten-Repo erstellen (github.com → Settings →
-          Developer settings → Fine-grained tokens → nur Repo „trainings-daten“, Berechtigung „Contents: Read and write“).
-        </p>
-        <label>
-          GitHub-Benutzer
-          <input value={owner} onChange={(e) => setOwner(e.target.value)} autoCapitalize="off" />
-        </label>
-        <label>
-          Daten-Repo
-          <input value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" />
-        </label>
-        <label>
-          Token
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoCapitalize="off" autoComplete="off" />
-        </label>
-        <div className="actions">
-          <button className="btn primary" onClick={connect} disabled={!owner || !repo || !token}>
-            Verbinden
-          </button>
-          {cur && (
-            <button
-              className="btn"
-              onClick={() => {
-                saveGithubSettings(null)
-                location.reload()
-              }}
-            >
-              Trennen (lokal weiter)
-            </button>
-          )}
-        </div>
-      </section>
-
-      <section>
-        <h3>Ausdauer</h3>
-        <label>
-          Puls-Grenze locker (Ø Puls bis …)
-          <input type="number" inputMode="numeric" value={hr} onChange={(e) => setHr(Number(e.target.value))} />
-        </label>
-        <button className="btn small" onClick={() => saveConfig({ ...config, hrEasyMax: hr }).then(() => setMsg('Gespeichert.'))}>
-          Speichern
+    <section>
+      <div className="actions">
+        <button className="btn" onClick={exportJson}>
+          Export (JSON)
         </button>
-      </section>
-
-      <StravaSettings />
-      <GymSettings key={JSON.stringify(config.gyms ?? null)} />
-      <ColorSettings />
-
-      <DeviceSettings />
-      <FingerProfileSettings key={JSON.stringify(config.finger ?? null)} />
-
-      <section>
-        <h3>Tindeq Progressor</h3>
-        <p className="muted">
-          Bluetooth in diesem Browser: <strong>{bluetoothAvailable() ? 'verfügbar ✓' : 'nicht verfügbar'}</strong>
-          {!bluetoothAvailable() && ' – auf iPhone/iPad die App in der Bluefy-App öffnen.'}
-        </p>
-      </section>
-
-      <section>
-        <h3>Sicherung</h3>
-        <div className="actions">
-          <button className="btn" onClick={exportJson}>
-            Export (JSON)
-          </button>
-        </div>
-        <label>
-          Import (JSON-Liste von Einheiten einfügen)
-          <textarea rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} />
-        </label>
-        <button className="btn small" onClick={importJson} disabled={!importText.trim()}>
-          Importieren
-        </button>
-      </section>
+      </div>
+      <label>
+        Import (JSON-Liste von Einheiten einfügen)
+        <textarea rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} />
+      </label>
+      <button className="btn small" onClick={importJson} disabled={!importText.trim()}>
+        Importieren
+      </button>
       {msg && <p className="hint">{msg}</p>}
-    </div>
+    </section>
   )
 }
 
@@ -175,7 +298,6 @@ function StravaSettings() {
   const skipRoll = config.strava?.skipBlackroll ?? true
   return (
     <section>
-      <h3>Strava-Upload</h3>
       <p className="hint">
         Erledigte Einheiten dieser Kategorien lädt das Daten-Repo automatisch zu Strava hoch. Beim Speichern einer Einheit lässt sich das für diese eine
         Einheit ändern. Ausdauer ist aus, weil sie schon von Garmin kommt; Einträge, die von Strava stammen, gehen nie zurück.
@@ -264,7 +386,6 @@ function ColorSettings() {
   }
   return (
     <section>
-      <h3>Farben der Kategorien</h3>
       <p className="hint">Farbfeld antippen und neue Farbe wählen. Gilt auf allen Geräten.</p>
       <div className="color-group">Alle-Ansicht (Gruppen)</div>
       {GROUPS.map((g) => {
@@ -292,11 +413,6 @@ function ColorSettings() {
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Ausdauer</div>
-      <p className="hint warn">
-        ⚠️ Achtung Doppel: Aktivitäten, die Garmin schon über Strava in die App lädt, sind bereits auf Strava. Schaltest du hier eine
-        Ausdauer-Kategorie ein und erfasst dieselbe Aktivität zusätzlich in der App, landet sie doppelt auf Strava. Die von Strava
-        geladenen Einträge selbst lädt die App nie zurück.
-      </p>
       {ENDURANCE_TYPES.map(row)}
       <div className="color-group">Mobilität & Physio</div>
       {HEALTH_TYPES.map(row)}
@@ -334,7 +450,6 @@ function FingerProfileSettings() {
   const pct = (cf?: number, mvc?: number) => (cf && mvc ? `${Math.round((cf / mvc) * 100)} %` : '–')
   return (
     <section>
-      <h3>Fingerkraft (Tindeq)</h3>
       <p className="muted">
         Wie die FTP beim Rad: Einheiten mit Ziel in % von MVC oder CF rechnen ihre kg pro Hand aus dem Wert ihres Griffs. Nach einem Max- oder CF-Test
         werden die Werte automatisch übernommen.

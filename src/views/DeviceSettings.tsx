@@ -53,7 +53,6 @@ export function DeviceSettings() {
 
   return (
     <section>
-      <h3>Crimpblöcke</h3>
       <p className="muted">Griffe der Blöcke erscheinen als Skizze im Training. Eigene Blöcke anlegen oder eine Vorlage kopieren und anpassen.</p>
       {allDevices().map((d) => (
         <div key={d.id} className="card routine">

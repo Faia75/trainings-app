@@ -183,7 +183,7 @@ function Setup({
                 {g.name}
               </button>
             ))}
-            <button onClick={() => go('einstellungen')}>＋ Halle</button>
+            <button onClick={() => go('einstellungen/hallen')}>＋ Halle</button>
           </div>
           <div className="gym-strip">
             {gymColors(gymOf(config, gymId)).map((c) => (
@@ -232,18 +232,10 @@ function Setup({
       <div className="trk-label" style={{ marginTop: 14 }}>
         Mobilität & Dehnen
       </div>
-      <div className="trk-types four">
-        <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('routine/climb-20')}>
-          <span>🧘</span>
-          Komplett 20 min
-        </button>
+      <div className="trk-types">
         <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('mobility')}>
-          <span>🤸</span>
-          Routinen
-        </button>
-        <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('mobil')}>
-          <span>✍️</span>
-          Frei
+          <span>🧘</span>
+          Mobilität & Dehnen
         </button>
         <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('uebungen')}>
           <span>📖</span>

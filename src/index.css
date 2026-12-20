@@ -716,7 +716,40 @@ nav button { padding: 4px 8px; position: relative; }
 .ex-nav .btn { font-size: .8rem; }
 
 /* Strava-Upload: Schalter pro Kategorie und pro Einheit */
-.strava-row { padding: 6px 0; }
-.strava-row input, .strava-choice input { width: 20px; height: 20px; flex: 0 0 auto; }
+.strava-choice input { width: 20px; height: 20px; flex: 0 0 auto; }
+.strava-row input { flex: 0 0 auto; }
 .strava-choice { margin: 12px 0; }
 .strava-choice .sub { font-size: .85rem; }
+
+/* Mobilität: Frei-Karte oben */
+.free-card { display: flex; align-items: center; gap: 12px; padding: 14px; border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.free-card .free-icon { font-size: 1.8rem; }
+.free-card > span:nth-child(2) { flex: 1; }
+.chev { color: var(--muted); font-size: 1.4rem; line-height: 1; }
+.trk-types button { text-align: center; }
+.routine-row { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 0; }
+.routine-row-main { flex: 1; text-align: left; background: none; border: 0; padding: 12px; }
+.save-as .row { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Einstellungen im iOS-Stil: gruppierte Listen, Symbol-Kästchen, Detailseiten */
+.settings h2 { margin-bottom: 6px; }
+.set-group-title { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 18px 14px 6px; }
+.set-group { background: var(--card); border-radius: 12px; overflow: hidden; }
+.set-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0 0 0 14px; min-height: 48px; text-align: left; }
+.set-row > :not(.set-icon) { padding: 13px 0; border-bottom: 1px solid var(--line); }
+.set-row:last-child > :not(.set-icon) { border-bottom: 0; }
+.set-row:active { background: var(--card2); }
+.set-icon { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; }
+.set-label { flex: 1; font-size: 1rem; }
+.set-value { color: var(--muted); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; padding-right: 6px !important; }
+.set-row .chev { padding-right: 14px !important; }
+.settings-sub h2 { display: flex; align-items: center; gap: 10px; }
+.settings-sub .color-group { margin-top: 16px; }
+/* Schalter statt Häkchen (Strava) */
+.form label.strava-row, label.strava-row { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.strava-row input[type='checkbox'] { order: 3; }
+.strava-row > span:not(.spinner) { flex: 1; }
+.strava-row input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); position: relative; transition: background .2s; margin: 0; }
+.strava-row input[type='checkbox']::before { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.strava-row input[type='checkbox']:checked { background: var(--ok); border-color: var(--ok); }
+.strava-row input[type='checkbox']:checked::before { transform: translateX(20px); }
