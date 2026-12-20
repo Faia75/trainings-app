@@ -6,7 +6,7 @@ import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { acwr, enduranceIntensity } from '../lib/stats'
-import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
+import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, currentLabel, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
@@ -70,7 +70,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
       </section>
 
       <section>
-        <h3>{recentLabel(period)}: geplant vs. gemacht</h3>
+        <h3>{currentLabel(period)}: geplant vs. gemacht</h3>
         {sports.length ? (
           <table className="results">
             <thead>
