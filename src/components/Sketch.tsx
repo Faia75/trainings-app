@@ -1,8 +1,8 @@
 // Einfache Strichmännchen-Skizzen für Übungen (Mobilität, Dehnen, Kraft, Rumpf).
 // Koordinaten im Feld 100 × 70, Boden bei y = 64. Nahe Gliedmassen kräftig, ferne blasser.
 
-type P = [number, number]
-interface Pose {
+export type P = [number, number]
+export interface Pose {
   h: P // Kopf
   n: P // Schultern
   p: P // Becken
@@ -16,7 +16,7 @@ interface Pose {
   props?: Prop[]
 }
 
-type Prop =
+export type Prop =
   | { k: 'bar'; y: number; x1?: number; x2?: number } // Klimmzugstange
   | { k: 'plate'; x: number; y: number; r?: number } // Hantelscheibe (seitlich)
   | { k: 'db'; x: number; y: number; v?: boolean } // Kurzhantel
@@ -32,7 +32,7 @@ const STAND: Pick<Pose, 'h' | 'n' | 'p' | 'l1' | 'l2'> = {
   l2: [[49, 51.5], [48, 64]],
 }
 
-const POSES: Record<string, Pose> = {
+export const POSES: Record<string, Pose> = {
   // ---------- Mobilität & Dehnen ----------
   'arm-circles': {
     h: [50, 10], n: [50, 18], p: [50, 39],
@@ -390,7 +390,19 @@ const POSES: Record<string, Pose> = {
 
 /** Skizze der Finger-Sehnengleit-Übung: gestreckt, Haken, Faust. */
 function TendonGlides() {
-  const hand = (x: number, kind: 'flat' | 'hook' | 'fist') => (
+  return (
+    <>
+      {glideHand(22, 'flat')}
+      {glideHand(50, 'hook')}
+      {glideHand(78, 'fist')}
+      <path d="M31,40 L39,40" className="sk-accent dash" />
+      <path d="M59,40 L67,40" className="sk-accent dash" />
+    </>
+  )
+}
+
+/** Eine Hand der Sehnengleit-Übung (auch für die Animation). */
+export const glideHand = (x: number, kind: 'flat' | 'hook' | 'fist') => (
     <g key={kind} transform={`translate(${x},0)`}>
       <rect x={-7} y={34} width={14} height={20} rx={4} className="sk-body" />
       <line x1={-4} y1={60} x2={-4} y2={54} className="sk-limb" />
@@ -400,17 +412,7 @@ function TendonGlides() {
       {kind === 'fist' && <rect x={-7} y={26} width={14} height={9} rx={4} className="sk-body" />}
       {kind === 'hook' && [-5, -1.7, 1.7, 5].map((f) => <path key={`h${f}`} d={`M${f},24 Q${f + 0.5},19 ${f},28`} className="sk-limb thin" />)}
     </g>
-  )
-  return (
-    <>
-      {hand(22, 'flat')}
-      {hand(50, 'hook')}
-      {hand(78, 'fist')}
-      <path d="M31,40 L39,40" className="sk-accent dash" />
-      <path d="M59,40 L67,40" className="sk-accent dash" />
-    </>
-  )
-}
+)
 
 const line = (a: P, b: P, cls: string) => <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className={cls} />
 const limb = (from: P, seg: [P, P] | undefined, cls: string) =>
@@ -461,12 +463,34 @@ function PropEl({ pr }: { pr: Prop }) {
 }
 
 /** Skizze einer Übung. `id` = Skizzen-id aus der Übungsbibliothek, `mirror` spiegelt (z.B. Seitstütz links). */
-export function Sketch({ id, mirror, size = 96, className = '' }: { id: string; mirror?: boolean; size?: number; className?: string }) {
-  const pose = POSES[id]
+export function Sketch({
+  id,
+  mirror,
+  size = 96,
+  className = '',
+  pose: override,
+  hideHints,
+  children,
+}: {
+  id: string
+  mirror?: boolean
+  size?: number
+  className?: string
+  pose?: Pose // abweichende Pose (Animation)
+  hideHints?: boolean // gestrichelte Bewegungspfeile weglassen (in der Animation überflüssig)
+  children?: React.ReactNode // Ersatzinhalt statt Pose (z.B. animierte Hand)
+}) {
+  const base = override ?? POSES[id]
+  const pose = base && hideHints ? { ...base, alt: undefined, props: base.props?.filter((p) => !('dash' in p && p.dash && p.accent)) } : base
   return (
     <svg className={`sketch ${className}`} viewBox="0 -6 100 74" width={size} height={(size * 74) / 100} role="img" aria-hidden="true">
       <g transform={mirror ? 'translate(100,0) scale(-1,1)' : undefined}>
-        {id === 'tendon-glides' ? (
+        {children ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            {children}
+          </>
+        ) : id === 'tendon-glides' ? (
           <>
             {line([4, 64], [96, 64], 'sk-floor')}
             <TendonGlides />

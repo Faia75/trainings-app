@@ -16,6 +16,7 @@ import { SessionTracker } from './views/SessionTracker'
 import { SettingsView } from './views/SettingsView'
 import { PlanView } from './views/PlanView'
 import { ExerciseGallery, RoutineView } from './views/RoutineView'
+import { ExerciseDetail } from './views/ExerciseDetail'
 import { RoutineTimer } from './views/RoutineTimer'
 import { StrengthLog } from './views/StrengthLog'
 import { MobilityLog } from './views/MobilityLog'
@@ -102,7 +103,7 @@ export default function App() {
       view = <MobilityLog />
       break
     case 'uebungen':
-      view = <ExerciseGallery />
+      view = a ? <ExerciseDetail key={a} id={a} /> : <ExerciseGallery />
       break
     case 'messen':
       view = <FingerTrainer key="free" />

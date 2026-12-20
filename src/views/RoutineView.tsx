@@ -11,16 +11,18 @@ export function ExerciseGallery() {
   return (
     <div className="page">
       <h2>Übungen</h2>
+      <p className="muted">Übung antippen: Zielbereich, Animation und worauf du achten solltest.</p>
       {cats.map((c) => (
         <section key={c}>
           <h3>{EX_CAT_LABEL[c]}</h3>
           <div className="ex-grid">
             {EXERCISES.filter((e) => e.cat === c).map((e) => (
-              <div key={e.id} className="ex-tile">
+              <button key={e.id} className="ex-tile" onClick={() => go(`uebungen/${e.id}`)}>
                 <Sketch {...sketchOf(e)} size={120} />
                 <b>{e.name}</b>
                 <span>{e.cue}</span>
-              </div>
+                <span className="ex-more">ⓘ Details & Animation</span>
+              </button>
             ))}
           </div>
         </section>
