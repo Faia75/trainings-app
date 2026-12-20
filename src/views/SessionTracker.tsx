@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
+import { StravaChoice } from '../components/StravaChoice'
 import { liveChanged, liveEntries, onLiveChange } from '../lib/live'
 import { SteepSketch } from '../components/Steepness'
 import { typeInfo } from '../lib/categories'
@@ -494,6 +495,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
   const { save } = useStore()
   const [rpe, setRpe] = useState(7)
   const [notes, setNotes] = useState('')
+  const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const min = Math.max(1, Math.round((Date.now() - live.startedAt) / 60000))
@@ -524,6 +526,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     if (live.location) s.location = live.location
     if (live.board) s.board = live.board
     if (notes) s.notes = notes
+    if (strava !== undefined) s.strava = strava
     try {
       await save(s)
       onDone()
@@ -567,6 +570,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Wie lief's, Haut, Knie …" />
       </label>
+      <StravaChoice s={{ id: '', date: '', section: 'climbing', type: live.type, status: 'done', title: '', strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Session speichern'}

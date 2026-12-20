@@ -1,4 +1,5 @@
 import { liveChanged } from '../lib/live'
+import { StravaChoice } from '../components/StravaChoice'
 import { useEffect, useRef, useState } from 'react'
 import { CORE_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
@@ -332,6 +333,7 @@ function Finish({
 }) {
   const [rpe, setRpe] = useState(7)
   const [notes, setNotes] = useState('')
+  const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const exercises: Exercise[] = live.items
@@ -381,6 +383,7 @@ function Finish({
       exercises: exercises.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as unknown as Exercise),
     }
     if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
+    if (strava !== undefined) s.strava = strava
     try {
       await save(s, plan)
       onSaved()
@@ -430,6 +433,7 @@ function Finish({
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      <StravaChoice s={{ ...(plan ?? { id: '', date: '', section: 'climbing', type: 'strength', status: 'done', title: '' }), strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}

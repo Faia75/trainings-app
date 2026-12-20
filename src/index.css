@@ -682,3 +682,9 @@ nav button { padding: 4px 8px; position: relative; }
 .trk-types.four { grid-template-columns: repeat(4, 1fr); }
 .trk-types.four button { font-size: .78rem; padding: 12px 2px; text-align: center; }
 .seg.period button { font-size: .84rem; padding-left: 2px; padding-right: 2px; }
+
+/* Strava-Upload: Schalter pro Kategorie und pro Einheit */
+.strava-row { padding: 6px 0; }
+.strava-row input, .strava-choice input { width: 20px; height: 20px; flex: 0 0 auto; }
+.strava-choice { margin: 12px 0; }
+.strava-choice .sub { font-size: .85rem; }

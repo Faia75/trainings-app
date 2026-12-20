@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { StravaChoice } from '../components/StravaChoice'
 import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
 import { Sketch } from '../components/Sketch'
 import { WorkoutProgress } from '../components/WorkoutProgress'
@@ -330,6 +331,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
   const [type, setType] = useState<'mobility' | 'stretch'>(nStretch > done.length / 2 ? 'stretch' : 'mobility')
   const [rpe, setRpe] = useState(3)
   const [notes, setNotes] = useState('')
+  const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const holdSec = done.reduce((a, x) => a + x.sets.reduce((b, s) => b + s.sec * (x.d?.perSide ? 2 : 1), 0), 0)
@@ -366,6 +368,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
       exercises,
     }
     if (notes) s.notes = notes
+    if (strava !== undefined) s.strava = strava
     try {
       await save(s)
       onSaved()
@@ -421,6 +424,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      <StravaChoice s={{ id: '', date: '', section: 'health', type, status: 'done', title: '', strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}
