@@ -195,6 +195,11 @@ function StravaSettings() {
         {busy === 'roll' && <span className="spinner" />}
       </label>
       <div className="color-group">Ausdauer</div>
+      <p className="hint warn">
+        ⚠️ Achtung Doppel: Aktivitäten, die Garmin schon über Strava in die App lädt, sind bereits auf Strava. Schaltest du hier eine
+        Ausdauer-Kategorie ein und erfasst dieselbe Aktivität zusätzlich in der App, landet sie doppelt auf Strava. Die von Strava
+        geladenen Einträge selbst lädt die App nie zurück.
+      </p>
       {ENDURANCE_TYPES.map(row)}
       <p className="hint">Gilt für Einheiten, die neu gespeichert werden. Schon hochgeladene bleiben auf Strava.</p>
     </section>
@@ -287,6 +292,11 @@ function ColorSettings() {
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Ausdauer</div>
+      <p className="hint warn">
+        ⚠️ Achtung Doppel: Aktivitäten, die Garmin schon über Strava in die App lädt, sind bereits auf Strava. Schaltest du hier eine
+        Ausdauer-Kategorie ein und erfasst dieselbe Aktivität zusätzlich in der App, landet sie doppelt auf Strava. Die von Strava
+        geladenen Einträge selbst lädt die App nie zurück.
+      </p>
       {ENDURANCE_TYPES.map(row)}
       <div className="color-group">Mobilität & Physio</div>
       {HEALTH_TYPES.map(row)}
