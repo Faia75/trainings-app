@@ -26,12 +26,13 @@ export function usePeriod(): [Period, (p: Period) => void] {
   return [p, set]
 }
 
-export function PeriodSwitch({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+/** Umschalter; in den Übersichten (variant "range") mit "7 / 30 / 365 Tage" (rollend). */
+export function PeriodSwitch({ value, onChange, variant }: { value: Period; onChange: (p: Period) => void; variant?: 'range' }) {
   return (
     <div className="seg period">
       {(['week', 'month', 'year'] as Period[]).map((p) => (
         <button key={p} className={value === p ? 'on' : ''} onClick={() => onChange(p)}>
-          {PERIOD_LABEL[p]}
+          {variant === 'range' ? SHORT[p] : PERIOD_LABEL[p]}
         </button>
       ))}
     </div>
@@ -72,7 +73,17 @@ export function periodMinutes(sessions: Session[], p: Period, filter: (s: Sessio
   return rows
 }
 
-/** "letzte 7 / 30 / 365 Tage" als Zeitraum für Kennzahlen. */
+/** Rollender Zeitraum für Kennzahlen in den Übersichten: letzte 7 / 30 / 365 Tage bis heute. */
 export const RECENT_DAYS: Record<Period, number> = { week: 7, month: 30, year: 365 }
-export const recentLabel = (p: Period) => `letzte ${RECENT_DAYS[p]} Tage`
+export function recentRange(p: Period): { from: string; to: string; days: number } {
+  const to = today()
+  return { from: addDays(to, 1 - RECENT_DAYS[p]), to, days: RECENT_DAYS[p] }
+}
+export const recentLabel = (p: Period) => `Letzte ${RECENT_DAYS[p]} Tage`
+const SHORT: Record<Period, string> = { week: '7 Tage', month: '30 Tage', year: '365 Tage' }
 export const currentLabel = (p: Period) => (p === 'week' ? 'Diese Woche' : p === 'month' ? 'Dieser Monat' : 'Dieses Jahr')
+/** Geplant-vs.-gemacht-Zeitraum: aktuelle Woche / Monat / Jahr (inkl. noch Geplantem). */
+export function planRange(p: Period) {
+  const from = periodStart(p, today())
+  return { from, to: periodEnd(p, from) }
+}

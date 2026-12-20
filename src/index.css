@@ -136,8 +136,12 @@ main { padding: 12px 14px; }
 .count { background: var(--card); border-left: 4px solid; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; font-size: .88rem; }
 .pyramid { display: flex; flex-direction: column; gap: 4px; }
 .pyr-row { display: flex; align-items: center; gap: 8px; }
-.pyr-row .grade { width: 40px; text-align: right; font-weight: 600; }
-.pyr-bar { border-radius: 4px; padding: 2px 6px; font-size: .78rem; color: #111; font-weight: 600; min-width: 22px; }
+.pyr-row { margin: 2px 0; }
+.pyr-row .grade { flex: 0 0 64px; width: 64px; text-align: right; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pyr-track { flex: 1; min-width: 0; display: flex; }
+.pyr-bar { display: block; box-sizing: border-box; border-radius: 4px; padding: 2px 6px; font-size: .78rem; color: #111; font-weight: 600; min-width: 22px; }
+.pyr-group + .pyr-group, .pyr-group + .pyr-gym { margin-top: 10px; }
+.pyr-gym { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 
 /* Detail */
 .detail-head { border-left: 4px solid; padding-left: 12px; margin-bottom: 12px; }
@@ -662,3 +666,19 @@ nav button { padding: 4px 8px; position: relative; }
 .hang-hand.next.left { color: #93c5fd; }
 .hang-hand.next.right { color: #f9a8d4; }
 .cf-block { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+
+/* Mobility frei (ad hoc) */
+.str-sets.mob-sets { grid-template-columns: 40px 1fr 48px 48px; }
+.mob-sec { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.mob-sec input { flex: 1; min-width: 0; }
+.mob-sec button { flex: 0 0 32px; height: 36px; border: 0; border-radius: 8px; background: var(--card2); color: var(--text); font-weight: 700; }
+.str-check.mob-play { font-size: .95rem; }
+.str-check.mob-play.on { background: #f59e0b; border-color: #f59e0b; color: #2b1600; }
+.str-check:disabled { opacity: .35; }
+.rest-bar.hold-bar { background: #b45309; }
+.rest-bar.hold-bar.switch { background: #475569; }
+.rest-bar.hold-bar > span { display: flex; flex-direction: column; font-weight: 700; }
+.rest-bar.hold-bar .rest-next { flex-basis: auto; font-weight: 400; font-size: .75rem; opacity: .85; }
+.trk-types.four { grid-template-columns: repeat(4, 1fr); }
+.trk-types.four button { font-size: .78rem; padding: 12px 2px; text-align: center; }
+.seg.period button { font-size: .84rem; padding-left: 2px; padding-right: 2px; }
