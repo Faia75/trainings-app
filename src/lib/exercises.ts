@@ -188,14 +188,6 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
     items: [it('hip-flexor', 45), it('ninety-ninety', 60), it('frog', 75), it('pigeon', 60), it('pancake', 60), it('hamstring', 40), it('quad-stretch', 40), it('deep-squat', 60)],
   },
   {
-    id: 'frog-pancake-15',
-    name: 'Frosch & Pancake Vorbereitung (15 min)',
-    kind: 'stretch',
-    note: 'Vorübungen für Frosch und Pancake, 3× pro Woche aufgewärmt. Knie: Polster unter, Unterschenkel parallel; zieht es innen am Knie, beim Halben Frosch bleiben.',
-    restSec: 5,
-    items: [it('adductor-rock'), it('cossack'), it('butterfly'), it('half-frog'), it('frog-rock'), it('wall-frog'), it('standing-pancake'), it('wall-straddle'), it('frog', 60), it('pancake', 60)],
-  },
-  {
     id: 'shoulders-10',
     name: 'Schultern & Oberkörper (10 min)',
     kind: 'mobility',
