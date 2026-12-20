@@ -8,6 +8,7 @@ import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { TypeList } from './ClimbingView'
 import { SessionCard } from '../components/SessionCard'
+import { CategoryToggles, useHidden } from '../lib/hidden'
 
 // Bereich "Mobilität & Physio": Mobilität, Dehnen, Verletzungsprävention, Physio, Knie-Rehab.
 export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
@@ -33,7 +34,9 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
   )
 }
 
-function Overview({ list, period }: { list: import('../lib/types').Session[]; period: import('../lib/period').Period }) {
+function Overview({ list: all, period }: { list: import('../lib/types').Session[]; period: import('../lib/period').Period }) {
+  const [hidden, toggle] = useHidden('health')
+  const list = all.filter((s) => !hidden.has(s.type))
   const rows = periodMinutes(list, period)
   const rr = recentRange(period)
   const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
@@ -51,7 +54,9 @@ function Overview({ list, period }: { list: import('../lib/types').Session[]; pe
         <StackedBars
           rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={HEALTH_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
+          legend={false}
         />
+        <CategoryToggles hidden={hidden} onToggle={toggle} items={HEALTH_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color, has: all.some((s) => s.type === t && s.status === 'done') }))} />
       </section>
       <section>
         <h3>{recentLabel(period)}</h3>

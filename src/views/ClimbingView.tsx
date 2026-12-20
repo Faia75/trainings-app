@@ -11,6 +11,7 @@ import { colorRank, gymOf } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
 import type { ClimbType, Session, SessionType } from '../lib/types'
 import { CLIMB_TABS, SectionNav } from '../components/SectionNav'
+import { CategoryToggles, useHidden } from '../lib/hidden'
 
 export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   const { sessions, ensureRange } = useStore()
@@ -34,10 +35,13 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   )
 }
 
-function Overview({ list, period }: { list: Session[]; period: Period }) {
+function Overview({ list: all, period }: { list: Session[]; period: Period }) {
+  const [hidden, toggle] = useHidden('climbing')
+  const list = all.filter((s) => !hidden.has(s.type))
   const rows = periodMinutes(list, period)
-  const load = acwr(list, today(), () => true)
-  const fingerLoad = acwr(list, today(), (s) => ['finger', 'board', 'boulder'].includes(s.type))
+  // Belastung immer über alles, sonst wäre die Verletzungswarnung je nach Auswahl falsch
+  const load = acwr(all, today(), () => true)
+  const fingerLoad = acwr(all, today(), (s) => ['finger', 'board', 'boulder'].includes(s.type))
   const rr = recentRange(period)
   const last28 = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
@@ -48,10 +52,12 @@ function Overview({ list, period }: { list: Session[]; period: Period }) {
         <StackedBars
           rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={CLIMB_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
+          legend={false}
         />
+        <CategoryToggles hidden={hidden} onToggle={toggle} items={CLIMB_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color, has: all.some((s) => s.type === t && s.status === 'done') }))} />
       </section>
       <section className="grid2">
-        <LoadCard title="Belastung gesamt" v={load} />
+        <LoadCard title="Belastung gesamt" v={load} hint={hidden.size ? 'alle Sportarten' : undefined} />
         <LoadCard title="Fingerbelastung" v={fingerLoad} hint="Board, Bouldern, Hangboard" />
       </section>
       <p className="hint">

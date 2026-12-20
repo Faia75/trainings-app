@@ -11,6 +11,7 @@ import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
 import { SectionNav } from '../components/SectionNav'
+import { CategoryToggles, useHidden } from '../lib/hidden'
 
 export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const { sessions, ensureRange, config } = useStore()
@@ -21,7 +22,10 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
     ensureRange(h < addDays(today(), -180) ? h : addDays(today(), -180), addDays(today(), 60))
   }, [ensureRange, period])
 
-  const all = useMemo(() => sessions.filter((s) => s.section === 'endurance'), [sessions])
+  const [hidden, toggle] = useHidden('endurance')
+  const section = useMemo(() => sessions.filter((s) => s.section === 'endurance'), [sessions])
+  // Ausgeblendete Sportarten nur in der Gesamtübersicht weglassen (Sport-Tabs zeigen immer ihren Sport)
+  const all = sport === 'all' ? section.filter((s) => !hidden.has(s.type)) : section
   const list = sport === 'all' ? all : all.filter((s) => s.type === sport)
   const rows = periodMinutes(list, period)
 
@@ -36,7 +40,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const pr = planRange(period)
   const week = all.filter((s) => s.date >= pr.from && s.date <= pr.to)
   const sports = ENDURANCE_TYPES.filter((t) => week.some((s) => s.type === t))
-  const used = ENDURANCE_TYPES.filter((t) => all.some((s) => s.type === t))
+  const used = ENDURANCE_TYPES.filter((t) => section.some((s) => s.type === t))
 
   return (
     <div className="page">
@@ -49,7 +53,11 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
           rows={rows.map((r) => ({ label: r.label, values: r.byType as Record<string, number> }))}
           series={[...ENDURANCE_TYPES, 'strength' as const].map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color }))}
           xLabel={PERIOD_LABEL[period]}
+          legend={sport !== 'all'}
         />
+        {sport === 'all' && (
+          <CategoryToggles hidden={hidden} onToggle={toggle} items={ENDURANCE_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color, has: section.some((s) => s.type === t && s.status === 'done') }))} />
+        )}
       </section>
 
       {(sport === 'run' || sport === 'ride') && <PerfChart key={sport + period} sport={sport} list={list} period={period} />}
@@ -66,7 +74,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
           />
           <span className="sub muted">Locker = Ø Puls ≤ {config.hrEasyMax}, ohne Puls geschätzt über Strava Relative Effort. Ziel für Grundlage: ~80 % locker.</span>
         </div>
-        <LoadCard title="Belastung Ausdauer" v={acwr(all, today(), () => true)} />
+        <LoadCard title="Belastung Ausdauer" v={acwr(section, today(), () => true)} hint={sport === 'all' && hidden.size ? 'alle Sportarten' : undefined} />
       </section>
 
       <section>

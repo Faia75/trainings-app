@@ -3,6 +3,7 @@ import { SessionCard } from '../components/SessionCard'
 import { Bolt } from '../components/Bolt'
 import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
+import { CategoryToggles, useHidden } from '../lib/hidden'
 import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
 import { SectionNav, loadSection, type SectionFilter } from '../components/SectionNav'
@@ -61,22 +62,7 @@ export function CalendarView() {
   }, [from, to, ensureRange])
 
   // Ein-/ausgeblendete Kategorien (je Bereich gemerkt), wie die Kalenderliste in einem normalen Kalender
-  const [hiddenAll, setHiddenAll] = useState<Record<string, string[]>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('ta-cal-hidden') ?? '{}')
-    } catch {
-      return {}
-    }
-  })
-  const hidden = new Set(hiddenAll[filter] ?? [])
-  const toggleHidden = (k: string) => {
-    const next = new Set(hidden)
-    if (next.has(k)) next.delete(k)
-    else next.add(k)
-    const all = { ...hiddenAll, [filter]: [...next] }
-    setHiddenAll(all)
-    localStorage.setItem('ta-cal-hidden', JSON.stringify(all))
-  }
+  const [hidden, toggleHidden] = useHidden(filter)
   const catKey = (s: Session) => (filter === 'all' ? groupOf(s) : s.type)
   const inSection = sessions.filter((s) => filter === 'all' || s.section === filter)
   const visible = inSection.filter((s) => !hidden.has(catKey(s)))
@@ -260,18 +246,15 @@ export function CalendarView() {
         </div>
       )}
 
-      <div className="cal-toggles">
-        {(filter === 'all'
-          ? GROUPS.map((g) => ({ key: g.key as string, label: g.label, color: groupColor(g.key), has: presentGroups.has(g.key) }))
-          : legendTypes.map((t) => ({ key: t as string, label: typeInfo(t).label, color: typeInfo(t).color, has: present.has(t) }))
-        ).map((c) => (
-          <label key={c.key} className={`cal-toggle ${c.has || hidden.has(c.key) ? '' : 'empty'}`} style={{ '--c': c.color } as React.CSSProperties}>
-            <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleHidden(c.key)} />
-            <i aria-hidden="true">✓</i>
-            {c.label}
-          </label>
-        ))}
-      </div>
+      <CategoryToggles
+        hidden={hidden}
+        onToggle={toggleHidden}
+        items={
+          filter === 'all'
+            ? GROUPS.map((g) => ({ key: g.key as string, label: g.label, color: groupColor(g.key), has: presentGroups.has(g.key) }))
+            : legendTypes.map((t) => ({ key: t as string, label: typeInfo(t).label, color: typeInfo(t).color, has: present.has(t) }))
+        }
+      />
       {hasInterval && (
         <p className="hint">
           <Bolt size={12} /> Roter Blitz = Intervall-Einheit
