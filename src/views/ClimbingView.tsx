@@ -25,7 +25,7 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   return (
     <div className="page">
       <SectionNav section="climbing" tab={cur.key} />
-      {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} variant="range" />}
+      {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} />}
       {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
       {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}

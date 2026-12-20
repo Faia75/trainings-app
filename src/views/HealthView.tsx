@@ -23,7 +23,7 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
   return (
     <div className="page">
       <SectionNav section="health" tab={cur.key} />
-      <PeriodSwitch value={period} onChange={setPeriod} variant="range" />
+      <PeriodSwitch value={period} onChange={setPeriod} />
       {cur.type ? (
         <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)} />
       ) : (
