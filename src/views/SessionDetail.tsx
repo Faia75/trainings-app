@@ -1,4 +1,6 @@
 import { Sketch } from '../components/Sketch'
+import { StravaChoice } from '../components/StravaChoice'
+import { uploadsToStrava } from '../lib/strava'
 import { exDef, matchExercise, sketchOf } from '../lib/exercises'
 import { startWorkout, workoutKind, type WorkoutKind } from '../lib/workout'
 
@@ -137,6 +139,11 @@ export function SessionDetail({ id }: { id: string }) {
             Auf Strava ansehen ↗
           </a>
         </p>
+      )}
+
+      {s.status !== 'done' && <StravaChoice s={s} onChange={(v) => update({ strava: v })} />}
+      {s.status === 'done' && s.source !== 'strava' && (
+        <p className="muted">Zu Strava hochladen: {uploadsToStrava(s, config) ? 'ja' : 'nein'}{s.strava !== undefined ? ' (für diese Einheit festgelegt)' : ''}</p>
       )}
 
       {err && <p className="error">{err}</p>}

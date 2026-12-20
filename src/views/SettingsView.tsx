@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
+import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
 import { DeviceSettings } from './DeviceSettings'
@@ -107,6 +108,7 @@ export function SettingsView() {
         </button>
       </section>
 
+      <StravaSettings />
       <GymSettings key={JSON.stringify(config.gyms ?? null)} />
       <ColorSettings />
 
@@ -138,6 +140,64 @@ export function SettingsView() {
       </section>
       {msg && <p className="hint">{msg}</p>}
     </div>
+  )
+}
+
+/** Pro Kategorie wählen, ob erledigte Einheiten zu Strava gehen (liest scripts/strava-push.mjs im Daten-Repo). */
+function StravaSettings() {
+  const { config, saveConfig } = useStore()
+  const [busy, setBusy] = useState<string | null>(null)
+  const types = config.strava?.types ?? {}
+  const store = async (key: string, strava: NonNullable<typeof config.strava>) => {
+    setBusy(key)
+    try {
+      await saveConfig({ ...config, strava })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const toggle = (t: SessionType, on: boolean) => {
+    const next = { ...types }
+    // Gleich wie der Standard: Eintrag weglassen
+    if (on === !STRAVA_DEFAULT_OFF.includes(t)) delete next[t]
+    else next[t] = on
+    return store(t, { ...config.strava, types: next })
+  }
+  const row = (t: SessionType) => (
+    <label key={t} className="check strava-row">
+      <input type="checkbox" checked={stravaTypeOn(t, config)} disabled={!!busy} onChange={(e) => toggle(t, e.target.checked)} />
+      <span>
+        {typeInfo(t).icon} {typeInfo(t).label}
+      </span>
+      {busy === t && <span className="spinner" />}
+    </label>
+  )
+  const skipRoll = config.strava?.skipBlackroll ?? true
+  return (
+    <section>
+      <h3>Strava-Upload</h3>
+      <p className="hint">
+        Erledigte Einheiten dieser Kategorien lädt das Daten-Repo automatisch zu Strava hoch. Beim Speichern einer Einheit lässt sich das für diese eine
+        Einheit ändern. Ausdauer ist aus, weil sie schon von Garmin kommt; Einträge, die von Strava stammen, gehen nie zurück.
+      </p>
+      <div className="color-group">Klettern</div>
+      {CLIMB_TYPES.map(row)}
+      <div className="color-group">Mobilität & Physio</div>
+      {HEALTH_TYPES.map(row)}
+      <label className="check strava-row">
+        <input
+          type="checkbox"
+          checked={skipRoll}
+          disabled={!!busy}
+          onChange={(e) => store('roll', { ...config.strava, skipBlackroll: e.target.checked ? undefined : false })}
+        />
+        <span>Reine Blackroll-Einheiten auslassen</span>
+        {busy === 'roll' && <span className="spinner" />}
+      </label>
+      <div className="color-group">Ausdauer</div>
+      {ENDURANCE_TYPES.map(row)}
+      <p className="hint">Gilt für Einheiten, die neu gespeichert werden. Schon hochgeladene bleiben auf Strava.</p>
+    </section>
   )
 }
 

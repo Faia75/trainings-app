@@ -6,6 +6,7 @@ import { back, go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { Exercise, FingerBlock, Grip, Hand, Intensity, Problem, Section, Session, SessionType, Status } from '../lib/types'
 import { CRIMP_TEMPLATES, FINGER_TEMPLATES } from '../lib/templates'
+import { StravaChoice } from '../components/StravaChoice'
 
 const GRIPS: Grip[] = ['half crimp', 'open hand', 'full crimp', 'pinch', 'sloper', 'pocket', 'other']
 
@@ -76,6 +77,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
       if (clean.problems?.length === 0) delete clean.problems
       if (clean.exercises?.length === 0) delete clean.exercises
       if (clean.interval === undefined) delete clean.interval
+      if (clean.strava === undefined) delete clean.strava
       await save(clean, existing)
       go(`s/${encodeURIComponent(clean.id)}`)
     } catch (e) {
@@ -210,6 +212,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
         Notizen
         <textarea rows={3} value={s.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} />
       </label>
+      <StravaChoice s={s} onChange={(v) => set('strava', v)} />
 
       {showFinger && <FingerEditor blocks={s.finger?.blocks ?? []} onChange={(blocks) => set('finger', { ...s.finger, blocks })} />}
       {showProblems && <ProblemEditor problems={s.problems ?? []} onChange={(p) => set('problems', p)} />}
