@@ -42,7 +42,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
     <div className="page">
       <SectionNav section="endurance" tab={sport === 'all' ? 'alle' : sport} sports={used} />
 
-      <PeriodSwitch value={period} onChange={setPeriod} variant="range" />
+      <PeriodSwitch value={period} onChange={setPeriod} />
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars

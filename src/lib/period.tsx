@@ -26,13 +26,12 @@ export function usePeriod(): [Period, (p: Period) => void] {
   return [p, set]
 }
 
-/** Umschalter; in den Übersichten (variant "range") mit "7 / 30 / 365 Tage" (rollend). */
-export function PeriodSwitch({ value, onChange, variant }: { value: Period; onChange: (p: Period) => void; variant?: 'range' }) {
+export function PeriodSwitch({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (
     <div className="seg period">
       {(['week', 'month', 'year'] as Period[]).map((p) => (
         <button key={p} className={value === p ? 'on' : ''} onClick={() => onChange(p)}>
-          {variant === 'range' ? SHORT[p] : PERIOD_LABEL[p]}
+          {PERIOD_LABEL[p]}
         </button>
       ))}
     </div>
@@ -80,7 +79,6 @@ export function recentRange(p: Period): { from: string; to: string; days: number
   return { from: addDays(to, 1 - RECENT_DAYS[p]), to, days: RECENT_DAYS[p] }
 }
 export const recentLabel = (p: Period) => `Letzte ${RECENT_DAYS[p]} Tage`
-const SHORT: Record<Period, string> = { week: '7 Tage', month: '30 Tage', year: '365 Tage' }
 export const currentLabel = (p: Period) => (p === 'week' ? 'Diese Woche' : p === 'month' ? 'Dieser Monat' : 'Dieses Jahr')
 /** Geplant-vs.-gemacht-Zeitraum: aktuelle Woche / Monat / Jahr (inkl. noch Geplantem). */
 export function planRange(p: Period) {
