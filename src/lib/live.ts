@@ -108,6 +108,19 @@ export function liveEntries(): LiveEntry[] {
       discard: () => drop('ta-live-kraft'),
     })
   }
+  const mobil = read<{ startedAt: number; items: { sets: { done: boolean }[] }[] }>('ta-live-mobil')
+  if (mobil) {
+    const all = mobil.items.flatMap((i) => i.sets)
+    out.push({
+      key: 'ta-live-mobil',
+      at: mobil.startedAt,
+      icon: '🧘',
+      title: 'Mobility frei läuft',
+      sub: `${all.filter((s) => s.done).length}/${all.length} Durchgänge · ${mins(mobil.startedAt)}`,
+      route: 'mobil',
+      discard: () => drop('ta-live-mobil'),
+    })
+  }
   for (const kind of Object.keys(TIMER_KEY) as TimerKind[]) {
     const t = read<LiveTimer>(TIMER_KEY[kind])
     if (!t) continue
@@ -135,7 +148,7 @@ function drop(key: string) {
 /** Nach dem Speichern einer Aufzeichnung aufrufen, damit Navigation & Karten aktuell sind. */
 export const liveChanged = () => window.dispatchEvent(new Event(EVENT))
 
-export const anyLive = () => ['ta-live', 'ta-live-campus', 'ta-live-kraft', ...Object.values(TIMER_KEY)].some((k) => localStorage.getItem(k))
+export const anyLive = () => ['ta-live', 'ta-live-campus', 'ta-live-kraft', 'ta-live-mobil', ...Object.values(TIMER_KEY)].some((k) => localStorage.getItem(k))
 
 /** Neu zeichnen, sobald eine Aufzeichnung startet oder endet. */
 export function onLiveChange(fn: () => void) {

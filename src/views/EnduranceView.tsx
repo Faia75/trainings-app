@@ -6,7 +6,7 @@ import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { acwr, enduranceIntensity } from '../lib/stats'
-import { PERIOD_LABEL, PeriodSwitch, type Period, RECENT_DAYS, currentLabel, historyStart, perLabel, periodEnd, periodMinutes, periodStart, recentLabel, usePeriod } from '../lib/period'
+import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
 import { LoadCard } from './ClimbingView'
@@ -25,17 +25,16 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const list = sport === 'all' ? all : all.filter((s) => s.type === sport)
   const rows = periodMinutes(list, period)
 
-  const since = addDays(today(), 1 - RECENT_DAYS[period])
-  const recent = list.filter((s) => s.status === 'done' && s.date >= since && s.date <= today())
+  const rr = recentRange(period)
+  const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const minBy = (i: string | undefined) =>
     recent.filter((s) => (enduranceIntensity(s, config) ?? 'unknown') === i).reduce((a, s) => a + (s.durationMin ?? 0), 0)
   const easy = minBy('easy')
   const hard = minBy('hard') + minBy('moderate')
   const unknown = minBy('unknown')
 
-  const ws = periodStart(period, today())
-  const we = periodEnd(period, ws)
-  const week = all.filter((s) => s.date >= ws && s.date <= we)
+  const pr = planRange(period)
+  const week = all.filter((s) => s.date >= pr.from && s.date <= pr.to)
   const sports = ENDURANCE_TYPES.filter((t) => week.some((s) => s.type === t))
   const used = ENDURANCE_TYPES.filter((t) => all.some((s) => s.type === t))
 
@@ -43,7 +42,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
     <div className="page">
       <SectionNav section="endurance" tab={sport === 'all' ? 'alle' : sport} sports={used} />
 
-      <PeriodSwitch value={period} onChange={setPeriod} />
+      <PeriodSwitch value={period} onChange={setPeriod} variant="range" />
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
@@ -71,7 +70,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
       </section>
 
       <section>
-        <h3>{currentLabel(period)}: geplant vs. gemacht</h3>
+        <h3>{recentLabel(period)}: geplant vs. gemacht</h3>
         {sports.length ? (
           <table className="results">
             <thead>

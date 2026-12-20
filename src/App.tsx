@@ -18,12 +18,13 @@ import { PlanView } from './views/PlanView'
 import { ExerciseGallery, RoutineView } from './views/RoutineView'
 import { RoutineTimer } from './views/RoutineTimer'
 import { StrengthLog } from './views/StrengthLog'
+import { MobilityLog } from './views/MobilityLog'
 import type { SessionType } from './lib/types'
 
 const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'uebungen'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
   { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
 ]
 const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard', 'crimpblock']
@@ -96,6 +97,9 @@ export default function App() {
       break
     case 'kraft':
       view = <StrengthLog />
+      break
+    case 'mobil':
+      view = <MobilityLog />
       break
     case 'uebungen':
       view = <ExerciseGallery />

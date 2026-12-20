@@ -78,7 +78,10 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
   return (
     <div className="page tracker">
       <h2>🧘 Mobilität & Dehnen</h2>
-      <p className="muted">Routine wählen, mit Timer durchgehen oder ohne Timer als erledigt eintragen.</p>
+      <p className="muted">Routine wählen, mit Timer durchgehen oder ohne Timer als erledigt eintragen. Oder frei trainieren und Übung für Übung aufzeichnen.</p>
+      <button className="trk-save" onClick={() => go('mobil')}>
+        ▶ Freies Training (ad hoc)
+      </button>
       {DEFAULT_ROUTINES.map((r) => (
         <RoutineCard key={r.id} r={r} />
       ))}

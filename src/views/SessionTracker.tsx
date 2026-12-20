@@ -231,7 +231,7 @@ function Setup({
       <div className="trk-label" style={{ marginTop: 14 }}>
         Mobilität & Dehnen
       </div>
-      <div className="trk-types">
+      <div className="trk-types four">
         <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('routine/climb-20')}>
           <span>🧘</span>
           Komplett 20 min
@@ -239,6 +239,10 @@ function Setup({
         <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('mobility')}>
           <span>🤸</span>
           Routinen
+        </button>
+        <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('mobil')}>
+          <span>✍️</span>
+          Frei
         </button>
         <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('uebungen')}>
           <span>📖</span>
@@ -578,38 +582,49 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
 export function SessionSummary({ problems, onlySent = true }: { problems: Problem[]; onlySent?: boolean }) {
   const { config } = useStore()
   const list = onlySent ? problems.filter((p) => p.sent) : problems
-  // Farben je Halle, schwerste zuerst; bei mehreren Hallen mit Hallenname
+  // Farben je Halle gruppiert (Überschrift = Halle), schwerste zuerst
   const gymIds = [...new Set(list.filter((p) => p.color).map((p) => gymOf(config, p.gym).id))]
-  const byColor = gymIds.flatMap((gid) => {
+  const byGym = gymIds.map((gid) => {
     const g = gymOf(config, gid)
-    return gymColors(g)
-      .map((c) => ({ c, g, n: list.filter((p) => p.color === c.key && gymOf(config, p.gym).id === gid).length }))
+    const rows = gymColors(g)
+      .map((c) => ({ c, n: list.filter((p) => p.color === c.key && gymOf(config, p.gym).id === gid).length }))
       .filter((x) => x.n)
       .sort((a, b) => colorRank(b.c.key, g) - colorRank(a.c.key, g))
+    return { g, rows }
   })
   const byGrade = GRADES.map((g) => ({ g, n: list.filter((p) => !p.color && p.grade === g).length })).filter((x) => x.n).reverse()
-  const max = Math.max(1, ...byColor.map((x) => x.n), ...byGrade.map((x) => x.n))
+  const max = Math.max(1, ...byGym.flatMap((x) => x.rows.map((r) => r.n)), ...byGrade.map((x) => x.n))
   const steep = STEEPNESS.map((s) => ({ s, n: problems.filter((p) => p.steepness === s.key).length }))
   const steepTotal = steep.reduce((a, b) => a + b.n, 0)
   const shades = ['#94a3b8', '#64748b', '#3b82f6', '#1d4ed8']
   if (!problems.length) return <p className="muted">Noch nichts erfasst.</p>
   return (
     <>
-      {(byColor.length > 0 || byGrade.length > 0) && <div className="trk-label">Pyramide ({onlySent ? 'geschafft' : 'alle'})</div>}
-      {byColor.map(({ c, g, n }) => (
-        <div key={g.id + c.key} className="pyr-row">
-          <span className="grade">{gymIds.length > 1 ? `${c.key} · ${g.name}` : c.key}</span>
-          <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: c.hex, color: c.ink, outline: c.key === 'schwarz' ? '1px solid #475569' : undefined }}>
-            {n}
-          </div>
+      {(byGym.length > 0 || byGrade.length > 0) && <div className="trk-label">Pyramide ({onlySent ? 'geschafft' : 'alle'})</div>}
+      {byGym.map(({ g, rows }) => (
+        <div key={g.id} className="pyr-group">
+          <div className="pyr-gym">{g.name}</div>
+          {rows.map(({ c, n }) => (
+            <div key={c.key} className="pyr-row">
+              <span className="grade">{c.key}</span>
+              <span className="pyr-track">
+                <span className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: c.hex, color: c.ink, outline: c.key === 'schwarz' ? '1px solid #475569' : undefined }}>
+                  {n}
+                </span>
+              </span>
+            </div>
+          ))}
         </div>
       ))}
+      {byGrade.length > 0 && byGym.length > 0 && <div className="pyr-gym">Grade</div>}
       {byGrade.map(({ g, n }) => (
         <div key={g} className="pyr-row">
           <span className="grade">{g}</span>
-          <div className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: 'var(--ok)', color: '#05230f' }}>
-            {n}
-          </div>
+          <span className="pyr-track">
+            <span className="pyr-bar" style={{ width: `${(n / max) * 100}%`, background: 'var(--ok)', color: '#05230f' }}>
+              {n}
+            </span>
+          </span>
         </div>
       ))}
       {steepTotal > 0 && (
@@ -655,17 +670,16 @@ export function ResumeCard({ title, sub, onResume, onDiscard }: { title: string;
   )
 }
 
-/** Heute (und überfällig seit gestern) geplante Einheiten, die sich direkt starten lassen. */
+/** Heute geplante Einheiten, die sich direkt starten lassen (Verpasstes von gestern erscheint nicht mehr). */
 function PlannedToday() {
   const { sessions, config, ensureRange } = useStore()
   const t = today()
-  const y = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE')
   useEffect(() => {
-    ensureRange(y, t)
-  }, [y, t, ensureRange])
+    ensureRange(t, t)
+  }, [t, ensureRange])
   const list = sessions
-    .filter((s) => s.status === 'planned' && (s.date === t || s.date === y) && workoutKind(s, config))
-    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
+    .filter((s) => s.status === 'planned' && s.date === t && workoutKind(s, config))
+    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
   if (!list.length) return null
   return (
     <>
@@ -676,7 +690,6 @@ function PlannedToday() {
           <span className="ps-body">
             <b>{s.title}</b>
             <span className="muted">
-              {s.date === t ? '' : 'gestern · '}
               {s.time ? `${s.time} · ` : ''}
               {s.durationMin ? `${s.durationMin} min · ` : ''}
               {typeInfo(s.type).label}

@@ -5,7 +5,7 @@ import { CLIMB_TYPES, typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { acwr, gradeValue } from '../lib/stats'
-import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recentLabel, usePeriod, type Period } from '../lib/period'
+import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
 import { colorRank, gymOf } from '../lib/climbing'
 import { SessionSummary } from './SessionTracker'
@@ -25,7 +25,7 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
   return (
     <div className="page">
       <SectionNav section="climbing" tab={cur.key} />
-      {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} />}
+      {cur.key !== 'finger' && <PeriodSwitch value={period} onChange={setPeriod} variant="range" />}
       {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
       {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
@@ -38,7 +38,8 @@ function Overview({ list, period }: { list: Session[]; period: Period }) {
   const rows = periodMinutes(list, period)
   const load = acwr(list, today(), () => true)
   const fingerLoad = acwr(list, today(), (s) => ['finger', 'board', 'boulder'].includes(s.type))
-  const last28 = list.filter((s) => s.status === 'done' && s.date >= addDays(today(), 1 - RECENT_DAYS[period]) && s.date <= today())
+  const rr = recentRange(period)
+  const last28 = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
   return (
     <>
@@ -177,8 +178,8 @@ function FingerTab({ list }: { list: Session[] }) {
 
 function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; period: Period }) {
   const { config } = useStore()
-  const since = addDays(today(), 1 - RECENT_DAYS[period])
-  const recent = list.filter((s) => s.date >= since && s.status === 'done')
+  const rr = recentRange(period)
+  const recent = list.filter((s) => s.date >= rr.from && s.date <= rr.to && s.status === 'done')
   const problems = recent.flatMap((s) => s.problems ?? [])
   const sent = problems.filter((p) => p.sent)
   const flash = problems.filter((p) => p.result === 'flash' || p.result === 'onsight')

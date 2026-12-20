@@ -3,7 +3,7 @@ import { StackedBars } from '../components/Charts'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, today } from '../lib/dates'
-import { PeriodSwitch, RECENT_DAYS, historyStart, perLabel, periodMinutes, recentLabel, usePeriod } from '../lib/period'
+import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { TypeList } from './ClimbingView'
@@ -23,7 +23,7 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
   return (
     <div className="page">
       <SectionNav section="health" tab={cur.key} />
-      <PeriodSwitch value={period} onChange={setPeriod} />
+      <PeriodSwitch value={period} onChange={setPeriod} variant="range" />
       {cur.type ? (
         <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)} />
       ) : (
@@ -35,8 +35,8 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
 
 function Overview({ list, period }: { list: import('../lib/types').Session[]; period: import('../lib/period').Period }) {
   const rows = periodMinutes(list, period)
-  const since = addDays(today(), 1 - RECENT_DAYS[period])
-  const recent = list.filter((s) => s.status === 'done' && s.date >= since && s.date <= today())
+  const rr = recentRange(period)
+  const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const days = new Set(recent.map((s) => s.date)).size
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
   return (
@@ -56,7 +56,7 @@ function Overview({ list, period }: { list: import('../lib/types').Session[]; pe
       <section>
         <h3>{recentLabel(period)}</h3>
         <p className="muted">
-          An {days} von {RECENT_DAYS[period]} Tagen etwas für Beweglichkeit und Prävention gemacht.
+          An {days} von {rr.days} Tagen etwas für Beweglichkeit und Prävention gemacht.
         </p>
         <div className="counts">
           {HEALTH_TYPES.map((t) => {
