@@ -57,6 +57,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'half-frog', name: 'Halber Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, ein Knie seitlich auf Hüfthöhe anwinkeln, Becken flach. Knieschonende Vorstufe zum Frosch.', perSide: true, sec: 45 },
   { id: 'standing-pancake', name: 'Stehender Pancake', cat: 'stretch', strava: 'STRETCH', cue: 'Breiter Stand, mit langem Rücken aus der Hüfte nach vorn klappen und langsam wieder auf. Später mit leichter Kurzhantel.', sec: 45 },
   { id: 'wall-frog', name: 'Wand-Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Fusssohlen flach an der Wand, Knie 90°. Knie passiv nach aussen sinken lassen, Füsse bleiben hüftbreit.', sec: 90 },
+  { id: 'straddle-fold-flat', name: 'Stehende Grätsche, Rücken gerade', cat: 'stretch', strava: 'STRETCH', cue: 'Beine so breit wie möglich, Rücken gerade und lang. Aus der Hüfte so weit nach vorn kippen wie es mit geradem Rücken geht, halten und mit jedem Ausatmen etwas tiefer. Nicht rund werden.', sec: 60 },
   { id: 'wall-straddle', name: 'Wand-Grätsche', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Beine als V passiv nach aussen sinken lassen.', sec: 90 },
   { id: 'cobra', name: 'Kobra', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, Hände unter den Schultern, Brust heben, Becken bleibt unten.', sec: 45 },
   // Kraft
@@ -67,7 +68,6 @@ export const EXERCISES: ExDef[] = [
   { id: 'belt-squat', name: 'Kniebeuge Maschine (Gurt)', cat: 'strength', strava: 'BELT_SQUAT', cue: 'Gurt an der Hüfte zieht nach unten, Rücken ohne Last. Kontrolliert tief.', sets: 3, reps: 8 },
   { id: 'db-row', name: 'Einarmiges Rudern', cat: 'strength', strava: 'DUMBBELL_ROW', cue: 'Rücken flach, Ellbogen nah am Körper zur Hüfte ziehen.', perSide: true, sets: 3, reps: 10 },
   { id: 'side-er', name: 'Schulter-Aussenrotation Seitenlage', cat: 'strength', strava: 'FORTY_FIVE_DEGREE_CABLE_EXTERNAL_ROTATION', cue: 'Ellbogen 90° an der Seite (Tuch darunter), Unterarm langsam nach oben drehen.', perSide: true, sets: 3, reps: 15 },
-  { id: 'good-morning-wide', name: 'Good Morning breit mit Gewicht', cat: 'strength', strava: 'STRETCH', cue: 'Breiter Stand, Knie locker, Scheibe oder Kurzhantel an die Brust. Mit geradem Rücken aus der Hüfte vorbeugen bis der Oberkörper waagrecht ist (90°), Rücken bleibt lang. Langsam runter (3 s), aus dem Gesäss hoch. Leicht starten, Vorstufe zum stehenden Pancake.', sets: 3, reps: 8 },
   { id: 'ohp', name: 'Schulterdrücken', cat: 'strength', strava: 'SHOULDER_PRESS_GENERIC', cue: 'Rumpf fest, Hanteln senkrecht über den Kopf.', sets: 3, reps: 8 },
   { id: 'dips', name: 'Dips', cat: 'strength', strava: 'BODY_WEIGHT_DIP', cue: 'Schultern tief halten, bis Oberarm parallel, dann hochdrücken.', sets: 3, reps: 8 },
   { id: 'pushup', name: 'Liegestütz', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Körper als Brett, Ellbogen ca. 45° zum Körper.', sets: 3, reps: 15 },

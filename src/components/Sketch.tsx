@@ -180,12 +180,12 @@ const POSES: Record<string, Pose> = {
     l1: [[64, 47], [77, 64]], l2: [[36, 47], [23, 64]],
     props: [{ k: 'line', d: 'M64,24 Q70,34 62,40', dash: true, accent: true }],
   },
-  // Seitlich: breiter Stand, Knie locker, Oberkörper mit geradem Rücken bis waagrecht (90° Hüfte), Scheibe an der Brust.
-  'good-morning-wide': {
-    h: [76, 30], n: [67, 31], p: [42, 31],
-    a1: [[65, 38], [70, 36]], a2: [[66, 39], [71, 37]],
-    l1: [[44, 48], [46, 64]], l2: [[40, 48], [38, 64]],
-    props: [{ k: 'plate', x: 68, y: 38, r: 6 }, { k: 'line', d: 'M70,12 A26,26 0 0,1 82,24', dash: true, accent: true }, { k: 'line', d: 'M42,31 L42,22 M42,22 L50,22', accent: true }],
+  // Seitlich: breite Grätsche, Rücken gerade, Oberkörper aus der Hüfte so weit wie möglich nach vorn/unten, Arme hängen locker.
+  'straddle-fold-flat': {
+    h: [70, 50], n: [63, 45], p: [42, 30],
+    a1: [[64, 55], [65, 63]], a2: [[62, 55], [63, 63]],
+    l1: [[44, 47], [46, 64]], l2: [[40, 47], [38, 64]],
+    props: [{ k: 'line', d: 'M72,30 A30,30 0 0,1 78,44', dash: true, accent: true }],
   },
   // Rückenlage, Gesäss an der Wand, Füsse an der Wand, Knie 90° nach aussen sinken lassen (Blick auf die Wand).
   'wall-frog': {
