@@ -9,6 +9,7 @@ import { cleanCurve } from '../lib/forceCurve'
 import { blockSummary } from './SessionDetail'
 import { holdOf } from '../lib/devices'
 import { useStore } from '../lib/store'
+import { useLandscape } from '../lib/landscape'
 import type { FingerBlock, FingerResult, Session } from '../lib/types'
 
 // Geführtes Fingerkraft-Training mit Live-Kraftmessung (oder nur Timer ohne Gerät).
@@ -154,6 +155,7 @@ export function FingerTrainer({ id }: { id?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const lastBeep = useRef(-1)
 
+  const land = useLandscape()
   const step = stepIdx >= 0 ? steps[stepIdx] : undefined
   const finished = stepIdx >= steps.length && steps.length > 0
   useWakeLock(running)
@@ -385,6 +387,98 @@ export function FingerTrainer({ id }: { id?: string }) {
   const upcoming = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i > curBlock)
   const doneBlocks = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i < curBlock && results.some((r) => r.block === i))
 
+  if (land && stepIdx >= 0 && !finished && steps.length > 0) {
+    const PH_BG: Record<string, string> = { prep: '#b45309', work: '#15803d', rest: '#1d4ed8', long: '#6d28d9', block: '#6d28d9', switch: '#0e7490' }
+    const isWork = step?.kind === 'work'
+    return (
+      <div className="ftl" style={{ background: PH_BG[ph ?? ''] ?? '#1e293b' }}>
+        {cw && cw.hand !== 'both' && <div className={`hang-edge ${cw.hand} ${isWork ? '' : 'next'}`} />}
+        <div className="ftl-top">
+          <b>{session ? session.title : 'Freie Messung'}</b>
+          <span className="ftl-dev">
+            <span className={`dot ${dev.status === 'connected' ? 'on' : ''}`} /> {dev.status === 'connected' ? `Progressor${dev.battery ? ` · ${dev.battery}` : ''}` : 'Kein Gerät'}
+            {dev.status === 'connected' ? <button onClick={dev.tare}>Tara</button> : <button onClick={dev.connect}>Verbinden</button>}
+          </span>
+          <span>⏱ {clock(elapsed)} · {doneWork}/{workSteps} Züge</span>
+        </div>
+        <WorkoutProgress dark items={blocks.map((b, i) => ({ label: b.name, total: b.sets, done: i < curBlock ? b.sets : i === curBlock && cw ? cw.set : 0 }))} current={curBlock} />
+        <div className="ftl-left">
+          <div className="ftl-phase">
+            <div className="ftl-phase-txt">
+              <span className="ftl-ph">{ph ? `${PHASE_NAME[ph]}${running ? '' : ' · pausiert'}` : ''}</span>
+              {cw && cw.hand !== 'both' && (
+                <span className={`ftl-hand ${cw.hand} ${isWork ? '' : 'next'}`}>
+                  {isWork ? '' : 'Als Nächstes: '}
+                  {cw.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}
+                </span>
+              )}
+            </div>
+            <div className="ftl-sec">{Math.ceil(remaining)}</div>
+          </div>
+          {step && step.sec > 0 && (
+            <div className="hang-bar ftl-bar">
+              <i style={{ width: `${Math.min(100, (1 - remaining / step.sec) * 100)}%` }} />
+            </div>
+          )}
+          <div className="ftl-chart">
+            <div className="ftl-force">
+              <div>
+                <span>Aktuell</span>
+                <b className={target && isWork ? (pct >= 95 ? 'ok' : pct >= 80 ? 'near' : '') : ''}>{current.toFixed(1)}</b>
+                <small>kg{target && isWork ? ` · ${Math.round(pct)} %` : ''}</small>
+              </div>
+              <div>
+                <span>Max Wdh.</span>
+                <b>{isWork && repPeak ? repPeak.toFixed(1) : '–'}</b>
+                <small>{peakPct ? `${Math.round(peakPct)} % vom Ziel` : 'kg'}</small>
+              </div>
+              <div>
+                <span>Ziel</span>
+                <b className="tgt">{target ?? '–'}</b>
+                <small>kg</small>
+              </div>
+            </div>
+            <canvas ref={canvas} className="live-chart" />
+          </div>
+        </div>
+        <div className="ftl-side">
+          {block && cw && (
+            <div className="hang-info ftl-info">
+              <span className="hang-tag">{isWork ? 'Jetzt' : 'Als Nächstes'}</span>
+              <b>{block.name}</b>
+              <span>
+                Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
+              </span>
+              {target ? <span className="hang-kg ftl-target">Ziel {target} kg{block.pct ? ` · ${block.pct} %` : ''}</span> : null}
+              <span className="ft-detail">{blockSummary(block)}</span>
+              {block.notes && <span className="ft-detail">{block.notes}</span>}
+              <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={150} />
+            </div>
+          )}
+          {block && cw && (
+            <SetTable title={`Max pro Satz · ${block.name}`} b={block} bi={cw.block} curSet={isWork ? cw.set : -1} setMax={setMax} target={(h) => loadFor(block, h)} compact />
+          )}
+        </div>
+        {(dev.error || err) && <p className="ftl-err">{dev.error || err}</p>}
+        <div className="hang-ctrl">
+          {running ? <button onClick={pause}>❚❚ Pause</button> : <button onClick={start}>▶ Weiter</button>}
+          <button onClick={skip}>⏭ Weiter</button>
+          <button onClick={redoRep} disabled={lastWorkIdx() < 0}>↺ Wdh.</button>
+          <button onClick={redoBlock} disabled={lastWorkIdx() < 0}>⏮ Übung</button>
+          {running ? (
+            <button className="stop" onClick={pause}>■ Beenden</button>
+          ) : session && results.length > 0 ? (
+            <button className="stop" disabled={saving} onClick={saveResults}>{saving ? 'Speichere…' : `✓ Speichern (${results.length})`}</button>
+          ) : null}
+          {!running && session && (
+            <button className={sureCancel ? 'danger' : ''} onClick={() => (sureCancel ? cancel() : setSureCancel(true))}>
+              {sureCancel ? 'Wirklich abbrechen?' : '✕ Abbrechen'}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className={`page trainer ft ${step?.kind ?? ''}`}>
       <div className="ft-head">

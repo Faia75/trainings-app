@@ -10,6 +10,7 @@ import { GripSketch } from '../components/GripSketch'
 import { blockSummary } from './SessionDetail'
 import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
+import { useLandscape } from '../lib/landscape'
 
 // Hangboard-Timer ohne Messgerät: Zusatzgewicht je Block, Vollbild in Phasenfarbe, früh beenden, Ausführung bewerten.
 
@@ -170,6 +171,7 @@ function Runner({
   const [pausedLeft, setPausedLeft] = useState<number | null>(first.pausedLeft)
   const [now, setNow] = useState(() => Date.now())
   const lastBeep = useRef(-1)
+  const land = useLandscape()
   useWakeLock(true)
 
   useEffect(() => {
@@ -242,12 +244,16 @@ function Runner({
   const nextWork = steps.slice(idx + 1).find((s) => s.kind === 'work')
   const nextBlock = nextWork && nextWork.kind === 'work' ? blocks[nextWork.block] : undefined
   const progress = step.sec ? 1 - left / step.sec : 1
+  const sk = land ? 190 : 120
+  // Querformat: Farbstreifen am Bildschirmrand der Hand, die (als Nächstes) zieht
+  const edgeHand = step.kind === 'work' ? step.hand : nextWork?.kind === 'work' ? nextWork.hand : 'both'
   // Aktueller (bzw. in Pausen der nächste) Zug für die Fortschrittsanzeige
   const cw = step.kind === 'work' ? step : nextWork?.kind === 'work' ? nextWork : undefined
   const curBlock = cw ? cw.block : blocks.length
 
   return (
     <div className="hang-run" style={{ background: ph.bg }}>
+      {edgeHand !== 'both' && <div className={`hang-edge ${edgeHand} ${step.kind === 'work' ? '' : 'next'}`} />}
       <div className="hang-top">
         <span>{title}</span>
         <span>
@@ -261,6 +267,7 @@ function Runner({
           current={curBlock}
         />
       )}
+      <div className="hang-main">
       <div className="hang-phase">{step.kind === 'rest' && kind === 'long' && step.label.startsWith('Pause vor') ? 'Blockpause' : step.kind === 'work' && crimp ? 'Ziehen' : ph.label}</div>
       {step.kind === 'work' && step.hand !== 'both' && <div className={`hang-hand ${step.hand}`}>{step.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}</div>}
       {step.kind !== 'work' && nextWork?.kind === 'work' && nextWork.hand !== 'both' && (
@@ -270,8 +277,11 @@ function Runner({
       <div className="hang-bar">
         <i style={{ width: `${progress * 100}%` }} />
       </div>
+      </div>
+      <div className="hang-side">
       {block && step.kind === 'work' && (
         <div className="hang-info">
+          <span className="hang-tag">Jetzt</span>
           <b>{block.name}</b>
           <span>
             Satz {step.set + 1}/{block.sets} · Wdh. {step.rep + 1}/{block.reps} · {handLabel(step.hand)}
@@ -279,12 +289,12 @@ function Runner({
           <span className="hang-kg">{loadLabel(block, step.hand)}</span>
           <span className="ft-detail">{blockSummary(block)}</span>
           {block.notes && <span className="ft-detail">{block.notes}</span>}
-          <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={120} />
+          <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={sk} />
         </div>
       )}
       {step.kind !== 'work' && nextBlock && nextWork?.kind === 'work' && (
         <div className="hang-info">
-          <span>Als Nächstes</span>
+          <span className="hang-tag">Als Nächstes</span>
           <b>{nextBlock.name}</b>
           <span>
             Satz {nextWork.set + 1}/{nextBlock.sets} · Wdh. {nextWork.rep + 1}/{nextBlock.reps} · {handLabel(nextWork.hand)} · {nextBlock.grip}
@@ -293,9 +303,10 @@ function Runner({
           <span className="hang-kg">{loadLabel(nextBlock, nextWork.hand)}</span>
           <span className="ft-detail">{blockSummary(nextBlock)}</span>
           {nextBlock.notes && <span className="ft-detail">{nextBlock.notes}</span>}
-          <GripSketch device={nextBlock.device} hold={nextBlock.hold} grip={nextBlock.grip} height={120} />
+          <GripSketch device={nextBlock.device} hold={nextBlock.hold} grip={nextBlock.grip} height={sk} />
         </div>
       )}
+      </div>
       <div className="hang-ctrl">
         <button onClick={() => (pausedLeft === null ? setPausedLeft(left) : (setEndAt(Date.now() + pausedLeft * 1000), setPausedLeft(null)))}>
           {pausedLeft === null ? '⏸ Pause' : '▶ Weiter'}
