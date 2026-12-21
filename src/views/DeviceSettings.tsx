@@ -1,7 +1,7 @@
-// Einstellungen: Crimpblöcke verwalten (eigene anlegen, Vorlage kopieren, Griffe mit Position bearbeiten).
+// Einstellungen: Crimpblöcke verwalten (eigene anlegen, bestehende und Vorlagen bearbeiten, kopieren, Griffe mit Position bearbeiten).
 import { useState } from 'react'
 import { DeviceSketch } from '../components/GripSketch'
-import { allDevices, isBuiltIn, type GripDevice, type Hold, type HoldKind } from '../lib/devices'
+import { allDevices, isBuiltIn, isModified, originalDevice, type GripDevice, type Hold, type HoldKind } from '../lib/devices'
 import { newId, useStore } from '../lib/store'
 import type { Grip } from '../lib/types'
 
@@ -35,40 +35,42 @@ export function DeviceSettings() {
         key={edit.id}
         device={edit}
         onCancel={() => setEdit(null)}
+        builtIn={isBuiltIn(edit.id)}
         onDelete={
           own.some((d) => d.id === edit.id)
             ? async () => {
+                const name = edit.name
                 await store(own.filter((d) => d.id !== edit.id))
                 setEdit(null)
+                setMsg(isBuiltIn(edit.id) ? `${originalDevice(edit.id)!.name} auf das Original zurückgesetzt.` : `${name} gelöscht.`)
               }
             : undefined
         }
         onSave={async (d) => {
+          const isNew = !allDevices().some((x) => x.id === d.id)
           await store([...own.filter((x) => x.id !== d.id), d])
           setEdit(null)
-          setMsg(`${d.name} gespeichert. Im Block-Editor unter „Crimpblock-Griff“ auswählbar.`)
+          setMsg(isNew ? `${d.name} gespeichert. Im Block-Editor unter „Crimpblock-Griff“ auswählbar.` : `${d.name} gespeichert. Routinen und Profilwerte mit diesem Block nutzen die Änderungen.`)
         }}
       />
     )
 
   return (
     <section>
-      <p className="muted">Griffe der Blöcke erscheinen als Skizze im Training. Eigene Blöcke anlegen oder eine Vorlage kopieren und anpassen.</p>
+      <p className="muted">Griffe der Blöcke erscheinen als Skizze im Training. Mit ✎ einen bestehenden Block (auch eine Vorlage) direkt anpassen, mit ⧉ als neuen Block kopieren.</p>
       {allDevices().map((d) => (
         <div key={d.id} className="card routine">
           <DeviceSketch device={d.id} height={70} />
           <div className="routine-main">
             <b>{d.name}</b>
             <span className="sub">
-              {d.holds.length} Griffe · {d.w / 10} × {d.h / 10} × {d.depth / 10} cm{isBuiltIn(d.id) ? ' · Vorlage' : ''}
+              {d.holds.length} Griffe · {d.w / 10} × {d.h / 10} × {d.depth / 10} cm{isModified(d.id) ? ' · Vorlage, angepasst' : isBuiltIn(d.id) ? ' · Vorlage' : ''}
             </span>
           </div>
           <div className="routine-actions">
-            {!isBuiltIn(d.id) && (
-              <button className="btn" onClick={() => setEdit(structuredClone(d))}>
-                ✎
-              </button>
-            )}
+            <button className="btn" onClick={() => setEdit(structuredClone(d))} title="Bearbeiten" aria-label={`${d.name} bearbeiten`}>
+              ✎
+            </button>
             <button className="btn" onClick={() => copy(d)} title="Kopieren und anpassen">
               ⧉
             </button>
@@ -83,7 +85,19 @@ export function DeviceSettings() {
   )
 }
 
-function DeviceEditor({ device, onSave, onCancel, onDelete }: { device: GripDevice; onSave: (d: GripDevice) => void; onCancel: () => void; onDelete?: () => void }) {
+function DeviceEditor({
+  device,
+  builtIn,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  device: GripDevice
+  builtIn?: boolean
+  onSave: (d: GripDevice) => void
+  onCancel: () => void
+  onDelete?: () => void
+}) {
   const [d, setD] = useState<GripDevice>(device)
   const [sel, setSel] = useState<string | undefined>(device.holds[0]?.id)
   const [busy, setBusy] = useState(false)
@@ -120,6 +134,12 @@ function DeviceEditor({ device, onSave, onCancel, onDelete }: { device: GripDevi
       </div>
       <PreviewSketch device={d} hold={sel} />
       <p className="muted">Masse in mm auf der Vorderseite, gemessen von oben links. Der orange Griff ist der ausgewählte.</p>
+      {device.holds.length > 0 && (
+        <p className="hint">
+          Änderungen gelten für alle Routinen mit diesem Block. Entfernte Griffe fehlen danach in Routinen, die sie verwenden.
+          {builtIn && ' „Zurücksetzen“ stellt das Original wieder her.'}
+        </p>
+      )}
 
       {d.holds.map((h) => (
         <div key={h.id} className={`card editor-block ${sel === h.id ? 'sel' : ''}`} onClick={() => setSel(h.id)}>
@@ -150,6 +170,18 @@ function DeviceEditor({ device, onSave, onCancel, onDelete }: { device: GripDevi
             </label>
             {num(h.kind === 'pinch' ? 'Breite mm' : 'Tiefe mm', h.sizeMm, (v) => updHold(h.id, { sizeMm: v || undefined }))}
             {h.kind !== 'pinch' && num('Finger', h.fingers, (v) => updHold(h.id, { fingers: v || undefined }))}
+            {d.faces && d.faces.length > 1 && (
+              <label>
+                Seite
+                <select value={h.face ?? 0} onChange={(e) => updHold(h.id, { face: Number(e.target.value) || undefined })}>
+                  {d.faces.map((f, i) => (
+                    <option key={i} value={i}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Form
               <select value={h.shape.t} onChange={(e) => shapeType(h, e.target.value as Hold['shape']['t'])}>
@@ -239,7 +271,7 @@ function DeviceEditor({ device, onSave, onCancel, onDelete }: { device: GripDevi
         </button>
         {onDelete && (
           <button className="btn danger" onClick={onDelete}>
-            Löschen
+            {builtIn ? 'Zurücksetzen' : 'Löschen'}
           </button>
         )}
       </div>
