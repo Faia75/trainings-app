@@ -89,10 +89,10 @@ export const EX_INFO: Record<string, ExInfo> = {
   },
   'finger-curls-single': {
     t: { mobile: S('fingers', 'forearm-flex') },
-    feel: 'Leichte Arbeit im Unterarm und in jedem einzelnen Finger, kein Schmerz an den Ringbändern.',
-    steps: ['Hand flach an eine Leiste (Crimpblock oder Tischkante), Fingerkuppen über der Kante.', 'Zeigefinger 10× einrollen und wieder strecken, die anderen Finger bleiben liegen.', 'Dann Mittel-, Ring- und kleiner Finger, danach die andere Hand.'],
-    tips: ['Ganz locker, ohne Zug oder Zusatzlast.', 'Ring- und kleiner Finger bewusst langsam, die sind oft am steifsten.'],
-    errors: ['Die anderen Finger rollen mit ein.', 'Zu schnell, die Bewegung wird nicht voll ausgeführt.'],
+    feel: 'Arbeit im Unterarm und im einzelnen Finger, kein stechender Schmerz an den Ringbändern.',
+    steps: ['Nur die Fingerspitze eines Fingers an eine Leiste (Crimpblock oder Tischkante) legen, Finger gestreckt, Hand und Arm hängen darunter.', 'Finger krümmen: die Spitze bleibt an der Kante, die Hand zieht sich nach oben. Langsam wieder strecken.', '10× pro Finger, Zeige-, Mittel-, Ring- und kleiner Finger, danach die andere Hand.'],
+    tips: ['Last nur so viel, dass es leicht bleibt: Arm abstützen oder mit der anderen Hand entlasten.', 'Ring- und kleiner Finger besonders vorsichtig, die sind am verletzungsanfälligsten.'],
+    errors: ['Die Fingerspitze rutscht von der Kante.', 'Ruckartig hochziehen statt ruhig krümmen.'],
   },
   // ---------- Dehnen ----------
   'childs-lat': {
