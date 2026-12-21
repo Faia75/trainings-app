@@ -8,7 +8,7 @@ import type { FingerBlock, Session } from '../lib/types'
 import { resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
 import { blockSummary } from './SessionDetail'
-import { HANG_DRAFT, SWITCH, buildSteps, loadFor } from './FingerTrainer'
+import { HANG_DRAFT, SKIP_LEAD_SEC, SOON_SEC, SWITCH, buildSteps, loadFor } from './FingerTrainer'
 import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
 import { useLandscape } from '../lib/landscape'
 
@@ -221,7 +221,20 @@ function Runner({
     if (w < 0) return
     const bi = (steps[w] as Extract<(typeof steps)[number], { kind: 'work' }>).block
     const first = steps.findIndex((x) => x.kind === 'work' && x.block === bi)
-    jumpTo(first > 0 && steps[first - 1].kind === 'prep' ? first - 1 : first)
+    if (first > 0 && steps[first - 1].kind === 'prep') jumpTo(first - 1)
+    else if (first > 0 && steps[first - 1].kind === 'rest') jumpTo(first - 1, 10)
+    else jumpTo(first)
+  }
+
+  // "Weiter" in einer Pause: nicht sofort ziehen, sondern noch 5 s zum Greifen
+  const skip = () => {
+    if (step && step.kind !== 'work' && steps[idx + 1]?.kind === 'work' && left > SKIP_LEAD_SEC + 0.5) {
+      if (pausedLeft !== null) setPausedLeft(SKIP_LEAD_SEC)
+      else setEndAt(Date.now() + SKIP_LEAD_SEC * 1000)
+      lastBeep.current = -1
+      return
+    }
+    goTo(idx + 1)
   }
 
   // Phasenwechsel und Countdown-Töne
@@ -273,7 +286,7 @@ function Runner({
       {step.kind !== 'work' && nextWork?.kind === 'work' && nextWork.hand !== 'both' && (
         <div className={`hang-hand next ${nextWork.hand}`}>als Nächstes: {nextWork.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}</div>
       )}
-      <div className="hang-sec">{secLeft}</div>
+      <div className={`hang-sec ${step.kind === 'rest' && steps[idx + 1]?.kind === 'work' && left <= SOON_SEC ? 'soon' : ''}`}>{secLeft}</div>
       <div className="hang-bar">
         <i style={{ width: `${progress * 100}%` }} />
       </div>
@@ -311,7 +324,7 @@ function Runner({
         <button onClick={() => (pausedLeft === null ? setPausedLeft(left) : (setEndAt(Date.now() + pausedLeft * 1000), setPausedLeft(null)))}>
           {pausedLeft === null ? '⏸ Pause' : '▶ Weiter'}
         </button>
-        <button onClick={() => goTo(idx + 1)}>⏭ Weiter</button>
+        <button onClick={skip}>⏭ Weiter</button>
         {lastWork() >= 0 && <button onClick={redoRep}>↺ Wdh.</button>}
         {lastWork() >= 0 && <button onClick={redoBlock}>⏮ Übung</button>}
         <button className="stop" onClick={() => onEnd(doneReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0))}>
