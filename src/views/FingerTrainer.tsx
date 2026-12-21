@@ -454,7 +454,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               </span>
               {target ? (
                 <span className="ft-target">
-                  Ziel {target} kg{block.pct ? ` (${block.pct} % ${refLabel(block.pctOf)})` : ''}
+                  Ziel {target} kg{block.pct ? ` (${block.pct} % ${refLabel(block.pctOf)}${block.balanced ? ' der schwächeren Hand' : ''})` : ''}
                 </span>
               ) : null}
               {block.test && <span>{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</span>}

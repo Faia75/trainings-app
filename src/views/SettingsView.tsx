@@ -8,7 +8,7 @@ import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
 import { DeviceSettings } from './DeviceSettings'
-import { refKey, refName, refVals } from '../lib/fingerProfile'
+import { balances, refKey, refName, refVals } from '../lib/fingerProfile'
 import type { FingerRef } from '../lib/types'
 import type { Group, Session, SessionType } from '../lib/types'
 import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
@@ -453,6 +453,28 @@ function FingerProfileSettings() {
       <p className="muted">
         Wie die FTP beim Rad: Einheiten mit Ziel in % von MVC oder CF rechnen ihre kg pro Hand aus dem Wert ihres Griffs. Nach einem Max- oder CF-Test
         werden die Werte automatisch übernommen.
+      </p>
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={balances(p)}
+          onChange={(e) => saveConfig({ ...config, finger: { ...p, balance: e.target.checked ? 'weaker' : 'own' } })}
+        />
+        Beide Hände an die schwächere angleichen
+      </label>
+      <p className="muted">
+        {balances(p)
+          ? 'Beide Hände trainieren mit dem Wert der schwächeren Hand (pro Griff). So holt die schwächere Seite auf, statt dass der Unterschied wächst.'
+          : 'Jede Hand trainiert mit ihrem eigenen Wert.'}
+        {(() => {
+          const d = (a?: number, b?: number) => (a && b ? Math.round((Math.abs(a - b) / Math.max(a, b)) * 100) : undefined)
+          const m = d(p.mvcL, p.mvcR)
+          const c = d(p.cfL, p.cfR)
+          const weak = (a?: number, b?: number) => (a && b && a !== b ? (a < b ? 'links' : 'rechts') : '')
+          return m !== undefined || c !== undefined
+            ? ` Aktuell: MVC ${m ?? '–'} % schwächer ${weak(p.mvcL, p.mvcR)}, CF ${c ?? '–'} % schwächer ${weak(p.cfL, p.cfR)}.`
+            : ''
+        })()}
       </p>
       {Object.keys(vals).map((k) => {
         const r = (k === 'default' ? p : p.refs?.[k]) ?? {}
