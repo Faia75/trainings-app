@@ -61,8 +61,9 @@ const BLOCK_REST_SEC = 120
 export function buildSteps(blocks: FingerBlock[]): Step[] {
   const steps: Step[] = []
   blocks.forEach((b, bi) => {
-    if (bi > 0) steps.push({ kind: 'rest', sec: b.blockRestSec ?? BLOCK_REST_SEC, label: `Pause vor: ${b.name}` })
-    steps.push({ kind: 'prep', sec: PREP_SEC, label: b.name })
+    // Vor der ersten Übung kurz bereit machen, danach steckt die Vorbereitung in der Blockpause (kein extra Screen)
+    if (bi > 0) steps.push({ kind: 'rest', sec: (b.blockRestSec ?? BLOCK_REST_SEC) + PREP_SEC, label: `Pause vor: ${b.name}` })
+    else steps.push({ kind: 'prep', sec: PREP_SEC, label: b.name })
     const sw = b.switchSec ?? 5
     const swap = () => sw > 0 && steps.push({ kind: 'rest', sec: sw, label: SWITCH })
     for (let set = 0; set < b.sets; set++) {
@@ -98,6 +99,18 @@ export function buildSteps(blocks: FingerBlock[]): Step[] {
   return steps
 }
 
+/** Wie lange "Weiter" vor dem nächsten Zug noch wartet. */
+export const SKIP_LEAD_SEC = 5
+/** Letzte Sekunden vor dem Zug: Countdown rot. */
+export const SOON_SEC = 10
+/** Ziel während des Trainings anpassen: Block mit allen Lasten um adj % skaliert. */
+export const scaleBlock = (b: FingerBlock, adj: number): FingerBlock => {
+  if (!adj) return b
+  const f = 1 + adj / 100
+  const r = (x?: number) => (x == null ? x : Math.round(x * f * 10) / 10)
+  return { ...b, targetKg: r(b.targetKg), kgL: r(b.kgL), kgR: r(b.kgR), pct: b.pct ? Math.round(b.pct * f) : b.pct }
+}
+
 const handShort = (h: string) => (h === 'left' ? 'L' : h === 'right' ? 'R' : 'Max')
 /** Welche Hände ein Block nutzt (für die Spalten "Max pro Satz"). */
 const handsOf = (b: FingerBlock): ('left' | 'right' | 'both')[] =>
@@ -124,17 +137,22 @@ export function FingerTrainer({ id }: { id?: string }) {
     }
   })
   const session = stored ?? draft
+  // Laufendes Training wieder aufnehmen (nach Wechsel in eine andere Ansicht immer pausiert, Gerät neu verbinden)
+  const route = id ? `train/${id}` : ''
+  const [saved] = useState(() => (route ? readTimer('finger', route) : null))
+  // Ziel im Training angepasst (in %, pro Block), z.B. -4 = 4 % leichter
+  const [adj, setAdj] = useState<Record<number, number>>(() => (saved?.data?.adj as Record<number, number> | undefined) ?? {})
   // Geplante Einheiten: Ziellasten in % von MVC/CF jetzt aus dem Profil ausrechnen
   const blocks = useMemo(
-    () => (session?.status === 'done' ? session?.finger?.blocks ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger)),
-    [session, config.finger],
+    () =>
+      (session?.status === 'done' ? session?.finger?.blocks ?? [] : resolveBlocks(session?.finger?.blocks ?? [], config.finger)).map((b, i) =>
+        scaleBlock(b, adj[i] ?? 0),
+      ),
+    [session, config.finger, adj],
   )
   const steps = useMemo(() => buildSteps(blocks), [blocks])
   const dev = useProgressor()
 
-  // Laufendes Training wieder aufnehmen (nach Wechsel in eine andere Ansicht immer pausiert, Gerät neu verbinden)
-  const route = id ? `train/${id}` : ''
-  const [saved] = useState(() => (route ? readTimer('finger', route) : null))
   const [resumed] = useState(() => (saved ? resumeState(saved, (i) => steps[i]?.sec, true) : null))
 
   const [running, setRunning] = useState(false)
@@ -279,9 +297,9 @@ export function FingerTrainer({ id }: { id?: string }) {
       endAt: Date.now() + left * 1000,
       pausedLeft: running ? null : left,
       draftId: draft?.id,
-      data: { results },
+      data: { results, adj },
     })
-  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft])
+  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft, adj])
 
   const start = () => {
     beep(880, 60) // Audio auf iOS per Nutzeraktion freischalten
@@ -326,9 +344,20 @@ export function FingerTrainer({ id }: { id?: string }) {
     const bi = (steps[w] as Extract<Step, { kind: 'work' }>).block
     const first = steps.findIndex((x) => x.kind === 'work' && x.block === bi)
     setResults((prev) => prev.filter((r) => r.block !== bi))
-    jump(first > 0 && steps[first - 1].kind === 'prep' ? first - 1 : first)
+    if (first > 0 && steps[first - 1].kind === 'prep') jump(first - 1)
+    else if (first > 0 && steps[first - 1].kind === 'rest') jump(first - 1, 10)
+    else jump(first)
   }
   const skip = () => {
+    // In einer Pause nicht sofort ziehen: noch 5 s zum Greifen
+    const left = pausedLeft.current ?? (stepEnd.current - performance.now()) / 1000
+    if (step && step.kind !== 'work' && steps[stepIdx + 1]?.kind === 'work' && left > SKIP_LEAD_SEC + 0.5) {
+      stepEnd.current = performance.now() + SKIP_LEAD_SEC * 1000
+      setRemaining(SKIP_LEAD_SEC)
+      if (pausedLeft.current !== null) pausedLeft.current = SKIP_LEAD_SEC
+      lastBeep.current = -1
+      return
+    }
     enter(stepIdx + 1)
     if (pausedLeft.current !== null) {
       pausedLeft.current = steps[stepIdx + 1]?.sec ?? 0
@@ -373,6 +402,22 @@ export function FingerTrainer({ id }: { id?: string }) {
   const ph = phaseOf(step)
   const pct = target && step?.kind === 'work' ? (current / target) * 100 : 0
   const peakPct = target && repPeak ? (repPeak / target) * 100 : 0
+  // Beim Ziehen: rot unter Ziel, grün im Ziel (±1 %, bis +2 % noch ok), darüber Pfeil nach unten
+  const zone = target && step?.kind === 'work' ? (pct > 102 ? 'hi' : pct >= 99 ? 'ok' : 'lo') : ''
+  const zoneText = zone === 'hi' ? '▼ weniger' : zone === 'ok' ? 'im Ziel' : zone === 'lo' ? 'zu wenig' : ''
+  const soon = step?.kind === 'rest' && steps[stepIdx + 1]?.kind === 'work' && remaining <= SOON_SEC
+  const curAdj = cw ? adj[cw.block] ?? 0 : 0
+  const setCurAdj = (d: number) => cw && setAdj((a) => ({ ...a, [cw.block]: Math.max(-40, Math.min(20, (a[cw.block] ?? 0) + d)) }))
+  const adjCtl =
+    target && cw && session?.status !== 'done' ? (
+      <span className="ft-adj">
+        <button onClick={() => setCurAdj(-2)}>−2 %</button>
+        <button onClick={() => setCurAdj(2)} disabled={curAdj >= 20}>
+          +2 %
+        </button>
+      </span>
+    ) : null
+  const adjLabel = curAdj ? ` (${curAdj > 0 ? '+' : ''}${curAdj} %)` : ''
   const curBlock = cw ? cw.block : finished ? blocks.length : 0
   const leftSec = remaining + steps.slice(Math.max(0, stepIdx + 1)).reduce((a, s) => a + s.sec, 0)
   const elapsed = startedAt ? (Date.now() - startedAt) / 1000 : 0
@@ -413,7 +458,7 @@ export function FingerTrainer({ id }: { id?: string }) {
                 </span>
               )}
             </div>
-            <div className="ftl-sec">{Math.ceil(remaining)}</div>
+            <div className={`ftl-sec ${soon ? 'soon' : ''}`}>{Math.ceil(remaining)}</div>
           </div>
           {step && step.sec > 0 && (
             <div className="hang-bar ftl-bar">
@@ -422,9 +467,12 @@ export function FingerTrainer({ id }: { id?: string }) {
           )}
           <div className="ftl-chart">
             <div className="ftl-force">
-              <div>
-                <span>Aktuell</span>
-                <b className={target && isWork ? (pct >= 95 ? 'ok' : pct >= 80 ? 'near' : '') : ''}>{current.toFixed(1)}</b>
+              <div className={`ft-cur ${zone}`}>
+                <span>Aktuell{zoneText ? ` · ${zoneText}` : ''}</span>
+                <b>
+                  {current.toFixed(1)}
+                  {zone === 'hi' && <i className="ft-down">▼</i>}
+                </b>
                 <small>kg{target && isWork ? ` · ${Math.round(pct)} %` : ''}</small>
               </div>
               <div>
@@ -433,9 +481,9 @@ export function FingerTrainer({ id }: { id?: string }) {
                 <small>{peakPct ? `${Math.round(peakPct)} % vom Ziel` : 'kg'}</small>
               </div>
               <div>
-                <span>Ziel</span>
+                <span>Ziel{adjLabel}</span>
                 <b className="tgt">{target ?? '–'}</b>
-                <small>kg</small>
+                {adjCtl ?? <small>kg</small>}
               </div>
             </div>
             <canvas ref={canvas} className="live-chart" />
@@ -449,7 +497,12 @@ export function FingerTrainer({ id }: { id?: string }) {
               <span>
                 Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
               </span>
-              {target ? <span className="hang-kg ftl-target">Ziel {target} kg{block.pct ? ` · ${block.pct} %` : ''}</span> : null}
+              {target ? (
+                <span className="hang-kg ftl-target">
+                  Ziel {target} kg{block.pct ? ` · ${block.pct} %` : ''}
+                  {adjLabel && <small>{adjLabel}</small>}
+                </span>
+              ) : null}
               <span className="ft-detail">{blockSummary(block)}</span>
               {block.notes && <span className="ft-detail">{block.notes}</span>}
               <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={150} />
@@ -535,7 +588,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               {cw.hand === 'left' ? '◀ LINKE HAND' : 'RECHTE HAND ▶'}
             </div>
           )}
-          {!finished && <div className="ft-sec">{stepIdx < 0 ? '–' : Math.ceil(remaining)}</div>}
+          {!finished && <div className={`ft-sec ${soon ? 'soon' : ''}`}>{stepIdx < 0 ? '–' : Math.ceil(remaining)}</div>}
           {block && cw && !finished && (
             <div className="ft-what">
               <b>
@@ -549,6 +602,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               {target ? (
                 <span className="ft-target">
                   Ziel {target} kg{block.pct ? ` (${block.pct} % ${refLabel(block.pctOf)}${block.balanced ? ' der schwächeren Hand' : ''})` : ''}
+                  {adjLabel && ` · angepasst${adjLabel}`}
                 </span>
               ) : null}
               {block.test && <span>{block.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen'}</span>}
@@ -566,9 +620,12 @@ export function FingerTrainer({ id }: { id?: string }) {
       )}
 
       <div className="ft-force">
-        <div>
-          <span>Aktuell</span>
-          <b className={target && step?.kind === 'work' ? (pct >= 95 ? 'ok' : pct >= 80 ? 'near' : '') : ''}>{current.toFixed(1)}</b>
+        <div className={`ft-cur ${zone}`}>
+          <span>Aktuell{zoneText ? ` · ${zoneText}` : ''}</span>
+          <b>
+            {current.toFixed(1)}
+            {zone === 'hi' && <i className="ft-down">▼</i>}
+          </b>
           <small>kg{target && step?.kind === 'work' ? ` · ${Math.round(pct)} %` : ''}</small>
         </div>
         <div>
@@ -577,9 +634,9 @@ export function FingerTrainer({ id }: { id?: string }) {
           <small>{peakPct ? `${Math.round(peakPct)} % vom Ziel` : 'kg'}</small>
         </div>
         <div>
-          <span>Ziel</span>
+          <span>Ziel{adjLabel}</span>
           <b className="tgt">{target ?? '–'}</b>
-          <small>kg</small>
+          {adjCtl ?? <small>kg</small>}
         </div>
       </div>
       <canvas ref={canvas} className="live-chart" />

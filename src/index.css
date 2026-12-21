@@ -824,3 +824,22 @@ nav button { padding: 4px 8px; position: relative; }
 .ftl .hang-ctrl button { padding: 16px 0; font-size: 1.1rem; }
 .ftl .hang-edge { display: block; position: absolute; top: 0; bottom: 0; width: 18px; }
 .ftl .hang-edge.left { left: 0; background: #2563eb; } .ftl .hang-edge.right { right: 0; background: #db2777; } .ftl .hang-edge.next { width: 8px; opacity: .7; }
+
+/* Countdown rot in den letzten 10 s vor dem Zug */
+.hang-sec.soon, .ft-sec.soon, .ftl-sec.soon { color: #ff3b3b; text-shadow: 0 0 2px #fff, 0 0 18px rgba(0,0,0,.35); }
+/* Live-Zug gegen Ziel: rot zu wenig, grün im Ziel, orange mit Pfeil zu viel */
+.ft-force > .ft-cur.lo, .ftl-force > .ft-cur.lo { background: #b91c1c; color: #fff; }
+.ft-force > .ft-cur.ok, .ftl-force > .ft-cur.ok { background: #16a34a; color: #fff; }
+.ft-force > .ft-cur.hi, .ftl-force > .ft-cur.hi { background: #d97706; color: #fff; }
+.ft-force > .ft-cur.lo span, .ft-force > .ft-cur.lo small, .ft-force > .ft-cur.ok span, .ft-force > .ft-cur.ok small, .ft-force > .ft-cur.hi span, .ft-force > .ft-cur.hi small { color: rgba(255,255,255,.9); }
+.ftl-force > .ft-cur { border-radius: 14px; padding: 4px 12px; margin: -4px 0; transition: background .15s; }
+.ft-cur b { color: inherit; }
+.ft-down { font-style: normal; font-size: .8em; margin-left: 6px; display: inline-block; animation: ft-bob .6s ease-in-out infinite alternate; }
+@keyframes ft-bob { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
+/* Ziel im Training anpassen */
+.ft-adj { display: flex; gap: 6px; justify-content: center; margin-top: 2px; }
+.ft-adj button { background: var(--card2, #334155); color: inherit; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: .85rem; }
+.ft-adj button:disabled { opacity: .35; }
+.ftl .ft-adj { justify-content: flex-start; }
+.ftl .ft-adj button { background: rgba(0,0,0,.3); color: #fff; padding: 6px 14px; font-size: 1rem; }
+.ftl-target small { font-size: .6em; margin-left: 6px; opacity: .9; }
