@@ -827,10 +827,10 @@ nav button { padding: 4px 8px; position: relative; }
 
 /* Countdown rot in den letzten 10 s vor dem Zug */
 .hang-sec.soon, .ft-sec.soon, .ftl-sec.soon { color: #ff3b3b; text-shadow: 0 0 2px #fff, 0 0 18px rgba(0,0,0,.35); }
-/* Live-Zug gegen Ziel: rot zu wenig, grün im Ziel, orange mit Pfeil zu viel */
+/* Live-Zug gegen Ziel: rot zu wenig, grün im Ziel, schwarz mit Pfeil zu viel */
 .ft-force > .ft-cur.lo, .ftl-force > .ft-cur.lo { background: #b91c1c; color: #fff; }
 .ft-force > .ft-cur.ok, .ftl-force > .ft-cur.ok { background: #16a34a; color: #fff; }
-.ft-force > .ft-cur.hi, .ftl-force > .ft-cur.hi { background: #d97706; color: #fff; }
+.ft-force > .ft-cur.hi, .ftl-force > .ft-cur.hi { background: #000; color: #fff; }
 .ft-force > .ft-cur.lo span, .ft-force > .ft-cur.lo small, .ft-force > .ft-cur.ok span, .ft-force > .ft-cur.ok small, .ft-force > .ft-cur.hi span, .ft-force > .ft-cur.hi small { color: rgba(255,255,255,.9); }
 .ftl-force > .ft-cur { border-radius: 14px; padding: 4px 12px; margin: -4px 0; transition: background .15s; }
 .ft-cur b { color: inherit; }
