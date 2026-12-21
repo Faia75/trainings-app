@@ -80,8 +80,14 @@ let custom: GripDevice[] = []
 export const setCustomDevices = (list?: GripDevice[]) => {
   custom = list ?? []
 }
-export const allDevices = () => [...DEVICES, ...custom.filter((c) => !DEVICES.some((d) => d.id === c.id))]
+// Ein eigener Eintrag mit der id einer Vorlage ersetzt diese (angepasste Vorlage); Referenzen in Routinen und Profil bleiben gültig.
+export const allDevices = () => [
+  ...DEVICES.map((d) => custom.find((c) => c.id === d.id) ?? d),
+  ...custom.filter((c) => !DEVICES.some((d) => d.id === c.id)),
+]
 export const isBuiltIn = (id: string) => DEVICES.some((d) => d.id === id)
+export const isModified = (id: string) => isBuiltIn(id) && custom.some((c) => c.id === id)
+export const originalDevice = (id: string) => DEVICES.find((d) => d.id === id)
 export const deviceById = (id?: string) => allDevices().find((d) => d.id === id)
 export const holdOf = (device?: string, hold?: string) => deviceById(device)?.holds.find((h) => h.id === hold)
 export const holdLabel = (device?: string, hold?: string) => {
