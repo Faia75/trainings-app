@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { Sketch } from '../components/Sketch'
+import { markWarm } from './FingerTrainer'
 import { fmtDuration, today } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
@@ -21,12 +22,13 @@ const PHASE = {
 const MOB_WORK = '#0f766e' // Mobilität/Dehnen: ruhigeres Grün
 
 /** Routine (Mobilität, Dehnen, Rumpf) mit Vorschau, Vollbild-Timer und Abschluss. */
-/** intoStrength: Rumpf-Block fürs laufende Krafttraining, Ergebnis geht zurück ins Kraft-Log statt eigene Einheit. */
-export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStrength?: boolean; planId?: string }) {
+/** intoStrength: Rumpf-Block fürs laufende Krafttraining, Ergebnis geht zurück ins Kraft-Log statt eigene Einheit.
+ *  then: Aufwärm-Routine vor einem anderen Training (z.B. "train/<id>"), danach direkt dorthin, ohne eigene Einheit. */
+export function RoutineTimer({ id, intoStrength, planId, then }: { id: string; intoStrength?: boolean; planId?: string; then?: string }) {
   const { config, get } = useStore()
   const plan = planId ? get(planId) : undefined
   const routine = plan ? routineFromSession(plan) : [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
-  const route = `routine/${id}${intoStrength ? '?kraft=1' : planId ? `?plan=${encodeURIComponent(planId)}` : ''}`
+  const route = `routine/${id}${intoStrength ? '?kraft=1' : planId ? `?plan=${encodeURIComponent(planId)}` : then ? `?then=${encodeURIComponent(then)}` : ''}`
   // Laufende Routine (z.B. nach Wechsel in den Kalender) wieder aufnehmen
   const [saved] = useState(() => readTimer('routine', route))
   const [phase, setPhase] = useState<'preview' | 'run' | 'done'>(saved?.phase ?? 'preview')
@@ -43,6 +45,7 @@ export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStr
         own={!!config.mobilityRoutines?.some((x) => x.id === id)}
         intoStrength={intoStrength}
         plan={plan}
+        then={then}
         onStart={() => {
           setStartedAt(Date.now())
           setPhase('run')
@@ -60,6 +63,11 @@ export function RoutineTimer({ id, intoStrength, planId }: { id: string; intoStr
             writeTimer('routine', null)
             addCoreToStrength(routine.id, n, Math.round((Date.now() - startedAt) / 1000))
             return go('kraft')
+          }
+          if (then) {
+            writeTimer('routine', null)
+            markWarm(then)
+            return go(then)
           }
           const end = Date.now()
           setDoneItems(n)
@@ -117,7 +125,7 @@ function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min
   return s
 }
 
-function Preview({ r, own, onStart, intoStrength, plan }: { r: TimedRoutine; own: boolean; onStart: () => void; intoStrength?: boolean; plan?: Session }) {
+function Preview({ r, own, onStart, intoStrength, plan, then }: { r: TimedRoutine; own: boolean; onStart: () => void; intoStrength?: boolean; plan?: Session; then?: string }) {
   const { save } = useStore()
   const [busy, setBusy] = useState(false)
   const quickSave = async () => {
@@ -157,13 +165,20 @@ function Preview({ r, own, onStart, intoStrength, plan }: { r: TimedRoutine; own
         })}
       </div>
       {intoStrength && <p className="hint">Wird als Block in dein laufendes Krafttraining übernommen.</p>}
+      {then && <p className="hint">Danach geht es direkt weiter zum Fingertraining. Die Routine wird nicht als eigene Einheit gespeichert.</p>}
       <button className="trk-save" onClick={onStart}>
         ▶ Start mit Timer
       </button>
-      <button className="btn" disabled={busy} onClick={quickSave}>
-        {busy ? 'Speichere …' : intoStrength ? '✓ Ohne Timer ins Krafttraining übernehmen' : '✓ Ohne Timer als erledigt eintragen'}
-      </button>
-      {r.kind !== 'core' && !plan && (
+      {then ? (
+        <button className="btn" onClick={() => (markWarm(then), go(then))}>
+          Schon aufgewärmt → weiter zum Training
+        </button>
+      ) : (
+        <button className="btn" disabled={busy} onClick={quickSave}>
+          {busy ? 'Speichere …' : intoStrength ? '✓ Ohne Timer ins Krafttraining übernehmen' : '✓ Ohne Timer als erledigt eintragen'}
+        </button>
+      )}
+      {r.kind !== 'core' && !plan && !then && (
         <button className="btn" onClick={() => go(`mobility/${r.id}`)}>
           {own ? 'Routine bearbeiten' : 'Kopieren und anpassen'}
         </button>

@@ -37,6 +37,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'ninety-ninety', name: '90/90 Hüfte', cat: 'mobility', strava: 'NINETY_NINETY_HIP_ROLLS', cue: 'Beide Knie 90°, aufrecht. Langsam die Seite wechseln.', sec: 60 },
   { id: 'deep-squat', name: 'Tiefe Hocke', cat: 'mobility', strava: 'STRETCH', cue: 'Fersen am Boden, Ellbogen drücken Knie nach aussen, Brust hoch.', sec: 60 },
   { id: 'tendon-glides', name: 'Finger-Sehnengleiten', cat: 'mobility', strava: 'STRETCH', cue: 'Gestreckt → Haken → Faust, langsam im Wechsel. Gut vor dem Hangboard.', sec: 60 },
+  { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Fingerspitze an der Kante, Finger krümmen und so die Hand hochziehen, langsam wieder strecken. Jeder Finger einzeln 10×.', perSide: true, sec: 60 },
   // Dehnen (passiv, halten)
   { id: 'childs-lat', name: 'Kindhaltung mit Lat-Dehnung', cat: 'stretch', strava: 'CHILDS_POSE_LAT_STRETCH', cue: 'Gesäss zu den Fersen, Arme weit vor, Hände zur Seite wandern.', sec: 60 },
   { id: 'doorway-pec', name: 'Brustdehnung am Türrahmen', cat: 'stretch', strava: 'WALL_CHEST_STRETCH', cue: 'Unterarm am Rahmen, Schulterhöhe, Körper leicht vordrehen.', perSide: true, sec: 45 },
@@ -179,6 +180,14 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
     note: 'Kurz und aktiv, vor Bouldern, Board oder Hangboard.',
     restSec: 5,
     items: [it('arm-circles', 45), it('shoulder-cars', 30), it('cat-cow', 45), it('tendon-glides', 60), it('forearm-flex', 40), it('forearm-ext', 30), it('worlds-greatest', 30), it('deep-squat', 45)],
+  },
+  {
+    id: 'warmup-finger',
+    name: 'Aufwärmen Fingerkraft (7 min)',
+    kind: 'mobility',
+    note: 'Vor jedem Finger- oder Hangboard-Training: Schultern, Rumpf und Fingersehnen. Danach folgt das stufenweise Aufwärmen am Gerät.',
+    restSec: 5,
+    items: [it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('tendon-glides', 90), it('finger-curls-single', 60)],
   },
   {
     id: 'hips-12',

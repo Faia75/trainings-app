@@ -2,7 +2,7 @@
 // Jede Pose überschreibt nur, was sich bewegt. Zahlen in Pfaden (Requisiten) werden mit interpoliert.
 
 import { useEffect, useRef, useState } from 'react'
-import { POSES, Sketch, glideHand, type P, type Pose } from './Sketch'
+import { POSES, Sketch, fingerCurl, glideHand, type P, type Pose } from './Sketch'
 
 type Frame = Partial<Pose>
 interface Anim {
@@ -191,7 +191,7 @@ export const ANIMS: Record<string, Anim> = {
   'row-crunch': { move: 0.8, frames: [{ h: [35, 32], n: [39, 40], l1: [[53, 42], [59, 52]], l2: [[54, 43], [60, 53]], a1: [[49, 40], [58, 38]], a2: [[48, 41], [57, 39]] }] },
 }
 
-export const hasAnim = (id: string) => id === 'tendon-glides' || id in ANIMS
+export const hasAnim = (id: string) => id === 'tendon-glides' || id === 'finger-curls-single' || id in ANIMS
 
 // ---------- Interpolation ----------
 
@@ -268,6 +268,9 @@ export function AnimatedSketch({ id, mirror, size = 260, speed = 1 }: { id: stri
   if (id === 'tendon-glides') {
     const kinds = ['flat', 'hook', 'fist', 'hook'] as const
     content = <Sketch id={id} size={size} className="anim">{glideHand(50, kinds[Math.floor(sec / 1.1) % kinds.length])}</Sketch>
+  } else if (id === 'finger-curls-single') {
+    const c = (sec % 1.6) / 1.6
+    content = <Sketch id={id} size={size} className="anim">{fingerCurl(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
   } else if (ANIMS[id]) content = <Sketch id={id} mirror={mirror} size={size} className="anim" pose={poseAt(id, sec)} hideHints />
   else content = <Sketch id={id} mirror={mirror} size={size} className="anim" />
 

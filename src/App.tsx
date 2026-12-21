@@ -94,7 +94,7 @@ export default function App() {
       view = <RoutineView kind="core" />
       break
     case 'routine':
-      view = <RoutineTimer key={a + query.toString()} id={a} intoStrength={query.get('kraft') === '1'} planId={query.get('plan') ?? undefined} />
+      view = <RoutineTimer key={a + query.toString()} id={a} intoStrength={query.get('kraft') === '1'} planId={query.get('plan') ?? undefined} then={query.get('then') ?? undefined} />
       break
     case 'kraft':
       view = <StrengthLog />
