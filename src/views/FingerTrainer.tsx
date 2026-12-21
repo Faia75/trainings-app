@@ -25,6 +25,36 @@ export const SWITCH = 'Hand wechseln'
 export const loadFor = (b: FingerBlock, hand: string) =>
   hand === 'left' ? (b.kgL ?? b.targetKg) : hand === 'right' ? (b.kgR ?? b.targetKg) : (b.targetKg ?? b.kgL)
 const PREP_SEC = 5
+export const WARMUP_ROUTINE = 'warmup-finger'
+const warmKey = (back: string) => `ta-warm:${back}`
+
+/** Vor dem Start: allgemeine Aufwärm-Routine (Puls, Schultern, Unterarme, Sehnengleiten), danach zurück in den Trainer. */
+function WarmupCard({ routine, back }: { routine: string; back: string }) {
+  const at = Number(sessionStorage.getItem(warmKey(back)) ?? 0)
+  const warm = at > 0 && Date.now() - at < 30 * 60 * 1000
+  return (
+    <div className="card ft-warmup">
+      {warm ? (
+        <p>
+          <b>✓ Allgemein aufgewärmt.</b> Jetzt folgt das stufenweise Aufwärmen am Gerät. Geht eine Stufe zäh oder zieht es im Finger: Stufe
+          wiederholen oder heute leichter.
+        </p>
+      ) : (
+        <>
+          <p>
+            <b>Zuerst allgemein aufwärmen (ca. 8 min).</b> Warme Sehnen und Ringbänder vertragen hohe Last deutlich besser. Danach geht es hier mit dem
+            stufenweisen Aufwärmen am Gerät weiter.
+          </p>
+          <button className="btn primary" onClick={() => go(`routine/${routine}?then=${encodeURIComponent(back)}`)}>
+            🔥 Aufwärm-Routine starten
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+/** Merkt sich, dass die Aufwärm-Routine für dieses Training gemacht wurde. */
+export const markWarm = (back: string) => sessionStorage.setItem(warmKey(back), String(Date.now()))
 const BLOCK_REST_SEC = 120
 
 export function buildSteps(blocks: FingerBlock[]): Step[] {
@@ -487,6 +517,8 @@ export function FingerTrainer({ id }: { id?: string }) {
           <span>noch</span>
         </div>
       </div>
+
+      {stepIdx < 0 && steps.length > 0 && session?.status !== 'done' && <WarmupCard routine={session?.finger?.warmup ?? WARMUP_ROUTINE} back={route || 'train'} />}
 
       <div className="actions">
         {steps.length > 0 && !finished && (

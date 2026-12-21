@@ -181,6 +181,14 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
     items: [it('arm-circles', 45), it('shoulder-cars', 30), it('cat-cow', 45), it('tendon-glides', 60), it('forearm-flex', 40), it('forearm-ext', 30), it('worlds-greatest', 30), it('deep-squat', 45)],
   },
   {
+    id: 'warmup-finger',
+    name: 'Aufwärmen Fingerkraft (8 min)',
+    kind: 'mobility',
+    note: 'Vor jedem Finger- oder Hangboard-Training: erst Puls und Körpertemperatur hoch, dann Schultern, Unterarme und Fingersehnen. Danach folgt das stufenweise Aufwärmen am Gerät.',
+    restSec: 5,
+    items: [it('mountain-climber', 60), it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('tendon-glides', 90), it('forearm-flex', 40), it('forearm-ext', 40), it('reverse-wrist', 45)],
+  },
+  {
     id: 'hips-12',
     name: 'Hüfte & Beine (12 min)',
     kind: 'stretch',

@@ -216,7 +216,7 @@ export interface Session {
   strava?: boolean // zu Strava hochladen: true/false übersteuert die Kategorie-Einstellung, ohne = Standard
   source?: 'app' | 'claude' | 'strava'
   location?: string
-  finger?: { tool?: 'hangboard' | 'crimpblock'; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
+  finger?: { tool?: 'hangboard' | 'crimpblock'; warmup?: string; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)

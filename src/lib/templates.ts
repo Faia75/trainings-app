@@ -1,11 +1,26 @@
 import type { FingerBlock } from './types'
 
+/** Stufenweises Aufwärmen am Tindeq (einarmig im Wechsel), Ziellast in % der MVC bis top %. */
+export function rampPull(edgeMm: number, top: 70 | 80 | 90): FingerBlock[] {
+  const b = (name: string, hangSec: number, restSec: number, reps: number, pct: number, notes: string, blockRestSec?: number): FingerBlock => ({
+    name, mode: 'pull', grip: 'half crimp', edgeMm, hand: 'alternate', hangSec, restSec, reps, sets: 1, setRestSec: 0, pct, pctOf: 'mvc', notes, ...(blockRestSec ? { blockRestSec } : {}),
+  })
+  const out = [
+    b('Aufwärmen 1 · 30 %', 10, 10, 6, 30, '3× pro Hand, ganz locker. In den Pausen Hand ausschütteln, Finger strecken.'),
+    b('Aufwärmen 2 · 50 %', 7, 15, 4, 50, '2× pro Hand. Schulter aktiv, ruhig anziehen.', 45),
+    b('Aufwärmen 3 · 70 %', 5, 30, 4, 70, '2× pro Hand. Fühlt sich etwas zäh an? Eine Runde wiederholen.', 45),
+  ]
+  if (top >= 80) out.push(b('Aufwärmen 4 · 80 %', 5, 45, 2, 80, '1× pro Hand. Kein Ziehen im Finger, sonst hier aufhören.', 60))
+  if (top >= 90) out.push(b('Aufwärmen 5 · 90 %', 3, 60, 2, 90, '1× pro Hand, kurz und zügig anziehen, nicht halten. Danach 3 min Pause.', 90))
+  return out
+}
+
 // Bewährte Protokolle als Startpunkt. Ziellasten trägst du nach dem ersten Max-Test ein.
 export const FINGER_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
   {
-    name: 'Aufwärmen Finger (progressiv)',
+    name: 'Aufwärmen Finger (stufenweise 30 → 90 %)',
     blocks: [
-      { name: 'Aufwärmen 20 mm', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'both', hangSec: 7, restSec: 30, reps: 6, sets: 1, setRestSec: 0, notes: 'Last pro Wdh. steigern: 30 → 80 % Max' },
+      ...rampPull(20, 90),
     ],
   },
   {
@@ -54,7 +69,8 @@ export const HANG_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
     name: 'Aufwärmen Hangboard',
     blocks: [
       { name: 'Aufwärmen 25 mm, Füsse am Boden', mode: 'hang', grip: 'half crimp', edgeMm: 25, hand: 'both', hangSec: 10, restSec: 20, reps: 6, sets: 1, setRestSec: 0, notes: 'Erst mit Füssen entlastet, dann voll hängen' },
-      { name: 'Aufwärmen 20 mm', mode: 'hang', grip: 'half crimp', edgeMm: 20, hand: 'both', hangSec: 7, restSec: 30, reps: 4, sets: 1, setRestSec: 0, notes: 'Körpergewicht, locker' },
+      { name: 'Aufwärmen 20 mm', mode: 'hang', grip: 'half crimp', edgeMm: 20, hand: 'both', hangSec: 7, restSec: 30, reps: 3, sets: 1, setRestSec: 0, blockRestSec: 60, notes: 'Körpergewicht, locker' },
+      { name: 'Aufwärmen 20 mm, fast max', mode: 'hang', grip: 'half crimp', edgeMm: 20, hand: 'both', hangSec: 5, restSec: 60, reps: 2, sets: 1, setRestSec: 0, blockRestSec: 60, notes: 'Halbe Zusatzlast des Arbeitsgewichts, kurz. Danach 3 min Pause.' },
     ],
   },
   ...FINGER_TEMPLATES.filter((t) => t.blocks.every((b) => b.mode === 'hang')),
@@ -71,7 +87,10 @@ export const CRIMP_TEMPLATES: { name: string; blocks: FingerBlock[] }[] = [
   {
     name: 'Aufwärmen Crimpblock',
     blocks: [
-      { name: 'Aufwärmen 20 mm', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 7, restSec: 30, reps: 4, sets: 1, setRestSec: 0, switchSec: 5, notes: 'Gewicht pro Wdh. steigern, locker bleiben' },
+      { name: 'Aufwärmen 1 · leicht', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 10, restSec: 10, reps: 3, sets: 1, setRestSec: 0, switchSec: 5, notes: 'ca. 30 % des Max-Lifts, ganz locker' },
+      { name: 'Aufwärmen 2 · mittel', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 7, restSec: 20, reps: 2, sets: 1, setRestSec: 0, switchSec: 5, blockRestSec: 45, notes: 'ca. 50 %' },
+      { name: 'Aufwärmen 3 · zügig', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 5, restSec: 30, reps: 2, sets: 1, setRestSec: 0, switchSec: 5, blockRestSec: 45, notes: 'ca. 70 %' },
+      { name: 'Aufwärmen 4 · fast max', mode: 'lift', grip: 'half crimp', edgeMm: 20, hand: 'each', hangSec: 3, restSec: 60, reps: 1, sets: 1, setRestSec: 0, switchSec: 30, blockRestSec: 60, notes: 'ca. 85–90 %, kurz anheben, nicht halten. Danach 3 min Pause.' },
     ],
   },
   {
