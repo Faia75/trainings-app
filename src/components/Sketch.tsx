@@ -410,6 +410,24 @@ function TendonGlides() {
   )
 }
 
+/** Finger Curls an der Leiste, Seitenansicht: Hand liegt auf dem Block, ein Finger rollt über die Kante ein (t 0 = gestreckt, 1 = eingerollt). */
+export const fingerCurl = (t: number, hint = false) => {
+  const l = (a: number, b: number) => a + (b - a) * t
+  const mid = [l(66, 64), l(36, 41)]
+  const tip = [l(74, 62), l(36, 49)]
+  return (
+    <g>
+      <rect x={18} y={40} width={42} height={24} rx={2} className="sk-prop" />
+      <line x1={4} y1={27} x2={38} y2={35} className="sk-limb" />
+      <rect x={36} y={31} width={22} height={8} rx={3} className="sk-body" />
+      <path d="M57,35 Q63,36 62.5,42 L61.5,50" className="sk-limb thin far" />
+      <path d={`M57,35 L${mid.join(',')} L${tip.join(',')}`} className="sk-limb thin sk-active" />
+      {hint && <path d="M76,40 Q75,50 65,53" className="sk-accent dash" />}
+      {hint && <path d="M64,49.5 L65,53 L68.5,51.5" className="sk-accent" />}
+    </g>
+  )
+}
+
 /** Eine Hand der Sehnengleit-Übung (auch für die Animation). */
 export const glideHand = (x: number, kind: 'flat' | 'hook' | 'fist') => (
     <g key={kind} transform={`translate(${x},0)`}>
@@ -499,6 +517,11 @@ export function Sketch({
             {line([4, 64], [96, 64], 'sk-floor')}
             {children}
           </>
+        ) : id === 'finger-curls-single' ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            {fingerCurl(0.15, !hideHints)}
+          </>
         ) : id === 'tendon-glides' ? (
           <>
             {line([4, 64], [96, 64], 'sk-floor')}
@@ -528,4 +551,4 @@ export function Sketch({
   )
 }
 
-export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides']
+export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides', 'finger-curls-single']

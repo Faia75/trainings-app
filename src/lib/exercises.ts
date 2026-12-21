@@ -37,7 +37,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'ninety-ninety', name: '90/90 Hüfte', cat: 'mobility', strava: 'NINETY_NINETY_HIP_ROLLS', cue: 'Beide Knie 90°, aufrecht. Langsam die Seite wechseln.', sec: 60 },
   { id: 'deep-squat', name: 'Tiefe Hocke', cat: 'mobility', strava: 'STRETCH', cue: 'Fersen am Boden, Ellbogen drücken Knie nach aussen, Brust hoch.', sec: 60 },
   { id: 'tendon-glides', name: 'Finger-Sehnengleiten', cat: 'mobility', strava: 'STRETCH', cue: 'Gestreckt → Haken → Faust, langsam im Wechsel. Gut vor dem Hangboard.', sec: 60 },
-  { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Hand an eine Leiste, jeden Finger einzeln 10× einrollen und wieder strecken. Locker, ohne Zug.', perSide: true, sec: 60, sketch: 'tendon-glides' },
+  { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Hand an eine Leiste, jeden Finger einzeln 10× einrollen und wieder strecken. Locker, ohne Zug.', perSide: true, sec: 60 },
   // Dehnen (passiv, halten)
   { id: 'childs-lat', name: 'Kindhaltung mit Lat-Dehnung', cat: 'stretch', strava: 'CHILDS_POSE_LAT_STRETCH', cue: 'Gesäss zu den Fersen, Arme weit vor, Hände zur Seite wandern.', sec: 60 },
   { id: 'doorway-pec', name: 'Brustdehnung am Türrahmen', cat: 'stretch', strava: 'WALL_CHEST_STRETCH', cue: 'Unterarm am Rahmen, Schulterhöhe, Körper leicht vordrehen.', perSide: true, sec: 45 },
