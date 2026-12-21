@@ -755,3 +755,72 @@ nav button { padding: 4px 8px; position: relative; }
 .strava-row input[type='checkbox']:checked::before { transform: translateX(20px); }
 .ft-warmup { margin: .6rem 0; } .ft-warmup p { margin: 0 0 .5rem; font-size: .9rem; } .ft-warmup .btn { width: 100%; }
 .sketch .sk-active { stroke: var(--accent); }
+
+/* iPad quer: Vollbild-Timer zweispaltig (links Zeit + Hand, rechts Übung, Gewicht, Erklärung) */
+.hang-main, .hang-side { display: contents; }
+.hang-tag { display: none; }
+.hang-edge { display: none; }
+@media (orientation: landscape) and (min-width: 900px) {
+  .hang-run { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 28px; row-gap: 10px; padding: calc(env(safe-area-inset-top) + 14px) 34px calc(env(safe-area-inset-bottom) + 16px); text-align: left; align-items: stretch; }
+  .hang-top { grid-column: 1 / -1; font-size: 1rem; }
+  .hang-run > .wo-prog { grid-column: 1 / -1; margin: 0; }
+  .hang-main { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 0; }
+  .hang-phase { font-size: 2.6rem; }
+  .hang-sec { font-size: min(44vh, 24vw); line-height: .95; }
+  .hang-main .hang-bar { height: 14px; border-radius: 7px; margin-top: 8px; }
+  .hang-hand { font-size: 2.2rem; align-self: center !important; margin: 6px 0 !important; }
+  .hang-hand.next { font-size: 1.3rem; }
+  .hang-side { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  .hang-side .hang-info { background: rgba(0,0,0,.2); border-radius: 22px; padding: 18px 22px; gap: 6px; font-size: 1.1rem; align-items: flex-start; }
+  .hang-tag { display: inline-block; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+  .hang-side .hang-info b { font-size: 1.7rem; line-height: 1.15; }
+  .hang-side .hang-kg { font-size: 2.6rem; padding: 6px 18px; margin: 6px 0; background: rgba(0,0,0,.25); }
+  .hang-side .ft-detail { font-size: 1.05rem; opacity: .9; line-height: 1.35; }
+  .hang-side .grip-sketch, .hang-side svg { align-self: center; }
+  .hang-ctrl { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .hang-ctrl button { padding: 16px 0; font-size: 1.1rem; }
+  .hang-edge { display: block; position: absolute; top: 0; bottom: 0; width: 18px; }
+  .hang-edge.left { left: 0; background: #2563eb; }
+  .hang-edge.right { right: 0; background: #db2777; }
+  .hang-edge.next { width: 8px; opacity: .7; }
+}
+/* iPad quer: Tindeq-Trainer als Vollbild (links Zeit + Live-Kurve, rechts Übung + Sätze) */
+.ftl { position: fixed; inset: 0; z-index: 50; color: #fff; display: grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 24px; row-gap: 10px; padding: calc(env(safe-area-inset-top) + 12px) 34px calc(env(safe-area-inset-bottom) + 14px); transition: background .25s; }
+.ftl-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 1rem; }
+.ftl-top b { font-size: 1.1rem; }
+.ftl-dev { display: flex; align-items: center; gap: 8px; opacity: .9; }
+.ftl-dev button { background: rgba(0,0,0,.25); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 3px 10px; }
+.ftl > .wo-prog { grid-column: 1 / -1; margin: 0; }
+.ftl-left { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ftl-phase { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ftl-phase-txt { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.ftl-ph { font-size: 2.3rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.ftl-hand { font-size: 1.9rem; font-weight: 900; letter-spacing: .05em; padding: 4px 16px; border-radius: 12px; border: 3px solid #fff; }
+.ftl-hand.left { background: #2563eb; } .ftl-hand.right { background: #db2777; }
+.ftl-hand.next { font-size: 1.15rem; border-width: 2px; background: rgba(0,0,0,.25); }
+.ftl-sec { font-size: 10rem; font-weight: 800; line-height: .9; font-variant-numeric: tabular-nums; }
+.ftl-bar { height: 12px; }
+.ftl-chart { flex: 1; min-height: 0; display: flex; flex-direction: column; background: rgba(0,0,0,.35); border-radius: 18px; padding: 10px 12px; }
+.ftl-chart .live-chart { flex: 1; height: auto; min-height: 0; background: transparent; }
+.ftl-force { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.ftl-force > div { display: flex; flex-direction: column; }
+.ftl-force span, .ftl-force small { font-size: .8rem; opacity: .75; }
+.ftl-force b { font-size: 2.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.ftl-force > div:first-child b { font-size: 3.6rem; }
+.ftl-force b.ok { color: #86efac; } .ftl-force b.near { color: #fde047; } .ftl-force b.tgt { color: #fca5a5; }
+.ftl-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.ftl-info { background: rgba(0,0,0,.2); border-radius: 20px; padding: 16px 20px; align-items: flex-start; text-align: left; font-size: 1.05rem; }
+.ftl-info .hang-tag { display: inline-block; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.ftl-info b { font-size: 1.5rem; }
+.ftl-info .ft-detail { font-size: 1rem; opacity: .9; }
+.ftl-info svg { align-self: center; }
+.ftl-target { background: #ef4444 !important; font-size: 1.8rem; }
+.ftl .ft-sets { background: rgba(0,0,0,.2); color: #fff; margin: 0; }
+.ftl .ft-sets-title, .ftl .ft-sets-h { color: rgba(255,255,255,.8); }
+.ftl .hang-ctrl { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.ftl .hang-ctrl button:disabled { opacity: .4; }
+.ftl .hang-ctrl .danger { background: #b91c1c; border-color: #fff; }
+.ftl-err { grid-column: 1 / -1; background: rgba(0,0,0,.35); border-radius: 10px; padding: 6px 12px; margin: 0; }
+.ftl .hang-ctrl button { padding: 16px 0; font-size: 1.1rem; }
+.ftl .hang-edge { display: block; position: absolute; top: 0; bottom: 0; width: 18px; }
+.ftl .hang-edge.left { left: 0; background: #2563eb; } .ftl .hang-edge.right { right: 0; background: #db2777; } .ftl .hang-edge.next { width: 8px; opacity: .7; }
