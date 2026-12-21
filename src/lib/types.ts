@@ -90,6 +90,7 @@ export interface FingerBlock {
   blockRestSec?: number // Pause vor diesem Block (Standard 120 s)
   pct?: number // Ziellast in % des Referenzwerts (pctOf) pro Hand, wird beim Start in kgL/kgR umgerechnet
   pctOf?: 'mvc' | 'cf' // Referenz: Maximalkraft oder Critical Force aus dem Fingerkraft-Profil
+  balanced?: boolean // beim Start gesetzt: Ziellast beider Hände nach der schwächeren Hand gerechnet
   device?: string // Crimpblock/Griffgerät (src/lib/devices.ts), z.B. "lb-cube"
   hold?: string // Griff am Gerät, z.B. "e15" oder "pinch-w"
   refGrip?: Grip // Referenzwert eines anderen Griffs nutzen (z.B. Open Hand in % der Half-Crimp-MVC)
@@ -131,6 +132,7 @@ export interface FingerProfile {
   updated?: string
   history?: FingerTest[]
   refs?: Record<string, FingerRef> // weitere Griffe (z.B. Pinch), Schlüssel aus refKey()
+  balance?: 'weaker' | 'own' // %-Ziele: beide Hände nach der schwächeren Hand (Standard) oder jede Hand nach eigenem Wert
 }
 
 /** Messergebnis einer Wiederholung mit dem Progressor. */

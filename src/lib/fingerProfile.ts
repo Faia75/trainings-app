@@ -27,16 +27,22 @@ export const refValue = (p: FingerRef | undefined, ref: 'mvc' | 'cf', hand: H) =
 
 export const refLabel = (ref?: 'mvc' | 'cf') => (ref === 'cf' ? 'CF' : 'MVC')
 
-/** Ziellast pro Hand aus dem Profil; ohne Prozentangabe oder Profilwert bleibt der Block unverändert. */
+/** Gleichen sich die Hände an? Standard ja: die stärkere Hand trainiert mit dem Wert der schwächeren. */
+export const balances = (p?: FingerProfile) => (p?.balance ?? 'weaker') === 'weaker'
+
+/** Ziellast pro Hand aus dem Profil; ohne Prozentangabe oder Profilwert bleibt der Block unverändert.
+ *  Mit Angleichen (Standard) zählt für beide Hände der kleinere Referenzwert, damit die schwächere Seite aufholt. */
 export function resolveBlock(b: FingerBlock, p?: FingerProfile): FingerBlock {
   if (!b.pct || !b.pctOf) return b
   const v = refVals(p, refKey(b))
-  const l = refValue(v, b.pctOf, 'left')
-  const r = refValue(v, b.pctOf, 'right')
+  let l = refValue(v, b.pctOf, 'left')
+  let r = refValue(v, b.pctOf, 'right')
   if (!l && !r) return b
+  const balanced = balances(p) && !!l && !!r && l !== r
+  if (balanced) l = r = Math.min(l!, r!)
   const kgL = l ? half((l * b.pct) / 100) : b.kgL
   const kgR = r ? half((r * b.pct) / 100) : b.kgR
-  return { ...b, kgL, kgR }
+  return { ...b, kgL, kgR, ...(balanced ? { balanced: true } : {}) }
 }
 export const resolveBlocks = (blocks: FingerBlock[], p?: FingerProfile) => blocks.map((b) => resolveBlock(b, p))
 

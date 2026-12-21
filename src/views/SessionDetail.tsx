@@ -194,7 +194,7 @@ export const blockSummary = (b: FingerBlock) =>
     `${b.sets}×${b.reps} à ${b.hangSec}s / ${b.restSec}s Pause`,
     b.sets > 1 && `${fmtSec(b.setRestSec)} Satzpause`,
     b.test && (b.test === 'cf' ? 'CF-Test' : 'Max-Test'),
-    b.pct && `${b.pct} % ${refLabel(b.pctOf)}${b.refGrip ? ` (${b.refGrip})` : ''}`,
+    b.pct && `${b.pct} % ${refLabel(b.pctOf)}${b.refGrip ? ` (${b.refGrip})` : ''}${b.balanced ? ' der schwächeren Hand' : ''}`,
     b.targetKg && `Ziel ${b.targetKg} kg`,
     (b.kgL || b.kgR) && `${b.mode === 'pull' ? 'Ziel ' : ''}L ${b.kgL ?? '–'} kg / R ${b.kgR ?? '–'} kg`,
     b.addedKg ? `${b.addedKg > 0 ? '+' : ''}${b.addedKg} kg Zusatz` : undefined,
