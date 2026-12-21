@@ -42,7 +42,7 @@ function WarmupCard({ routine, back }: { routine: string; back: string }) {
       ) : (
         <>
           <p>
-            <b>Zuerst allgemein aufwärmen (ca. 8 min).</b> Warme Sehnen und Ringbänder vertragen hohe Last deutlich besser. Danach geht es hier mit dem
+            <b>Zuerst allgemein aufwärmen (ca. 7 min).</b> Warme Sehnen und Ringbänder vertragen hohe Last deutlich besser. Danach geht es hier mit dem
             stufenweisen Aufwärmen am Gerät weiter.
           </p>
           <button className="btn primary" onClick={() => go(`routine/${routine}?then=${encodeURIComponent(back)}`)}>

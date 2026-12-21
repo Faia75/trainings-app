@@ -87,6 +87,13 @@ export const EX_INFO: Record<string, ExInfo> = {
     tips: ['Ruhig, jede Position 2 s halten.', 'Ideal vor Hangboard oder Bouldern und bei Fingerreizungen.'],
     errors: ['Zu schnell, die Positionen werden nicht sauber erreicht.'],
   },
+  'finger-curls-single': {
+    t: { mobile: S('fingers', 'forearm-flex') },
+    feel: 'Leichte Arbeit im Unterarm und in jedem einzelnen Finger, kein Schmerz an den Ringbändern.',
+    steps: ['Hand flach an eine Leiste (Crimpblock oder Tischkante), Fingerkuppen über der Kante.', 'Zeigefinger 10× einrollen und wieder strecken, die anderen Finger bleiben liegen.', 'Dann Mittel-, Ring- und kleiner Finger, danach die andere Hand.'],
+    tips: ['Ganz locker, ohne Zug oder Zusatzlast.', 'Ring- und kleiner Finger bewusst langsam, die sind oft am steifsten.'],
+    errors: ['Die anderen Finger rollen mit ein.', 'Zu schnell, die Bewegung wird nicht voll ausgeführt.'],
+  },
   // ---------- Dehnen ----------
   'childs-lat': {
     t: { stretch: S('lats', 'shoulder', 'lower-back') },
