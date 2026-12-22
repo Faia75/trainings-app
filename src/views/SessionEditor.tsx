@@ -442,7 +442,7 @@ function ProblemEditor({ problems, onChange }: { problems: Problem[]; onChange: 
             onChange={(e) => upd(i, { attempts: num(e.target.value) })}
           />
           <label className="check">
-            <input type="checkbox" checked={p.sent} onChange={(e) => upd(i, { sent: e.target.checked })} /> ✓
+            <input type="checkbox" checked={p.sent} onChange={(e) => upd(i, { sent: e.target.checked, ...(e.target.checked && p.result === 'blocks' ? { result: 'redpoint', blocks: undefined } : {}) })} /> ✓
           </label>
           <button className="icon" onClick={() => onChange(problems.filter((_, j) => j !== i))} aria-label="Entfernen">
             ✕
