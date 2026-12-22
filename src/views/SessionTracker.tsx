@@ -18,9 +18,11 @@ import {
   STYLE_TAGS,
   colorInfo,
   problemLabel,
+  resultLabel,
   resultOf,
   resultsFor,
   steepLabel,
+  withBlocks,
 } from '../lib/climbing'
 import { today } from '../lib/dates'
 import { useWakeLock } from '../lib/progressor'
@@ -274,7 +276,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     safeSet(PREFS, JSON.stringify({ ...p, mode: { ...p.mode, [live.type]: mode } }))
     setLive({ ...live, mode })
   }
-  const setResult = (r: ClimbResult) => setDraft({ result: r, sent: r !== 'project', attempts: r === 'flash' || r === 'onsight' ? 1 : Math.max(d.attempts ?? 1, r === 'project' ? 1 : 2) })
+  const setResult = (r: ClimbResult) => setDraft({ result: r, sent: r !== 'project' && r !== 'blocks', blocks: r === 'blocks' ? (d.blocks ?? 1) : undefined, attempts: r === 'flash' || r === 'onsight' ? 1 : Math.max(d.attempts ?? 1, r === 'project' || r === 'blocks' ? 1 : 2) })
   const canSave = live.mode === 'color' ? !!d.color : !!d.grade
   const clean = (p: Problem): Problem => {
     const x: Problem = { ...p }
@@ -283,6 +285,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     if (!x.name) delete x.name
     if (!x.style) delete x.style
     if (!x.projectId) delete x.projectId
+    if (x.result !== 'blocks') delete x.blocks
     if (!x.highpoint || x.sent) delete x.highpoint
     if (live.mode === 'grade') delete x.color
     if (x.color && live.gymId) x.gym = live.gymId
@@ -325,7 +328,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     const p = live.problems[i]
     const attempts = (p.attempts ?? 1) + 1
     const result: ClimbResult = p.result === 'flash' || p.result === 'onsight' ? (live.type === 'rope' ? 'redpoint' : 'top') : resultOf(p)
-    setLive({ ...live, problems: live.problems.map((x, j) => (j === i ? { ...x, attempts, result, sent: result !== 'project' } : x)) })
+    setLive({ ...live, problems: live.problems.map((x, j) => (j === i ? { ...x, attempts, result, sent: result !== 'project' && result !== 'blocks' } : x)) })
   }
   const startEdit = (i: number) => {
     setEdit(i)
@@ -421,7 +424,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
       )}
 
       <div className="trk-label">Ergebnis</div>
-      <div className="trk-results" style={{ gridTemplateColumns: `repeat(${resultsFor(live.type).length}, 1fr)` }}>
+      <div className={`trk-results ${live.type === 'rope' ? 'rope' : ''}`}>
         {resultsFor(live.type).map((r) => {
           const ri = RESULT_INFO[r]
           return (
@@ -431,6 +434,21 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
           )
         })}
       </div>
+
+      {resultOf(d) === 'blocks' && (
+        <div className="trk-att" role="group" aria-label="Anzahl Blocks">
+          <button aria-label="Ein Block weniger" onClick={() => setDraft({ blocks: Math.max(1, (d.blocks ?? 1) - 1) })}>
+            −
+          </button>
+          <div>
+            <b>{d.blocks ?? 1}</b>
+            <span>{(d.blocks ?? 1) === 1 ? 'Block' : 'Blocks'}</span>
+          </div>
+          <button aria-label="Ein Block mehr" onClick={() => setDraft({ blocks: (d.blocks ?? 1) + 1 })}>
+            +
+          </button>
+        </div>
+      )}
 
       <div className="trk-att">
         <button onClick={() => setDraft({ attempts: Math.max(1, (d.attempts ?? 1) - 1) })}>−</button>
@@ -483,7 +501,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
       )}
 
       <div className="trk-label">
-        Heute · {live.problems.length} {live.type === 'rope' ? 'Routen' : 'Boulder'} · {tops} geschafft
+        Heute · {live.problems.length} {live.type === 'rope' ? 'Routen' : 'Boulder'} · {tops} geschafft{withBlocks(live.problems) > 0 && ` · ${withBlocks(live.problems)} mit Blocks`}
       </div>
       {live.problems.map((p, i) => (
         <ProblemRow key={i} p={p} onTap={() => startEdit(i)} onAgain={() => again(i)} active={edit === i} />
@@ -510,7 +528,7 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
         </span>
       </span>
       <span className="trk-res" style={{ color: r.color === '#475569' ? 'var(--muted)' : r.color }}>
-        {r.icon} {r.label}
+        {r.icon} {resultLabel(p)}
         <span className="sub">{p.attempts ?? 1} V.</span>
       </span>
       {onAgain && (
@@ -592,7 +610,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
         </div>
         <div>
           <b>{tops.length}</b>
-          <span>geschafft</span>
+          <span>geschafft{withBlocks(ps) > 0 && ` (+${withBlocks(ps)} mit Blocks)`}</span>
         </div>
         <div>
           <b>{flashes.length}</b>

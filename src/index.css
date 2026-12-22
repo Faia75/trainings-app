@@ -235,7 +235,10 @@ nav button { padding: 4px 8px; position: relative; }
 .trk-steep { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .trk-steep button { background: var(--card2); border: 0; border-radius: 12px; padding: 6px 2px 8px; font-size: .72rem; color: #cbd5e1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .trk-steep button.on { background: #1e40af; color: #fff; font-weight: 600; }
-.trk-results { display: grid; gap: 8px; }
+.trk-results { display: grid; gap: 8px; grid-template-columns: repeat(3, 1fr); }
+.trk-results.rope { grid-template-columns: repeat(6, 1fr); }
+.trk-results.rope button { grid-column: span 2; }
+.trk-results.rope button:nth-child(n+4) { grid-column: span 3; }
 .trk-results button { border: 0; border-radius: 12px; padding: 14px 0; font-weight: 800; font-size: .95rem; }
 .trk-att { display: flex; align-items: center; justify-content: space-between; background: var(--card2); border-radius: 12px; padding: 6px 8px; }
 .trk-att button { width: 52px; height: 44px; border-radius: 10px; border: 0; background: #3a4252; font-size: 1.5rem; }

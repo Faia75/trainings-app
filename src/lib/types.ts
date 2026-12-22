@@ -37,7 +37,7 @@ export type Status = 'planned' | 'done' | 'skipped'
 export type Intensity = 'easy' | 'moderate' | 'hard'
 
 export type Steepness = 'slab' | 'vertical' | 'slight' | 'overhang'
-export type ClimbResult = 'flash' | 'top' | 'project' | 'onsight' | 'redpoint'
+export type ClimbResult = 'flash' | 'top' | 'project' | 'onsight' | 'redpoint' | 'blocks'
 
 export interface Problem {
   grade: string // Fb/französisch, z.B. "7a" (bei Hallenfarbe optional: eigene Einschätzung)
@@ -49,6 +49,7 @@ export interface Problem {
   projectId?: string // gehört zu einem Projekt (config.json projects)
   highpoint?: string // Projekt: wie weit gekommen, z.B. "bis Zug 6"
   result?: ClimbResult
+  blocks?: number // nur result 'blocks': wie oft ins Seil gesetzt (sent bleibt false)
   steepness?: Steepness
   rope?: 'lead' | 'toprope' // nur Seilklettern
   tags?: string[] // Stil: Crimp, Sloper, Dyno ...

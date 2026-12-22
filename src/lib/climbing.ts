@@ -54,14 +54,25 @@ export const RESULT_INFO: Record<ClimbResult, { label: string; icon: string; col
   flash: { label: 'Flash', icon: '⚡', color: '#facc15', ink: '#000' },
   top: { label: 'Top', icon: '✓', color: '#22c55e', ink: '#05230f' },
   redpoint: { label: 'Rotpunkt', icon: '●', color: '#ef4444', ink: '#fff' },
+  blocks: { label: 'Top mit Blocks', icon: '⏸', color: '#38bdf8', ink: '#04263a' },
   project: { label: 'Projekt', icon: '✗', color: '#475569', ink: '#fff' },
 }
-export const resultsFor = (t: ClimbType): ClimbResult[] => (t === 'rope' ? ['onsight', 'flash', 'redpoint', 'project'] : ['flash', 'top', 'project'])
+export const resultsFor = (t: ClimbType): ClimbResult[] => (t === 'rope' ? ['onsight', 'flash', 'redpoint', 'blocks', 'project'] : ['flash', 'top', 'project'])
 
 export const STYLE_TAGS = ['Crimp', 'Sloper', 'Pinch', 'Pocket', 'Dyno', 'Kompression', 'Heel/Toe', 'Mantle', 'Technisch', 'Ausdauer']
 
 /** Ergebnis eines Problems, auch für ältere Einträge ohne result. */
 export const resultOf = (p: Problem): ClimbResult => p.result ?? (p.sent ? 'top' : 'project')
+
+/** Anzeige des Ergebnisses, z.B. "Top, 2 Blocks". */
+export const resultLabel = (p: Problem) => {
+  const r = resultOf(p)
+  const n = p.blocks ?? 1
+  return r === 'blocks' ? `Top, ${n} ${n === 1 ? 'Block' : 'Blocks'}` : RESULT_INFO[r].label
+}
+
+/** Routen, die bis oben geklettert wurden, aber mit Reinsitzen ins Seil (zählen nicht als geschafft). */
+export const withBlocks = (ps: Problem[]) => ps.filter((p) => resultOf(p) === 'blocks').length
 
 /** Kurzlabel: "rot · 6c" bzw. "7a". */
 export const problemLabel = (p: Problem) => [p.color, p.grade].filter(Boolean).join(' · ') || '?'

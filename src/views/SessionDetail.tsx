@@ -18,6 +18,7 @@ import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/cate
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
+import { withBlocks } from '../lib/climbing'
 import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
 import { applyTests, evaluateTests, refKey, refLabel, refName, resolveBlocks } from '../lib/fingerProfile'
@@ -363,7 +364,7 @@ function ProblemsDetail({ s }: { s: Session }) {
     <section>
       <h3>{unit}</h3>
       <p className="muted">
-        {sends.length} von {p.length} geschafft
+        {sends.length} von {p.length} geschafft{withBlocks(p) > 0 && ` · ${withBlocks(p)} mit Blocks`}
       </p>
       {p.map((x, i) => (
         <ProblemRow key={i} p={x} />
