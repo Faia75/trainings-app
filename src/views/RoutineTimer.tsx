@@ -1,3 +1,5 @@
+import { PainInput, painAreas, painOrNone } from '../components/PainInput'
+import type { Pain } from '../lib/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
@@ -291,6 +293,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
   const { save } = useStore()
   const core = r.kind === 'core'
   const [rpe, setRpe] = useState(core ? 8 : 3)
+  const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -298,7 +301,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const s = buildSession(r, doneItems, startedAt, min, rpe, notes, plan)
+    const s = { ...buildSession(r, doneItems, startedAt, min, rpe, notes, plan), ...painOrNone(pain) }
     try {
       await save(s, plan)
       writeTimer('routine', null)
@@ -338,6 +341,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
           </button>
         ))}
       </div>
+      {plan && <PainInput areas={painAreas(plan)} value={pain} onChange={setPain} />}
       <label>
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={core ? 'Was war schwer?' : 'Wo war es eng?'} />

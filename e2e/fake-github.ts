@@ -1,0 +1,36 @@
+import type { Page } from '@playwright/test'
+
+export type Files = Record<string, unknown>
+
+/** Bildet die GitHub-Contents-API im Speicher nach, inklusive Versionsprüfung (sha) und Fehlern. */
+export async function fakeGithub(page: Page, initial: Files) {
+  let n = 0
+  const files = new Map(Object.entries(initial).map(([k, v]) => [k, { sha: `s${++n}`, data: v }]))
+  const gh = {
+    mode: 'ok' as 'ok' | '401' | 'offline',
+    reads: 0,
+    get: <T = unknown>(path: string) => files.get(path)?.data as T,
+    set: (path: string, data: unknown) => files.set(path, { sha: `s${++n}`, data }),
+  }
+  await page.route('https://api.github.com/**', async (route) => {
+    const req = route.request()
+    if (gh.mode === 'offline') return route.abort('internetdisconnected')
+    if (gh.mode === '401') return route.fulfill({ status: 401, json: { message: 'Bad credentials' } })
+    const path = decodeURIComponent(/contents\/([^?]*)/.exec(req.url())?.[1] ?? '')
+    const cur = files.get(path)
+    if (req.method() === 'PUT') {
+      const body = req.postDataJSON() as { content: string; sha?: string }
+      if (cur && body.sha !== cur.sha) return route.fulfill({ status: 409, json: { message: 'sha mismatch' } })
+      gh.set(path, JSON.parse(Buffer.from(body.content, 'base64').toString()))
+      return route.fulfill({ json: { content: { sha: files.get(path)!.sha } } })
+    }
+    gh.reads++
+    if (!cur) return route.fulfill({ status: 404, json: { message: 'Not Found' } })
+    return route.fulfill({ json: { sha: cur.sha, content: Buffer.from(JSON.stringify(cur.data)).toString('base64') } })
+  })
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('ta-github')) localStorage.setItem('ta-github', JSON.stringify({ owner: 'test', repo: 'test', token: 'test' }))
+    localStorage.setItem('ta-demo-force', '1') // Demo-Tindeq ohne Bluetooth
+  })
+  return gh
+}

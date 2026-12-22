@@ -46,6 +46,8 @@ export interface Problem {
   name?: string
   attempts?: number
   sent: boolean
+  projectId?: string // gehört zu einem Projekt (config.json projects)
+  highpoint?: string // Projekt: wie weit gekommen, z.B. "bis Zug 6"
   result?: ClimbResult
   steepness?: Steepness
   rope?: 'lead' | 'toprope' // nur Seilklettern
@@ -200,6 +202,15 @@ export interface HangRoutine {
   blocks: FingerBlock[]
 }
 
+/** Schmerz 0–10. finger/elbow/knee: während der Einheit, knee1h: eine Stunde danach, kneeNext: am nächsten Morgen. */
+export interface Pain {
+  finger?: number
+  elbow?: number
+  knee?: number
+  knee1h?: number
+  kneeNext?: number
+}
+
 export interface Session {
   id: string
   date: string // YYYY-MM-DD
@@ -218,7 +229,9 @@ export interface Session {
   strava?: boolean // zu Strava hochladen: true/false übersteuert die Kategorie-Einstellung, ohne = Standard
   source?: 'app' | 'claude' | 'strava'
   location?: string
-  finger?: { tool?: 'hangboard' | 'crimpblock'; warmup?: string; blocks: FingerBlock[]; results?: FingerResult[]; progress?: { done: number; total: number } }
+  finger?: { tool?: 'hangboard' | 'crimpblock'; warmup?: string; blocks: FingerBlock[]; results?: FingerResult[]; curves?: boolean; progress?: { done: number; total: number } }
+  pain?: Pain
+  adjusted?: string // auf der Seite "Heute" angepasst: was und warum
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)
@@ -236,7 +249,11 @@ export interface StrengthRoutine {
 }
 
 export interface AppConfig {
-  hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt
+  hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt (Laufen, Langlauf, Berg)
+  hrZones?: HrZones // Grenzen für mittel/hart und eigene Werte fürs Velo; ohne Eintrag geschätzt
+  bodyKg?: number // Körpergewicht, für Fingerkraft in % davon
+  readiness?: Partial<ReadinessLimits> // Grenzen der Vorschläge auf der Seite "Heute"
+  projects?: Project[] // Boulder-Projekte
   colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
   groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht
   campusRoutines?: CampusRoutine[]
@@ -250,6 +267,31 @@ export interface AppConfig {
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
   devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
   strava?: StravaSettings // Upload zu Strava (liest scripts/strava-push.mjs im Daten-Repo)
+}
+
+/** Pulsgrenzen: bis easy = locker, ab hard = hart, dazwischen mittel. */
+export interface HrZones {
+  foot?: { easy?: number; hard?: number } // Laufen, Langlauf, Skitour, Berg
+  ride?: { easy?: number; hard?: number }
+}
+
+export interface ReadinessLimits {
+  fingerEasy: number // ab diesem Fingerschmerz: Max-Training wird leicht
+  fingerStop: number // ab hier kein Fingertraining
+  kneeNoRun: number // ab hier kein Laufen
+  kneeStop: number // ab hier Beine pausieren
+}
+
+/** Boulder-Projekt: Versuche und Highpoint kommen aus den Einheiten (Problem.projectId). */
+export interface Project {
+  id: string
+  name: string
+  grade?: string
+  color?: string
+  gym?: string
+  board?: string // z.B. "Tension Board 40°"
+  created: string
+  sent?: string // geschafft am YYYY-MM-DD
 }
 
 /** Welche Kategorien zu Strava gehen. Ohne Eintrag gilt der Standard (src/lib/strava.ts). */
@@ -273,7 +315,13 @@ export interface Goal {
   area?: 'climbing' | 'endurance' | 'health' // ohne = allgemein
   target?: string // Zieldatum YYYY-MM-DD (optional)
   achieved?: string // erreicht am YYYY-MM-DD
+  metric?: GoalMetric | null // Messgrösse; ohne Angabe aus dem Text erkannt, null = keine
+  log?: { date: string; kg: number }[] // von Hand eingetragen (Einarmzug: Entlastung in kg)
 }
+export type GoalMetric =
+  | { kind: 'board'; grade: string; angle?: number } // höchster geschaffter Grad am Board
+  | { kind: 'ride' | 'run'; km: number } // längste Ausfahrt bzw. längster schmerzarmer Lauf
+  | { kind: 'pullup' } // einarmiger Klimmzug: Entlastung in kg bis 0
 
 /** 4-Wochen-Block: 3 Wochen Aufbau, dann Deload. Einheiten liegen in sessions/ mit planId. */
 export interface PlanBlock {

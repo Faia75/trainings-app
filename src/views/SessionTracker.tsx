@@ -1,3 +1,7 @@
+import { PainInput, painAreas, painOrNone } from '../components/PainInput'
+import type { Pain, Project } from '../lib/types'
+import { syncProjects } from '../lib/goals'
+import { safeSet } from '../lib/idb'
 import { useEffect, useReducer, useState } from 'react'
 import { StravaChoice } from '../components/StravaChoice'
 import { liveChanged, liveEntries, onLiveChange } from '../lib/live'
@@ -70,7 +74,7 @@ export function SessionTracker({ type: initialType }: { type?: string }) {
   const [menu, setMenu] = useState(false)
 
   useEffect(() => {
-    if (live) localStorage.setItem(KEY, JSON.stringify(live))
+    if (live) safeSet(KEY, JSON.stringify(live))
     else localStorage.removeItem(KEY)
     liveChanged()
   }, [live])
@@ -116,7 +120,7 @@ function Setup({
   const start = () => {
     const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
     const gym = type === 'boulder' ? gyms.find((g) => g.id === gymId) : undefined
-    localStorage.setItem(PREFS, JSON.stringify({ ...p, location, gymId: gym?.id ?? p.gymId, board: type === 'board' ? board : p.board }))
+    safeSet(PREFS, JSON.stringify({ ...p, location, gymId: gym?.id ?? p.gymId, board: type === 'board' ? board : p.board }))
     onStart({
       type,
       startedAt: Date.now(),
@@ -258,7 +262,7 @@ function useClock(startedAt: number) {
 
 function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void; onBack: () => void }) {
   const clock = useClock(live.startedAt)
-  const { config } = useStore()
+  const { config, saveConfig } = useStore()
   const gym = gymOf(config, live.gymId)
   const [edit, setEdit] = useState<number | null>(null)
   const [showMore, setShowMore] = useState(false)
@@ -267,7 +271,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
   const setDraft = (p: Partial<Problem>) => setLive({ ...live, draft: { ...live.draft, ...p } })
   const setMode = (mode: Mode) => {
     const p = prefs()
-    localStorage.setItem(PREFS, JSON.stringify({ ...p, mode: { ...p.mode, [live.type]: mode } }))
+    safeSet(PREFS, JSON.stringify({ ...p, mode: { ...p.mode, [live.type]: mode } }))
     setLive({ ...live, mode })
   }
   const setResult = (r: ClimbResult) => setDraft({ result: r, sent: r !== 'project', attempts: r === 'flash' || r === 'onsight' ? 1 : Math.max(d.attempts ?? 1, r === 'project' ? 1 : 2) })
@@ -278,9 +282,35 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     if (!x.tags?.length) delete x.tags
     if (!x.name) delete x.name
     if (!x.style) delete x.style
+    if (!x.projectId) delete x.projectId
+    if (!x.highpoint || x.sent) delete x.highpoint
     if (live.mode === 'grade') delete x.color
     if (x.color && live.gymId) x.gym = live.gymId
     return x
+  }
+  const boardLabel = live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : undefined
+  // Offene Projekte, die hier vorkommen können: gleiches Board bzw. gleiche Halle
+  const projects = (config.projects ?? []).filter((p) => !p.sent && (boardLabel ? p.board === boardLabel : !p.board && (!p.gym || p.gym === live.gymId)))
+  const pickProject = (p: Project) =>
+    d.projectId === p.id
+      ? setDraft({ projectId: undefined, name: undefined })
+      : setLive({
+          ...live,
+          mode: p.color ? 'color' : p.grade ? 'grade' : live.mode,
+          draft: { ...d, projectId: p.id, name: p.name, ...(p.color ? { color: p.color } : {}), ...(p.grade ? { grade: p.grade } : {}), result: 'project', sent: false },
+        })
+  /** Aktuellen Boulder in die Projektliste aufnehmen. */
+  const addProject = async () => {
+    const p: Project = {
+      id: newId(),
+      name: d.name?.trim() || 'Ohne Namen',
+      created: today(),
+      ...(d.grade ? { grade: d.grade } : {}),
+      ...(live.mode === 'color' && d.color ? { color: d.color } : {}),
+      ...(boardLabel ? { board: boardLabel } : live.gymId ? { gym: live.gymId } : {}),
+    }
+    setDraft({ projectId: p.id, name: p.name })
+    await saveConfig({ ...config, projects: [...(config.projects ?? []), p] })
   }
   const save = () => {
     if (!canSave) return
@@ -321,6 +351,15 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
         <span className="trk-clock">⏱ {clock}</span>
       </div>
 
+      {projects.length > 0 && live.type !== 'rope' && (
+        <div className="trk-chips" role="group" aria-label="Projekte">
+          {projects.map((p) => (
+            <button key={p.id} className={d.projectId === p.id ? 'on' : ''} onClick={() => pickProject(p)}>
+              🎯 {p.name} {p.grade ?? ''}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="seg">
         <button className={live.mode === 'color' ? 'on' : ''} onClick={() => setMode('color')}>
           Hallenfarbe
@@ -422,6 +461,13 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
         </div>
       )}
 
+      {live.type !== 'rope' && !d.projectId && canSave && (
+        <button className="btn small" onClick={() => void addProject()}>
+          🎯 Als Projekt merken
+        </button>
+      )}
+      {d.projectId && !d.sent && <input placeholder="Highpoint, z.B. bis Zug 6" aria-label="Highpoint" value={d.highpoint ?? ''} onChange={(e) => setDraft({ highpoint: e.target.value })} />}
+
       <button className="trk-save" disabled={!canSave} onClick={save}>
         {edit === null ? '+ Speichern' : '✓ Aktualisieren'}
       </button>
@@ -460,7 +506,7 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
         <b>{problemLabel(p)}</b>
         {p.name && <span> „{p.name}“</span>}
         <span className="sub">
-          {[steepLabel(p.steepness), p.rope === 'toprope' ? 'Toprope' : p.rope === 'lead' ? 'Vorstieg' : '', p.tags?.join(', '), p.style].filter(Boolean).join(' · ')}
+          {[p.projectId && '🎯 Projekt', p.highpoint, steepLabel(p.steepness), p.rope === 'toprope' ? 'Toprope' : p.rope === 'lead' ? 'Vorstieg' : '', p.tags?.join(', '), p.style].filter(Boolean).join(' · ')}
         </span>
       </span>
       <span className="trk-res" style={{ color: r.color === '#475569' ? 'var(--muted)' : r.color }}>
@@ -484,7 +530,8 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
 }
 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
-  const { save } = useStore()
+  const { save, config, saveConfig } = useStore()
+  const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState(7)
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
@@ -517,10 +564,13 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     }
     if (live.location) s.location = live.location
     if (live.board) s.board = live.board
+    Object.assign(s, painOrNone(pain))
     if (notes) s.notes = notes
     if (strava !== undefined) s.strava = strava
     try {
       await save(s)
+      const projects = syncProjects(config.projects, s.problems ?? [], s.date)
+      if (projects) await saveConfig({ ...config, projects })
       onDone()
       go(`s/${s.id}`)
     } catch (e) {
@@ -557,6 +607,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
           </button>
         ))}
       </div>
+      <PainInput areas={painAreas({ id: '', title: '', type: live.type })} value={pain} onChange={setPain} />
       <SessionSummary problems={ps} />
       <label>
         Notiz (optional)

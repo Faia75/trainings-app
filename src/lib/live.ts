@@ -1,5 +1,7 @@
 // Laufende Aufzeichnungen (Klettern, Campus, Kraft, Timer). Alles liegt in localStorage,
 // damit ein Training weiterläuft, wenn man kurz in den Kalender wechselt oder die App neu lädt.
+import { safeSet } from './idb'
+
 const HANG_DRAFT = 'ta-hang-draft' // wie in FingerTrainer
 
 /** Timer-Workouts (Hangboard/Crimpblock, Tindeq-Training, Routinen) teilen sich dieses Format. */
@@ -37,7 +39,7 @@ export function readTimer(kind: TimerKind, route: string): LiveTimer | null {
 
 export function writeTimer(kind: TimerKind, t: LiveTimer | null) {
   const prev = localStorage.getItem(TIMER_KEY[kind])
-  if (t) localStorage.setItem(TIMER_KEY[kind], JSON.stringify(t))
+  if (t) safeSet(TIMER_KEY[kind], JSON.stringify(t))
   else localStorage.removeItem(TIMER_KEY[kind])
   // Nur bei Statuswechsel (neu/beendet) neu zeichnen lassen, nicht bei jedem Schritt
   if (!prev !== !t) liveChanged()

@@ -1,3 +1,4 @@
+import { safeSet } from '../lib/idb'
 import { useEffect, useRef, useState } from 'react'
 import { StravaChoice } from '../components/StravaChoice'
 import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
@@ -71,7 +72,7 @@ export function MobilityLog() {
   const setLive = (l: LiveMobility | null) => {
     const was = !!localStorage.getItem(MOBIL_KEY)
     setLiveState(l)
-    if (l) localStorage.setItem(MOBIL_KEY, JSON.stringify(l))
+    if (l) safeSet(MOBIL_KEY, JSON.stringify(l))
     else localStorage.removeItem(MOBIL_KEY)
     if (was !== !!l) liveChanged()
   }

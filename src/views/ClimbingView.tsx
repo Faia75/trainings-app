@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
-import { LineChart, StackedBars } from '../components/Charts'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { DateLines, StackedBars } from '../components/Charts'
 import { SessionCard } from '../components/SessionCard'
 import { CLIMB_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, today } from '../lib/dates'
+import { LoadCard } from '../components/LoadCard'
+import { refName } from '../lib/fingerProfile'
+import { projectStates, type ProjectState } from '../lib/goals'
+import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
-import { acwr, gradeValue } from '../lib/stats'
+import { acwr, gradeValue, tindeqWork } from '../lib/stats'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
 import { colorRank, gymOf } from '../lib/climbing'
@@ -40,13 +43,14 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
   const list = all.filter((s) => !hidden.has(s.type))
   const rows = periodMinutes(list, period)
   // Belastung immer über alles, sonst wäre die Verletzungswarnung je nach Auswahl falsch
-  const load = acwr(all, today(), () => true)
-  const fingerLoad = acwr(all, today(), (s) => ['finger', 'board', 'boulder'].includes(s.type))
+  const { config } = useStore()
+  const load = acwr(all, today(), () => true, config)
+  const fingerLoad = acwr(all, today(), (s) => ['finger', 'campus', 'board', 'boulder', 'rope'].includes(s.type), config)
   const rr = recentRange(period)
   const last28 = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
   return (
-    <>
+    <div className="cols">
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
@@ -57,11 +61,11 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
         <CategoryToggles hidden={hidden} onToggle={toggle} items={CLIMB_TYPES.map((t) => ({ key: t, label: typeInfo(t).label, color: typeInfo(t).color, has: all.some((s) => s.type === t && s.status === 'done') }))} />
       </section>
       <section className="grid2">
-        <LoadCard title="Belastung gesamt" v={load} hint={hidden.size ? 'alle Sportarten' : undefined} />
-        <LoadCard title="Fingerbelastung" v={fingerLoad} hint="Board, Bouldern, Hangboard" />
+        <LoadCard title="Belastung Klettern" v={load} hint={hidden.size ? 'inkl. ausgeblendeter Kategorien' : undefined} />
+        <LoadCard title="Fingerbelastung" v={fingerLoad} hint="Finger, Campus, Board, Bouldern, Seil" />
       </section>
       <p className="hint">
-        Last = Minuten × RPE × Dichte. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 % (weil eine
+        Last = Minuten × RPE × Dichte. Fehlt die RPE, schätzt die App sie nach Kategorie. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 % (weil eine
         Board-Session kaum Pausen hat, eine Spass-Session viele).
       </p>
       <section>
@@ -84,26 +88,6 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
         <h3>Als nächstes geplant</h3>
         {upcoming.length ? upcoming.map((s) => <SessionCard key={s.id} s={s} showDate />) : <p className="muted">Nichts geplant.</p>}
       </section>
-    </>
-  )
-}
-
-export function LoadCard({ title, v, hint }: { title: string; v: ReturnType<typeof acwr>; hint?: string }) {
-  const r = v.ratio
-  const state = r === null ? 'none' : r > 1.5 ? 'high' : r > 1.3 ? 'warn' : r < 0.8 ? 'low' : 'ok'
-  const text = {
-    none: 'Zu wenig Daten (4 Wochen nötig)',
-    high: 'Deutlich mehr als gewohnt: Verletzungsrisiko erhöht, Last reduzieren',
-    warn: 'Etwas mehr als gewohnt: auf Erholung achten',
-    low: 'Weniger als gewohnt (Deload oder Pause)',
-    ok: 'Im grünen Bereich',
-  }[state]
-  return (
-    <div className={`card load ${state}`}>
-      <span className="label">{title}</span>
-      <span className="value">{r === null ? '–' : r.toFixed(2)}</span>
-      <span className="sub">{text}</span>
-      {hint && <span className="sub muted">{hint}</span>}
     </div>
   )
 }
@@ -129,31 +113,31 @@ function ListSplit({ list }: { list: Session[] }) {
   )
 }
 
+const HANDS = [
+  { key: 'left', label: 'links', color: '#60a5fa' },
+  { key: 'right', label: 'rechts', color: '#f472b6' },
+] as const
+
 function FingerTab({ list }: { list: Session[] }) {
-  // Maximalkraft-Verlauf pro Griff/Leiste/Hand
-  const series = useMemo(() => {
-    const m = new Map<string, Map<string, number>>()
-    for (const s of list) {
-      const f = s.finger
-      if (!f?.results) continue
-      for (const r of f.results) {
-        const b = f.blocks[r.block]
-        if (!b) continue
-        const key = `${b.grip}${b.edgeMm ? ` ${b.edgeMm} mm` : ''} · ${r.hand === 'left' ? 'links' : r.hand === 'right' ? 'rechts' : 'beide'}`
-        const byDate = m.get(key) ?? new Map<string, number>()
-        byDate.set(s.date, Math.max(byDate.get(s.date) ?? 0, r.peakKg))
-        m.set(key, byDate)
-      }
-    }
-    return m
-  }, [list])
-  const keys = [...series.keys()].sort()
-  const [key, setKey] = useState<string>('')
-  const active = key && series.has(key) ? key : keys[0]
-  const points = active
-    ? [...series.get(active)!.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }))
-    : []
-  const best = points.length ? Math.max(...points.map((p) => p.value)) : 0
+  const { config } = useStore()
+  // Nur echte Tests: der Peak einer normalen Einheit sagt nichts über die Maximalkraft
+  const hist = config.finger?.history ?? []
+  const refs = [...new Set(hist.map((h) => h.ref ?? 'default'))].sort((a, b) => (a === 'default' ? -1 : b === 'default' ? 1 : a.localeCompare(b)))
+  const [sel, setSel] = useState('')
+  const ref = refs.includes(sel) ? sel : refs[0]
+  const [pct, setPct] = useState(false)
+  const kg = config.bodyKg
+  const lines = (kind: 'mvc' | 'cf') =>
+    HANDS.map((h) => ({
+      ...h,
+      points: hist
+        .filter((t) => t.kind === kind && t.hand === h.key && (t.ref ?? 'default') === ref)
+        .map((t) => ({ date: t.date, value: pct && kg ? (t.kg / kg) * 100 : t.kg }))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    }))
+  const unit = pct && kg ? '% Körpergewicht' : 'kg'
+  const cf = lines('cf')
+  const work = tindeqWork(list, 12, today(), config)
 
   return (
     <>
@@ -165,20 +149,98 @@ function FingerTab({ list }: { list: Session[] }) {
           Freie Messung
         </button>
       </div>
-      <section>
-        <h3>Maximalkraft-Verlauf</h3>
-        {keys.length > 1 && (
-          <select value={active} onChange={(e) => setKey(e.target.value)}>
-            {keys.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
+      <div className="cols">
+        <section>
+          <h3>Maximalkraft in Tests{pct && kg ? ' (% Körpergewicht)' : ' (kg)'}</h3>
+          {refs.length > 1 && (
+            <select value={ref} onChange={(e) => setSel(e.target.value)} aria-label="Griff">
+              {refs.map((k) => (
+                <option key={k} value={k}>
+                  {refName(k)}
+                </option>
+              ))}
+            </select>
+          )}
+          <DateLines series={lines('mvc')} unit={unit} />
+          {kg ? (
+            <button className="btn small" aria-pressed={pct} onClick={() => setPct(!pct)}>
+              {pct ? 'In kg zeigen' : 'In % vom Körpergewicht'}
+            </button>
+          ) : (
+            <button className="btn small" onClick={() => go('einstellungen/fingerkraft')}>
+              Körpergewicht eintragen ›
+            </button>
+          )}
+        </section>
+        {cf.some((s) => s.points.length) && (
+          <section>
+            <h3>Kritische Kraft (CF) in Tests</h3>
+            <DateLines series={cf} unit={unit} />
+          </section>
         )}
-        {active && <p className="muted">{active} · Bestwert {best.toFixed(1)} kg</p>}
-        <LineChart points={points} color={typeInfo('finger').color} />
-      </section>
-      <ListSplit list={list} />
+        {work.some((w) => w.left + w.right > 0) && (
+          <section>
+            <h3>Arbeit am Tindeq pro Woche</h3>
+            <StackedBars
+              unit="n"
+              yLabel="s bei Maximalkraft"
+              rows={work.map((w) => ({ label: shortDate(w.week), values: { left: w.left, right: w.right } }))}
+              series={HANDS.map((h) => ({ ...h }))}
+            />
+            <p className="hint">Haltezeit × Kraft im Verhältnis zur Maximalkraft der Hand. 10 s bei 80 % zählen als 8 s.</p>
+          </section>
+        )}
+        <ListSplit list={list} />
+      </div>
     </>
+  )
+}
+
+/** Boulder-Projekte: Versuche und Highpoint aus den Sessions. */
+function Projects({ type }: { type: ClimbType }) {
+  const { config, saveConfig, sessions } = useStore()
+  const [showSent, setShowSent] = useState(false)
+  const list = projectStates(config, sessions).filter((p) => (type === 'board' ? !!p.project.board : !p.project.board))
+  if (!list.length)
+    return (
+      <section>
+        <h3>Projekte</h3>
+        <p className="muted">Markiere beim Aufzeichnen einen Boulder als Projekt, dann zählt die App Versuche und Highpoint über alle Sessions.</p>
+      </section>
+    )
+  const open = list.filter((p) => !p.project.sent)
+  const sent = list.filter((p) => p.project.sent)
+  const row = (p: ProjectState) => (
+    <div key={p.project.id} className="card project">
+      <div>
+        <b>
+          {p.project.name} {p.project.grade || p.project.color}
+        </b>
+        <span className="sub">
+          {[p.project.board, `${p.attempts} Versuch${p.attempts === 1 ? '' : 'e'} an ${p.days} Tag${p.days === 1 ? '' : 'en'}`, p.last && `zuletzt ${shortDate(p.last)}`].filter(Boolean).join(' · ')}
+        </span>
+        {p.project.sent ? <span className="sub ok">Geschafft am {shortDate(p.project.sent)}</span> : p.highpoint && <span className="sub">Highpoint: {p.highpoint}</span>}
+      </div>
+      <button
+        className="icon"
+        aria-label="Projekt entfernen"
+        onClick={() => confirm(`Projekt „${p.project.name}“ aus der Liste entfernen? Die Versuche bleiben in den Sessions.`) && saveConfig({ ...config, projects: (config.projects ?? []).filter((x) => x.id !== p.project.id) })}
+      >
+        ✕
+      </button>
+    </div>
+  )
+  return (
+    <section>
+      <h3>Projekte</h3>
+      {open.map(row)}
+      {sent.length > 0 && (
+        <button className="goal-toggle" onClick={() => setShowSent(!showSent)}>
+          {showSent ? '▾' : '▸'} Geschafft ({sent.length})
+        </button>
+      )}
+      {showSent && sent.map(row)}
+    </section>
   )
 }
 
@@ -204,6 +266,8 @@ function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; 
           + Nachtragen
         </button>
       </div>
+      <div className="cols">
+      {type !== 'rope' && <Projects type={type} />}
       <section>
         <h3>{recentLabel(period)}</h3>
         {problems.length ? (
@@ -229,11 +293,12 @@ function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; 
         )}
       </section>
       <ListSplit list={list} />
+      </div>
     </>
   )
 }
 
-export function TypeList({ type, list, period }: { type: SessionType; list: Session[]; period: Period }) {
+export function TypeList({ type, list, period, children }: { type: SessionType; list: Session[]; period: Period; children?: ReactNode }) {
   const rows = periodMinutes(list, period)
   return (
     <>
@@ -242,6 +307,7 @@ export function TypeList({ type, list, period }: { type: SessionType; list: Sess
           + {typeInfo(type).label}
         </button>
       </div>
+      <div className="cols">
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
@@ -250,7 +316,9 @@ export function TypeList({ type, list, period }: { type: SessionType; list: Sess
           series={[{ key: type, label: typeInfo(type).label, color: typeInfo(type).color }]}
         />
       </section>
+      {children}
       <ListSplit list={list} />
+      </div>
     </>
   )
 }

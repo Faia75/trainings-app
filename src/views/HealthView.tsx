@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import { StackedBars } from '../components/Charts'
+import { DateLines, StackedBars } from '../components/Charts'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, today } from '../lib/dates'
+import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
@@ -26,7 +26,9 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
       <SectionNav section="health" tab={cur.key} />
       <PeriodSwitch value={period} onChange={setPeriod} />
       {cur.type ? (
-        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)} />
+        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)}>
+          {cur.type === 'rehab' && <KneeCharts />}
+        </TypeList>
       ) : (
         <Overview list={list} period={period} />
       )}
@@ -49,6 +51,7 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
           + Einheit
         </button>
       </div>
+      <div className="cols">
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
@@ -84,6 +87,41 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
           ))}
         </section>
       )}
+      </div>
+    </>
+  )
+}
+
+/** Knieschmerz über die Zeit neben den Laufkilometern pro Woche. */
+function KneeCharts() {
+  const { sessions, checks } = useStore()
+  const from = addDays(today(), -84)
+  const list = sessions.filter((s) => s.status === 'done' && s.date >= from && s.pain)
+  const pts = (k: 'knee' | 'knee1h' | 'kneeNext') => list.filter((s) => s.pain![k] !== undefined).map((s) => ({ date: s.date, value: s.pain![k]! }))
+  const series = [
+    { key: 'check', label: 'Tages-Check', color: '#94a3b8', points: Object.entries(checks).filter(([d, c]) => d >= from && c.knee !== undefined).map(([date, c]) => ({ date, value: c.knee! })).sort((a, b) => a.date.localeCompare(b.date)) },
+    { key: 'knee', label: 'während', color: '#f59e0b', points: pts('knee') },
+    { key: 'knee1h', label: '1 h danach', color: '#f472b6', points: pts('knee1h') },
+    { key: 'kneeNext', label: 'nächster Morgen', color: '#60a5fa', points: pts('kneeNext') },
+  ]
+  const w0 = weekStart(today())
+  const weeks = Array.from({ length: 12 }, (_, i) => addDays(w0, -7 * (11 - i)))
+  const km = weeks.map((w) => sessions.filter((s) => s.type === 'run' && s.status === 'done' && weekStart(s.date) === w).reduce((a, s) => a + (s.endurance?.distanceKm ?? 0), 0))
+  return (
+    <>
+      <section>
+        <h3>Knieschmerz (0–10)</h3>
+        {series.some((s) => s.points.length) ? (
+          <DateLines series={series} unit="/10" min={0} max={10} digits={0} />
+        ) : (
+          <p className="muted">Noch keine Angaben. Die App fragt nach Knie-Kraft, Läufen, Skitouren und Bergtagen auf der Seite „Heute“ danach.</p>
+        )}
+        <p className="hint">Startwert zum Steuern: bis 2/10 während der Einheit und eine Stunde danach wieder wie vorher. Gleiche das mit deiner Physio ab.</p>
+      </section>
+      <section>
+        <h3>Laufkilometer pro Woche</h3>
+        <StackedBars unit="n" yLabel="km" rows={weeks.map((w, i) => ({ label: shortDate(w), values: { run: km[i] } }))} series={[{ key: 'run', label: 'Laufen', color: typeInfo('run').color }]} legend={false} />
+      </section>
     </>
   )
 }

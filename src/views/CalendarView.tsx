@@ -1,12 +1,13 @@
+import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Bolt } from '../components/Bolt'
 import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { CategoryToggles, useHidden } from '../lib/hidden'
-import { PeriodSwitch, periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
+import { periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
-import { SectionNav, loadSection, type SectionFilter } from '../components/SectionNav'
+import { SECTIONS, loadSection, saveSection, type SectionFilter } from '../components/SectionNav'
 import { useStore } from '../lib/store'
 import { sessionDetails, shortMetric } from '../lib/details'
 import type { Group, Session } from '../lib/types'
@@ -42,12 +43,17 @@ export function CalendarView() {
   const { sessions, ensureRange } = useStore()
   const [period, setPeriod] = usePeriod()
   const [selected, setSelected] = useState(today())
-  const [filter, setFilter] = useState<Filter>(loadSection)
+  const [filter, setFilterState] = useState<Filter>(loadSection)
+  const setFilter = (f: Filter) => {
+    setFilterState(f)
+    saveSection(f)
+  }
+  const [showFilter, setShowFilter] = useState(false)
   // Übersicht = nur Kategorie, Detail = Aktivität mit Titel und Kennzahlen
   const [detail, setDetailState] = useState(() => localStorage.getItem('ta-cal-view') === 'detail')
   const setDetail = (v: boolean) => {
     setDetailState(v)
-    localStorage.setItem('ta-cal-view', v ? 'detail' : 'overview')
+    safeSet('ta-cal-view', v ? 'detail' : 'overview')
   }
 
   const start = periodStart(period, selected)
@@ -87,6 +93,13 @@ export function CalendarView() {
   const showIv = filter !== 'all' // In der Alle-Ansicht keine Intervall-Blitze
   const hasInterval = showIv && inPeriod.some(isInterval)
 
+  const toggles =
+    filter === 'all'
+      ? GROUPS.map((g) => ({ key: g.key as string, label: g.label, color: groupColor(g.key), has: presentGroups.has(g.key) }))
+      : legendTypes.map((t) => ({ key: t as string, label: typeInfo(t).label, color: typeInfo(t).color, has: present.has(t) }))
+  // Knopf hervorheben, solange etwas ausgeblendet ist
+  const filtered = filter !== 'all' || hidden.size > 0
+
   const jump = (n: number) => {
     const s = periodShift(period, start, n)
     const t = today()
@@ -96,17 +109,6 @@ export function CalendarView() {
 
   return (
     <div className="page">
-      <SectionNav section={filter} tab="kalender" onSection={setFilter} />
-      <PeriodSwitch value={period} onChange={setPeriod} />
-      <div className="seg view-switch" role="group" aria-label="Darstellung">
-        <button className={!detail ? 'on' : ''} onClick={() => setDetail(false)}>
-          Übersicht
-        </button>
-        <button className={detail ? 'on' : ''} onClick={() => setDetail(true)}>
-          Detail
-        </button>
-      </div>
-
       <div className="cal-head">
         <button className="icon" onClick={() => jump(-1)} aria-label="Zurück">
           ‹
@@ -115,7 +117,32 @@ export function CalendarView() {
         <button className="icon" onClick={() => jump(1)} aria-label="Weiter">
           ›
         </button>
+        <span className="cal-tools">
+          <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Zeitraum">
+            <option value="week">Woche</option>
+            <option value="month">Monat</option>
+            <option value="year">Jahr</option>
+          </select>
+          <button className={`cal-tool ${detail ? 'on' : ''}`} aria-pressed={detail} aria-label="Details anzeigen" onClick={() => setDetail(!detail)}>
+            ☰
+          </button>
+          <button className={`cal-tool ${showFilter || filtered ? 'on' : ''}`} aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>
+            Filter
+          </button>
+        </span>
       </div>
+      {showFilter && (
+        <div className="card cal-filter">
+          <div className="seg">
+            {SECTIONS.map((f) => (
+              <button key={f.key} className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <CategoryToggles hidden={hidden} onToggle={toggleHidden} items={toggles} />
+        </div>
+      )}
 
       {period === 'month' && (
         <div className={`cal ${detail ? 'detail' : ''}`}>
@@ -246,15 +273,6 @@ export function CalendarView() {
         </div>
       )}
 
-      <CategoryToggles
-        hidden={hidden}
-        onToggle={toggleHidden}
-        items={
-          filter === 'all'
-            ? GROUPS.map((g) => ({ key: g.key as string, label: g.label, color: groupColor(g.key), has: presentGroups.has(g.key) }))
-            : legendTypes.map((t) => ({ key: t as string, label: typeInfo(t).label, color: typeInfo(t).color, has: present.has(t) }))
-        }
-      />
       {hasInterval && (
         <p className="hint">
           <Bolt size={12} /> Roter Blitz = Intervall-Einheit

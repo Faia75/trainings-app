@@ -18,6 +18,14 @@ export interface GithubSettings {
 }
 
 export class ConflictError extends Error {}
+/** Token abgelaufen, widerrufen oder ohne Rechte. */
+export class AuthError extends Error {}
+
+async function fail(r: Response): Promise<never> {
+  const text = await r.text()
+  if (r.status === 401 || (r.status === 403 && !/rate limit/i.test(text))) throw new AuthError('GitHub-Token abgelaufen oder ungültig')
+  throw new Error(r.status >= 500 ? `GitHub ist gerade nicht erreichbar (${r.status})` : `GitHub ${r.status}: ${text}`)
+}
 
 const b64encode = (s: string) => {
   const bytes = new TextEncoder().encode(s)
@@ -58,7 +66,7 @@ export class GithubBackend implements Backend {
     // cache: 'no-store', damit Änderungen vom anderen Gerät sofort sichtbar sind
     const r = await fetch(this.url(path) + this.ref(), { headers: this.headers(), cache: 'no-store' })
     if (r.status === 404) return null
-    if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`)
+    if (!r.ok) await fail(r)
     const j = await r.json()
     let text: string
     if (j.content) text = b64decode(j.content)
@@ -68,6 +76,7 @@ export class GithubBackend implements Backend {
         headers: { ...this.headers(), Accept: 'application/vnd.github.raw+json' },
         cache: 'no-store',
       })
+      if (!raw.ok) await fail(raw)
       text = await raw.text()
     }
     return { data: JSON.parse(text) as T, sha: j.sha as string }
@@ -82,7 +91,7 @@ export class GithubBackend implements Backend {
     if (this.s.branch) body.branch = this.s.branch
     const r = await fetch(this.url(path), { method: 'PUT', headers: this.headers(), body: JSON.stringify(body) })
     if (r.status === 409 || r.status === 422) throw new ConflictError(await r.text())
-    if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`)
+    if (!r.ok) await fail(r)
     const j = await r.json()
     return j.content?.sha as string
   }
@@ -90,7 +99,7 @@ export class GithubBackend implements Backend {
   async list(dir: string) {
     const r = await fetch(this.url(dir) + this.ref(), { headers: this.headers(), cache: 'no-store' })
     if (r.status === 404) return []
-    if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`)
+    if (!r.ok) await fail(r)
     const j = (await r.json()) as { name: string; type: string }[]
     return j.filter((e) => e.type === 'file').map((e) => e.name)
   }

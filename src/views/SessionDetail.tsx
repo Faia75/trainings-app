@@ -10,7 +10,9 @@ const WORKOUT_HINT: Record<WorkoutKind, string> = {
   routine: 'Intervall-Timer mit Skizzen',
   sets: 'Sätze abhaken mit Pausen-Timer',
 }
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { PAIN_LABEL, PainInput, painAreas, loadsKnee } from '../components/PainInput'
+import { curveKey } from '../lib/outbox'
 import { CfChart, ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
@@ -21,7 +23,7 @@ import { useStore } from '../lib/store'
 import { applyTests, evaluateTests, refKey, refLabel, refName, resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
-import type { FingerBlock, Session } from '../lib/types'
+import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
 import { CampusRow } from './CampusView'
 import { Bolt } from '../components/Bolt'
@@ -86,6 +88,7 @@ export function SessionDetail({ id }: { id: string }) {
         {s.endurance?.avgWatts ? <Stat label="Ø Watt" value={`${Math.round(s.endurance.avgWatts)}`} /> : null}
       </div>
 
+      {s.adjusted && <p className="today-adj">Angepasst: {s.adjusted}</p>}
       {s.notes && <p className="notes">{s.notes}</p>}
 
       {s.finger && <FingerDetail s={s} />}
@@ -132,6 +135,8 @@ export function SessionDetail({ id }: { id: string }) {
       )}
 
       {s.endurance?.laps && s.endurance.laps.length > 1 && <LapsDetail s={s} />}
+
+      {s.status === 'done' && <PainSection key={JSON.stringify(s.pain ?? null)} s={s} busy={busy} onSave={(pain) => update({ pain })} />}
 
       {s.endurance?.stravaId && (
         <p>
@@ -202,9 +207,63 @@ export const blockSummary = (b: FingerBlock) =>
     .filter(Boolean)
     .join(' · ')
 
+/** Schmerzwerte zeigen und nachtragen. */
+function PainSection({ s, busy, onSave }: { s: Session; busy: boolean; onSave: (p: Pain | undefined) => void }) {
+  const [open, setOpen] = useState(false)
+  const [p, setP] = useState<Pain>(s.pain ?? {})
+  const given = (Object.keys(PAIN_LABEL) as (keyof Pain)[]).filter((k) => s.pain?.[k] !== undefined)
+  const areas = [...new Set([...painAreas(s), ...(loadsKnee(s) ? (['knee1h', 'kneeNext'] as const) : []), ...given])]
+  if (!areas.length) return null
+  return (
+    <section>
+      <h3>Schmerz</h3>
+      {given.length > 0 && !open && <p>{given.map((k) => `${PAIN_LABEL[k]} ${s.pain![k]}/10`).join(' · ')}</p>}
+      {open ? (
+        <>
+          <PainInput areas={areas} value={p} onChange={setP} />
+          <div className="actions">
+            <button className="btn small primary" disabled={busy} onClick={() => onSave(Object.keys(p).length ? p : undefined)}>
+              Speichern
+            </button>
+            <button className="btn small" onClick={() => (setP(s.pain ?? {}), setOpen(false))}>
+              Abbrechen
+            </button>
+          </div>
+        </>
+      ) : (
+        <button className="btn small" onClick={() => setOpen(true)}>
+          {given.length ? 'Ändern' : 'Eintragen'}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Messwerte mit Kraftkurven: neue Einheiten haben die Kurven in einer eigenen Datei, alte noch in der Einheit. */
+function useCurves(s: Session): { results: FingerResult[]; missing: boolean } {
+  const { loadCurves } = useStore()
+  const [curves, setCurves] = useState<Record<string, number[]> | null>(null)
+  const [missing, setMissing] = useState(false)
+  const own = !!s.finger?.curves
+  useEffect(() => {
+    if (!own) return
+    let alive = true
+    loadCurves(s.id).then(
+      (c) => alive && (setCurves(c), setMissing(!c)),
+      () => alive && setMissing(true),
+    )
+    return () => {
+      alive = false
+    }
+  }, [own, s.id, loadCurves])
+  const results = s.finger?.results ?? []
+  return { results: curves ? results.map((r) => ({ ...r, curve: r.curve ?? curves[curveKey(r)] })) : results, missing }
+}
+
 function FingerDetail({ s }: { s: Session }) {
   const { config, saveConfig } = useStore()
-  const f = s.finger!
+  const { results, missing } = useCurves(s)
+  const f = { ...s.finger!, results }
   // Geplant: Ziellasten mit dem aktuellen Profil anzeigen
   const blocks = s.status === 'done' ? f.blocks : resolveBlocks(f.blocks, config.finger)
   const tests = s.status === 'done' ? evaluateTests(f.blocks, f.results ?? [], s.date, s.id) : []
@@ -212,6 +271,7 @@ function FingerDetail({ s }: { s: Session }) {
   return (
     <section>
       <h3>Fingerkraft-Blöcke</h3>
+      {missing && <p className="hint">Die Kraftkurven konnten nicht geladen werden. Mit Netz erneut öffnen.</p>}
       {tests.length > 0 && (
         <div className="card block">
           <strong>Testergebnis</strong>

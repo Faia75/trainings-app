@@ -1,9 +1,14 @@
+import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, newId } from '../lib/store'
 import { go } from '../lib/router'
-import { addDays, dayLabel, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
-import { GROUPS, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
+import { addDays, dayLabel, fmtDuration, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
+import { planWarnings } from '../lib/recovery'
+import { applyStep, capLoad, latestLoads, progression } from '../lib/progression'
+import { goalState, metricOf } from '../lib/goals'
+import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
+import { matchItems, type Item } from '../lib/plan'
 import { sessionDetails } from '../lib/details'
 import type { Goal, PlanBlock, Section, Session } from '../lib/types'
 
@@ -26,37 +31,6 @@ const HEALTH_WEEKS = 4
 
 const h = (min: number) => (min / 60).toFixed(1)
 
-/** Eine Zeile mit den wichtigsten Details einer Einheit (für die Alle-Ansicht). */
-interface Item {
-  s: Session // geplante Einheit, oder ungeplant erledigte
-  done?: Session // passende erledigte Einheit
-  state: 'done' | 'planned' | 'missed' | 'extra'
-}
-
-// Physio und Knie-Reha nur mit genau derselben Art abgleichen (z.B. Physio-Termin hakt nicht die Blackroll ab)
-const STRICT = new Set<string>(['physio', 'rehab'])
-
-/** Geplante Einheiten mit Erledigtem abgleichen: gleicher Tag + gleiche Art, sonst gleiche Gruppe. */
-function matchItems(block: PlanBlock, list: Session[]): Item[] {
-  const t = today()
-  const plan = list.filter((s) => s.planId === block.id || (s.status !== 'done' && !s.planId))
-  const done = list.filter((s) => s.status === 'done' && s.planId !== block.id)
-  const used = new Set<string>()
-  const items: Item[] = plan.map((p) => {
-    if (p.status === 'done') return { s: p, done: p, state: 'done' }
-    const d =
-      done.find((x) => !used.has(x.id) && x.date === p.date && x.type === p.type) ??
-      (STRICT.has(p.type) ? undefined : done.find((x) => !used.has(x.id) && x.date === p.date && !STRICT.has(x.type) && groupOf(x) === groupOf(p)))
-    if (d) {
-      used.add(d.id)
-      return { s: p, done: d, state: 'done' }
-    }
-    return { s: p, state: p.status === 'skipped' || p.date < t ? 'missed' : 'planned' }
-  })
-  for (const d of done) if (!used.has(d.id)) items.push({ s: d, done: d, state: 'extra' })
-  return items.sort((a, b) => (a.s.date + (a.s.time ?? '')).localeCompare(b.s.date + (b.s.time ?? '')))
-}
-
 const plannedMin = (it: Item) => (it.state === 'extra' ? 0 : (it.s.durationMin ?? 0))
 const doneMin = (it: Item) => it.done?.durationMin ?? 0
 
@@ -75,7 +49,7 @@ export function PlanView({ edit }: { edit?: string }) {
   const block = blocks[idx]
   const [filter, setFilterRaw] = useState<Filter>(() => (localStorage.getItem(FILTER_KEY) as Filter) || 'all')
   const setFilter = (f: Filter) => {
-    localStorage.setItem(FILTER_KEY, f)
+    safeSet(FILTER_KEY, f)
     setFilterRaw(f)
   }
   const blockEndF = (b: PlanBlock) => (filter === 'health' ? addDays(b.start, HEALTH_WEEKS * 7 - 1) : blockEnd(b))
@@ -83,6 +57,10 @@ export function PlanView({ edit }: { edit?: string }) {
   const [wSel, setWSel] = useState<number | null>(null)
   const week = wSel ?? Math.max(curWeek, 0)
   const [busy, setBusy] = useState<string | null>(null)
+  const [preview, setPreview] = useState(false)
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set())
+  const [showPast, setShowPast] = useState(false)
+  const warnings = useMemo(() => planWarnings(sessions, config), [sessions, config])
 
   useEffect(() => {
     if (block) ensureRange(addDays(block.start, -28), blockEnd(block))
@@ -116,7 +94,7 @@ export function PlanView({ edit }: { edit?: string }) {
   const nW = health ? HEALTH_WEEKS : blockWeeks(block)
   const end = addDays(block.start, Math.max(nW, blockWeeks(block)) * 7 - 1)
   const inBlock = sessions.filter((s) => s.date >= block.start && s.date <= end)
-  const items = matchItems(block, inBlock)
+  const items = matchItems(inBlock, block.id)
   const fItems = items.filter((it) => filter === 'all' || it.s.section === filter)
   const weeks = Array.from({ length: nW }, (_, w) => {
     const from = addDays(block.start, w * 7)
@@ -126,9 +104,13 @@ export function PlanView({ edit }: { edit?: string }) {
   })
   const maxMin = Math.max(60, ...weeks.map((w) => Math.max(w.plan, w.done)))
   const cw = weeks[Math.min(week, nW - 1)]
-  const load = acwr(sessions, t, (s) => filter === 'all' || s.section === filter)
+  const load = acwr(sessions, t, (s) => filter === 'all' || s.section === filter, config)
   const planned = items.filter((it) => it.state !== 'extra')
   const shownDays = Array.from({ length: 7 }, (_, d) => addDays(cw.from, d))
+
+  // Laufende Woche: heute zuerst, vergangene Tage eingeklappt
+  const past = week === curWeek ? shownDays.filter((d) => d < t) : []
+  const pastItems = cw.its.filter((it) => past.includes(it.s.date))
 
   const updateBlock = async (b: PlanBlock) => {
     setBusy('Speichere …')
@@ -145,44 +127,53 @@ export function PlanView({ edit }: { edit?: string }) {
     updateBlock({ ...block, deloadWeek: curWeek })
   }
 
-  const nextBlock = async () => {
+  const plannedBlock = items.filter((it) => it.state !== 'extra').map((it) => it.s)
+  const isDeload = (s: Session) => Math.floor((Date.parse(s.date) - Date.parse(block.start)) / 864e5 / 7) === (block.deloadWeek ?? 3)
+  const buildUp = plannedBlock.filter((s) => !isDeload(s))
+  const nextBlock = async (steps: Map<string, number>) => {
     const start = addDays(block.start, nW * 7)
     const nb: PlanBlock = { id: newId(), name: `Block ${blocks.length + 1}`, start, goal: block.goal, focus: block.focus }
     const shift = nW * 7
-    const copies: Session[] = items
-      .filter((it) => it.state !== 'extra')
-      .map((it) => {
-        const s = it.s
-        const w = Math.floor((Date.parse(s.date) - Date.parse(block.start)) / 864e5 / 7)
-        const deload = w === (block.deloadWeek ?? 3)
-        const c: Session = {
-          id: newId() + Math.random().toString(36).slice(2, 5),
-          date: addDays(s.date, shift),
-          time: s.time,
-          section: s.section,
-          type: s.type,
-          status: 'planned',
-          title: s.title,
-          durationMin: s.durationMin,
-          intensity: s.intensity,
-          notes: s.notes,
-          planId: nb.id,
-          planName: nb.name,
-          source: 'app',
-          board: s.board,
-          exercises: s.exercises?.map((x) => ({ ...x, done: undefined })),
-          campus: s.campus?.routine ? { entries: [], routine: s.campus.routine } : undefined,
-          finger: s.finger
-            ? { blocks: s.finger.blocks.map((b) => (b.mode === 'hang' && !deload && b.addedKg !== undefined ? { ...b, addedKg: b.addedKg + 2.5 } : { ...b })) }
-            : undefined,
-        }
-        return JSON.parse(JSON.stringify(c)) as Session
-      })
-    if (!confirm(`Neuen Block ab ${shortDate(start)} anlegen und ${copies.length} geplante Einheiten übernehmen? Hangboard-Zusatzgewicht +2.5 kg (ausser Deload).`)) return
+    const latest = latestLoads(buildUp)
+    const copies: Session[] = plannedBlock.map((s) => {
+      const deload = isDeload(s)
+      const c: Session = {
+        id: newId() + Math.random().toString(36).slice(2, 5),
+        date: addDays(s.date, shift),
+        time: s.status === 'done' ? undefined : s.time, // bei Erledigtem steht hier die echte Startzeit
+        section: s.section,
+        type: s.type,
+        status: 'planned',
+        title: s.title,
+        durationMin: s.durationMin,
+        intensity: s.intensity,
+        notes: s.notes,
+        planId: nb.id,
+        planName: nb.name,
+        source: 'app',
+        board: s.board,
+        exercises: s.exercises?.map((x) => ({ ...x, done: undefined })),
+        campus: s.campus?.routine ? { entries: [], routine: s.campus.routine, routineId: s.campus.routineId } : undefined,
+        finger: s.finger
+          ? {
+              tool: s.finger.tool,
+              warmup: s.finger.warmup,
+              // Erledigte Blöcke enthalten ausgerechnete kg: mit Prozent rechnet der Start sie neu
+              blocks: s.finger.blocks.map((b) => {
+                const c = capLoad(b, latest)
+                const n = deload ? { ...c } : applyStep(c, steps)
+                return n.pct && n.pctOf ? { ...n, kgL: undefined, kgR: undefined, balanced: undefined } : n
+              }),
+            }
+          : undefined,
+      }
+      return JSON.parse(JSON.stringify(c)) as Session
+    })
     setBusy('Lege Block an …')
     try {
       await saveConfig({ ...config, planBlocks: [...blocks, nb] })
       if (copies.length) await saveMany(copies, `Plan: ${nb.name}`)
+      setPreview(false)
       setSel(blocks.length)
       setWSel(0)
     } finally {
@@ -257,8 +248,8 @@ export function PlanView({ edit }: { edit?: string }) {
             {curWeek >= 0 ? `Woche ${curWeek + 1}` : 'Woche'}: <b>{h(weeks[Math.max(curWeek, 0)].done)} / {h(weeks[Math.max(curWeek, 0)].plan)} h</b>
           </span>
           {load.ratio !== null && (
-            <span title="Akut-chronisch-Verhältnis (7 vs. 28 Tage), 0.8–1.3 ideal">
-              Belastung <b style={{ color: load.ratio > 1.5 ? '#ef4444' : load.ratio > 1.3 ? '#f59e0b' : '#22c55e' }}>{load.ratio.toFixed(2)}</b>
+            <span title="Letzte 7 Tage im Vergleich zum Wochenschnitt der letzten 4 Wochen">
+              7 Tage: <b>{Math.abs(Math.round((load.ratio - 1) * 100))} % {load.ratio >= 1 ? 'über' : 'unter'} Schnitt</b>
             </span>
           )}
         </div>
@@ -336,32 +327,66 @@ export function PlanView({ edit }: { edit?: string }) {
         </span>
       </div>
       {block.weekNotes?.[week] && <p className="muted small">{block.weekNotes[week]}</p>}
-      {shownDays.map((d, di) => {
+      {past.length > 0 && (
+        <button className="plan-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+          {showPast ? '▾' : '▸'} {past.length === 1 ? 'Gestern' : 'Bisher diese Woche'}: {pastItems.filter((x) => x.done).length} erledigt
+          {pastItems.some((x) => x.state === 'missed') ? `, ${pastItems.filter((x) => x.state === 'missed').length} offen geblieben` : ''}
+        </button>
+      )}
+      {(showPast ? shownDays : shownDays.filter((d) => !past.includes(d))).map((d) => {
         const its = cw.its.filter((it) => it.s.date === d)
         return (
           <div key={d} className={`plan-day ${d === t ? 'today' : ''}`}>
             <span className="plan-d">
-              {WEEKDAYS[di]}
+              {WEEKDAYS[shownDays.indexOf(d)]}
               <small>{shortDate(d)}</small>
             </span>
             <div className="plan-ses">
               {its.map((it) => {
                 const s = it.done && it.state === 'extra' ? it.done : it.s
-                const det = sessionDetails(it.state === 'done' && it.done ? { ...it.s, ...pickActual(it.done) } : s)
+                const actual = it.state === 'done' && it.done ? { ...it.s, ...pickActual(it.done) } : s
+                const det = sessionDetails(actual, { noMeta: true })
+                const isOpen = openIds.has(s.id)
+                const warn = it.state === 'planned' ? (warnings.get(s.id) ?? []) : []
+                const toggle = () =>
+                  setOpenIds((o) => {
+                    const n = new Set(o)
+                    if (!n.delete(s.id)) n.add(s.id)
+                    return n
+                  })
                 return (
-                  <button key={s.id} className={`plan-s ${it.state}`} style={{ borderColor: sessionColor(s, filter) }} onClick={() => go(`s/${encodeURIComponent((it.done ?? s).id)}`)}>
-                    <span className="plan-s-t">
-                      <b>
-                        {typeInfo(s.type).icon} {s.title}
-                      </b>
-                      <span className={`plan-st ${it.state}`}>{{ done: '✓', planned: 'geplant', missed: '✗', extra: 'ungeplant ✓' }[it.state]}</span>
-                    </span>
-                    {det.map((l, i) => (
-                      <span key={i} className="plan-s-d">
-                        {l}
+                  <div key={s.id} className={`plan-s ${it.state}`} style={{ borderColor: sessionColor(s, filter) }}>
+                    <button className="plan-s-main" onClick={() => go(`s/${encodeURIComponent((it.done ?? s).id)}`)}>
+                      <span className="plan-s-t">
+                        <b>
+                          {typeInfo(s.type).icon} {s.title}
+                        </b>
+                        <span className={`plan-st ${it.state}`}>{{ done: '✓', planned: '', missed: '✗', extra: 'ungeplant ✓' }[it.state]}</span>
                       </span>
-                    ))}
-                  </button>
+                      <span className="plan-s-d">
+                        {[s.time, fmtDuration(actual.durationMin), s.intensity && INTENSITY_LABEL[s.intensity].toLowerCase(), actual.rpe && `RPE ${actual.rpe}`].filter(Boolean).join(' · ') || typeInfo(s.type).label}
+                      </span>
+                    </button>
+                    {(det.length > 0 || warn.length > 0) && (
+                      <button className={`plan-more ${warn.length ? 'warn' : ''}`} aria-expanded={isOpen} aria-label={`Details zu ${s.title}`} onClick={toggle}>
+                        {warn.length ? '⚠' : ''} {isOpen ? '▴' : '▾'}
+                      </button>
+                    )}
+                    {isOpen && (
+                      <div className="plan-s-more">
+                        {warn.map((w) => (
+                          <span key={w} className="today-warn">
+                            ⚠ {w}
+                          </span>
+                        ))}
+                        {det.map((l, i) => (
+                          <span key={i} className="plan-s-d">
+                            {l}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )
               })}
               <button className="plan-add" onClick={() => go(`neu?date=${d}&plan=${block.id}`)} aria-label={`Einheit am ${dayLabel(d)} planen`}>
@@ -407,11 +432,53 @@ export function PlanView({ edit }: { edit?: string }) {
         <button className="btn" onClick={() => go('planung/neu')}>
           + Neuer Block
         </button>
-        <button className="btn" disabled={!!busy} onClick={nextBlock}>
+        <button className="btn" disabled={!!busy} onClick={() => setPreview(!preview)}>
           Nächsten Block vorbereiten
         </button>
       </div>
+      {preview && <NextBlock count={plannedBlock.length} planned={buildUp} all={sessions} start={addDays(block.start, nW * 7)} busy={!!busy} onCancel={() => setPreview(false)} onCreate={nextBlock} />}
       {busy && <p className="muted small">{busy}</p>}
+    </div>
+  )
+}
+
+/** Vorschau: welche Übung im nächsten Block schwerer, gleich oder leichter wird. Jede Zeile lässt sich ändern. */
+function NextBlock({ count, planned, all, start, busy, onCancel, onCreate }: { count: number; planned: Session[]; all: Session[]; start: string; busy: boolean; onCancel: () => void; onCreate: (steps: Map<string, number>) => void }) {
+  const list = useMemo(() => progression(planned, all), [planned, all])
+  const [off, setOff] = useState<Set<string>>(new Set())
+  const change = (k: string) =>
+    setOff((o) => {
+      const n = new Set(o)
+      if (!n.delete(k)) n.add(k)
+      return n
+    })
+  return (
+    <div className="card next-block">
+      <b>
+        Neuer Block ab {shortDate(start)} mit {count} Einheiten
+      </b>
+      {list.length > 0 && <span className="sub">Lasten für die Aufbauwochen. Im Deload bleibt alles, wie es war.</span>}
+      {list.map((x) => {
+        const active = x.factor !== 1 && !off.has(x.key)
+        return (
+          <label key={x.key} className="step">
+            <input type="checkbox" checked={active} disabled={x.factor === 1} onChange={() => change(x.key)} />
+            <span>
+              <b>{x.name}</b>
+              <span className="sub">{x.why}</span>
+            </span>
+            <span className="step-v">{active ? `${x.from} → ${x.to}` : `${x.from} bleibt`}</span>
+          </label>
+        )
+      })}
+      <div className="actions">
+        <button className="btn primary" disabled={busy} onClick={() => onCreate(new Map(list.filter((x) => x.factor !== 1 && !off.has(x.key)).map((x) => [x.key, x.factor])))}>
+          Block anlegen
+        </button>
+        <button className="btn" onClick={onCancel}>
+          Abbrechen
+        </button>
+      </div>
     </div>
   )
 }
@@ -515,8 +582,9 @@ const longDate = (iso: string) => {
 
 /** Langzeitziele: eintragen, Eintragsdatum sehen, als erreicht markieren. */
 function GoalsCard({ filter }: { filter: Filter }) {
-  const { config, saveConfig } = useStore()
+  const { config, saveConfig, sessions, ensureRange } = useStore()
   const goals = config.goals ?? []
+  const [kg, setKg] = useState<Record<string, string>>({})
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [area, setArea] = useState<Goal['area'] | ''>(filter === 'all' ? '' : filter)
@@ -526,7 +594,7 @@ function GoalsCard({ filter }: { filter: Filter }) {
   // eingeklappt merken (Standard: eingeklappt)
   const [expanded, setExpandedRaw] = useState(() => localStorage.getItem('ta-goals-open') === '1')
   const setExpanded = (v: boolean) => {
-    localStorage.setItem('ta-goals-open', v ? '1' : '0')
+    safeSet('ta-goals-open', v ? '1' : '0')
     setExpandedRaw(v)
   }
   const shown = goals.filter((g) => filter === 'all' || !g.area || g.area === filter)
@@ -555,6 +623,44 @@ function GoalsCard({ filter }: { filter: Filter }) {
   const toggle = (g: Goal) => persist(goals.map((x) => (x.id === g.id ? (x.achieved ? { ...x, achieved: undefined } : { ...x, achieved: today() }) : x)))
   const del = (g: Goal) => confirm(`Ziel „${g.text}“ löschen?`) && persist(goals.filter((x) => x.id !== g.id))
 
+  // Für den Stand zählt das letzte Jahr
+  useEffect(() => {
+    if (expanded) ensureRange(addDays(today(), -365), today())
+  }, [expanded, ensureRange])
+  const progressRow = (g: Goal) => {
+    const st = goalState(g, sessions)
+    if (!st) return null
+    const pull = metricOf(g)?.kind === 'pullup'
+    return (
+      <span className="goal-now">
+        {st.pct !== undefined && (
+          <span className="goal-bar">
+            <i style={{ width: `${st.pct}%` }} />
+          </span>
+        )}
+        <span>
+          Stand: <b>{st.now}</b>, Ziel {st.goal}
+          {st.note && ` (${st.note})`}
+        </span>
+        {pull && (
+          <span className="goal-log">
+            <input type="number" inputMode="decimal" min={0} step="0.5" placeholder="kg Entlastung" aria-label="Entlastung in kg" value={kg[g.id] ?? ''} onChange={(e) => setKg({ ...kg, [g.id]: e.target.value })} />
+            <button
+              className="btn small"
+              disabled={busy || !kg[g.id]}
+              onClick={async () => {
+                await persist(goals.map((x) => (x.id === g.id ? { ...x, log: [...(x.log ?? []).filter((l) => l.date !== today()), { date: today(), kg: Number(kg[g.id]) }] } : x)))
+                setKg({ ...kg, [g.id]: '' })
+              }}
+            >
+              Eintragen
+            </button>
+          </span>
+        )}
+      </span>
+    )
+  }
+
   const row = (g: Goal) => (
     <div key={g.id} className={`goal ${g.achieved ? 'achieved' : ''}`}>
       <button className="goal-check" disabled={busy} onClick={() => toggle(g)} aria-label={g.achieved ? 'Wieder offen' : 'Als erreicht markieren'}>
@@ -567,6 +673,7 @@ function GoalsCard({ filter }: { filter: Filter }) {
           {g.target && ` · Ziel bis ${longDate(g.target)}`}
           {g.achieved && ` · erreicht ${longDate(g.achieved)}`}
         </span>
+        {!g.achieved && progressRow(g)}
       </div>
       <button className="icon goal-del" disabled={busy} onClick={() => del(g)} aria-label="Ziel löschen">
         ✕
@@ -614,14 +721,14 @@ function GoalsCard({ filter }: { filter: Filter }) {
             </select>
             <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Zieldatum (optional)" />
           </div>
-          <span className="muted small">Das Eintragsdatum wird automatisch gespeichert.</span>
+          <span className="muted small">Nennt der Text ein Mass (7b am Board, 200 km Rad, 10 km laufen), zeigt die App den Stand dazu.</span>
           <button className="btn primary" disabled={busy || !text.trim()} onClick={add}>
             Ziel speichern
           </button>
         </div>
       )}
       {active.length === 0 && !open && <p className="muted small">Noch keine Langzeitziele. Trag ein, worauf du hintrainierst.</p>}
-      {active.map(row)}
+      {[...active].sort((a, b) => (a.target ?? '9').localeCompare(b.target ?? '9')).map(row)}
       {done.length > 0 && (
         <button className="goal-toggle" onClick={() => setShowDone(!showDone)}>
           {showDone ? '▾' : '▸'} Erreicht ({done.length})

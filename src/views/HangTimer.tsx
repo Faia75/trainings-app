@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fmtDuration } from '../lib/dates'
+import { clockOf, fmtDuration, toISO } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { WorkoutProgress } from '../components/WorkoutProgress'
-import type { FingerBlock, Session } from '../lib/types'
+import { PainInput, painOrNone } from '../components/PainInput'
+import { Rating } from '../components/Rating'
+import type { FingerBlock, Pain, Session } from '../lib/types'
 import { resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
 import { blockSummary } from './SessionDetail'
-import { HANG_DRAFT, SKIP_LEAD_SEC, SOON_SEC, SWITCH, buildSteps, loadFor } from './FingerTrainer'
+import { HANG_DRAFT } from './FingerTrainer'
+import { SKIP_LEAD_SEC, SOON_SEC, SWITCH, buildSteps, loadFor } from '../lib/fingerSteps'
 import { readTimer, resumeState, writeTimer, type LiveTimer } from '../lib/live'
 import { useLandscape } from '../lib/landscape'
 
@@ -21,7 +24,6 @@ const PHASE = {
   long: { label: 'Satzpause', bg: '#6d28d9' },
   switch: { label: 'Hand wechseln', bg: '#0e7490' },
 }
-const QUALITY = ['Abgebrochen / sehr unsauber', 'Unsauber', 'Okay', 'Sauber', 'Perfekt']
 /** Restzeit des Trainings als m:ss */
 const fmtClock = (sec: number) => {
   const t = Math.max(0, Math.ceil(sec))
@@ -363,6 +365,7 @@ function Finish({
   const total = buildSteps(blocks).filter((s) => s.kind === 'work').length
   const [quality, setQuality] = useState(4)
   const [rpe, setRpe] = useState(8)
+  const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -374,9 +377,12 @@ function Finish({
     const next: Session = {
       ...session,
       status: 'done',
+      ...(isDraft ? {} : { date: startedAt ? toISO(new Date(startedAt)) : session.date }),
+      time: session.time ?? clockOf(startedAt),
       durationMin: min,
       rpe,
       quality,
+      ...painOrNone(pain),
       finger: { ...session.finger, blocks, progress: { done: doneReps, total } },
     }
     if (notes) next.notes = [session.notes, notes].filter(Boolean).join('\n')
@@ -413,23 +419,8 @@ function Finish({
           <span>Blöcke</span>
         </div>
       </div>
-      <div className="trk-label">Wie sauber war die Ausführung?</div>
-      <div className="quality">
-        {QUALITY.map((q, i) => (
-          <button key={q} className={quality === i + 1 ? 'on' : ''} onClick={() => setQuality(i + 1)}>
-            <b>{'★'.repeat(i + 1)}</b>
-            <span>{q}</span>
-          </button>
-        ))}
-      </div>
-      <div className="trk-label">Wie hart war's? (RPE)</div>
-      <div className="trk-rpe">
-        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
+      <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
       <label>
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />

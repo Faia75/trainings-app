@@ -5,11 +5,11 @@ import { SessionCard } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
-import { acwr, enduranceIntensity } from '../lib/stats'
+import { acwr, hrLimits, zoneMinutes } from '../lib/stats'
 import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, currentLabel, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
 import type { EnduranceType, Session } from '../lib/types'
-import { LoadCard } from './ClimbingView'
+import { LoadCard } from '../components/LoadCard'
 import { SectionNav } from '../components/SectionNav'
 import { CategoryToggles, useHidden } from '../lib/hidden'
 
@@ -31,11 +31,12 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
 
   const rr = recentRange(period)
   const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
-  const minBy = (i: string | undefined) =>
-    recent.filter((s) => (enduranceIntensity(s, config) ?? 'unknown') === i).reduce((a, s) => a + (s.durationMin ?? 0), 0)
-  const easy = minBy('easy')
-  const hard = minBy('hard') + minBy('moderate')
-  const unknown = minBy('unknown')
+  const zones = recent.map((s) => zoneMinutes(s, config))
+  const zoneSum = (k: 'easy' | 'moderate' | 'hard' | 'unknown') => zones.reduce((a, z) => a + z[k], 0)
+  const total = zoneSum('easy') + zoneSum('moderate') + zoneSum('hard')
+  const lapShare = total ? zones.filter((z) => z.from === 'laps').reduce((a, z) => a + z.easy + z.moderate + z.hard, 0) / total : 0
+  const foot = hrLimits('run', config)
+  const ride = hrLimits('ride', config)
 
   const pr = planRange(period)
   const week = all.filter((s) => s.date >= pr.from && s.date <= pr.to)
@@ -47,6 +48,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
       <SectionNav section="endurance" tab={sport === 'all' ? 'alle' : sport} sports={used} />
 
       <PeriodSwitch value={period} onChange={setPeriod} />
+      <div className="cols">
       <section>
         <h3>Stunden {perLabel(period)}</h3>
         <StackedBars
@@ -67,14 +69,22 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
           <span className="label">Intensität ({recentLabel(period)})</span>
           <SplitBar
             parts={[
-              { label: 'Locker', value: easy, color: '#22c55e' },
-              { label: 'Hart', value: hard, color: '#ef4444' },
-              { label: 'Unbekannt', value: unknown, color: '#64748b' },
+              { label: 'Locker', value: zoneSum('easy'), color: '#22c55e' },
+              { label: 'Mittel', value: zoneSum('moderate'), color: '#eab308' },
+              { label: 'Hart', value: zoneSum('hard'), color: '#ef4444' },
+              { label: 'Unbekannt', value: zoneSum('unknown'), color: '#64748b' },
             ]}
           />
-          <span className="sub muted">Locker = Ø Puls ≤ {config.hrEasyMax}, ohne Puls geschätzt über Strava Relative Effort. Ziel für Grundlage: ~80 % locker.</span>
+          <span className="sub">
+            Minuten nach Puls: {sport !== 'ride' && `zu Fuss und Ski locker bis ${foot.easy}, hart ab ${foot.hard}`}
+            {sport === 'all' && '; '}
+            {(sport === 'ride' || sport === 'all') && `Velo locker bis ${ride.easy}, hart ab ${ride.hard}`}. {Math.round(lapShare * 100)} % der Zeit aus Runden gerechnet, sonst aus dem Durchschnittspuls.
+          </span>
+          <button className="btn small" onClick={() => go('einstellungen/ausdauer')}>
+            Pulsgrenzen anpassen ›
+          </button>
         </div>
-        <LoadCard title="Belastung Ausdauer" v={acwr(section, today(), () => true)} hint={sport === 'all' && hidden.size ? 'alle Sportarten' : undefined} />
+        <LoadCard title="Belastung Ausdauer" v={acwr(section, today(), () => true, config)} hint="alle Ausdauersportarten" />
       </section>
 
       <section>
@@ -133,6 +143,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
           <p className="muted">Noch keine Aktivitäten. Sobald der Strava-Sync eingerichtet ist, erscheinen sie hier automatisch.</p>
         )}
       </section>
+      </div>
     </div>
   )
 }

@@ -1,32 +1,62 @@
-# React + TypeScript + Vite
+# Trainings-App
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Persönliche Web-App zum Planen, Aufzeichnen und Auswerten von Klettern, Ausdauer und Physio. Optimiert für iPhone (hoch) und iPad (quer), läuft auch ohne Netz.
 
-Currently, two official plugins are available:
+Vite, React, TypeScript, Hash-Router. Kein eigener Server: Die App liegt auf GitHub Pages, die Trainingsdaten liegen als JSON in einem privaten Repo.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Entwickeln
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run dev      # lokal starten
+npm test         # Rechenregeln (Vitest)
+npm run build    # Typprüfung + Build nach dist/
+npm run e2e      # Bedienung im Browser (Playwright, braucht vorher den Build)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Ohne Zugangsdaten arbeitet die App nur mit dem Speicher im Gerät. Für den Trainer ohne Tindeq gibt es ein Demo-Gerät: `localStorage.setItem('ta-demo-force', '1')`.
+
+Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ein Push auf `main` veröffentlicht die App. Weil ein Service Worker sie zwischenspeichert, erscheint ein Update erst nach einem Neustart der App.
+
+**Dieses Repo ist öffentlich.** Keine echten Trainingsdaten, Tokens oder Gesundheitsangaben einchecken, auch nicht in Tests. Die Tests arbeiten mit erfundenen Daten.
+
+## Aufbau
+
+| Ort | Inhalt |
+| --- | --- |
+| `src/App.tsx` | Navigation: Heute, Kalender, Aufzeichnen, Planung, Auswertung |
+| `src/views/` | Eine Datei pro Ansicht bzw. Trainer |
+| `src/components/` | Diagramme, Eingaben, Übungsskizzen |
+| `src/lib/store.tsx` | Laden, Speichern, Abgleich |
+| `src/lib/` | Rechenregeln ohne Oberfläche, getestet in `tests/` |
+
+## Daten
+
+| Datei im Daten-Repo | Inhalt |
+| --- | --- |
+| `sessions/YYYY-MM.json` | Geplante und erledigte Einheiten |
+| `strava/YYYY-MM.json` | Importierte Aktivitäten |
+| `curves/<id>.json` | Kraftkurven einer Einheit, erst beim Öffnen geladen |
+| `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
+| `config.json` | Einstellungen, Routinen, Blöcke, Ziele, Projekte |
+
+Die Typen stehen in `src/lib/types.ts`.
+
+### Speichern und Abgleich
+
+1. Jede Änderung kommt zuerst in eine Warteschlange auf dem Gerät (IndexedDB) und gilt dort sofort als gespeichert.
+2. Danach lädt die App sie im Hintergrund hoch. Ohne Netz oder mit abgelaufenem Token bleibt sie in der Warteschlange.
+3. Hat ein anderes Gerät die Datei inzwischen geändert, wird sie neu gelesen und die eigene Änderung darauf angewendet. Einstellungen werden Feld für Feld zusammengeführt (`merge.ts`).
+4. Kommt die App nach mehr als fünf Minuten in den Vordergrund, holt sie neue Daten, ausser ein Training läuft.
+
+## Trainingsregeln
+
+| Regel | Ort |
+| --- | --- |
+| Vorschläge auf „Heute“ aus Schmerz, Schlaf und Müdigkeit | `readiness.ts` |
+| Warnungen bei zu wenig Pause zwischen harten Einheiten | `recovery.ts` |
+| Steigerung der Fingerlasten im nächsten Block | `progression.ts` |
+| Belastung (Minuten × Anstrengung × Dichte), 7 gegen 28 Tage, Pulszonen | `stats.ts` |
+| Fortschritt der Ziele und Projekte | `goals.ts` |
+
+Die Vorschläge sind einfache, feste Regeln und kein Ersatz für eine medizinische Abklärung.

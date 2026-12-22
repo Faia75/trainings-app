@@ -854,3 +854,77 @@ nav button { padding: 4px 8px; position: relative; }
 .sketch .sk-ring { fill: none; stroke: #3b82f6; stroke-width: 4.5; }
 .sketch .sk-wire { fill: none; stroke: #cbd5e1; stroke-width: 1.6; stroke-linecap: round; }
 .sketch .sk-wire.thin { stroke-width: 1.1; opacity: .8; }
+
+/* ---------- Navigation, Kopfzeile, Kalenderzeile ---------- */
+nav button { flex: 1; min-width: 0; font-size: .68rem; padding: 4px 2px; }
+.stand { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+header .status { gap: 4px; }
+header .pill { white-space: nowrap; }
+.cal-head { justify-content: flex-start; gap: 2px; }
+.cal-head h2 { font-size: 1rem; white-space: nowrap; }
+.cal-head .icon { padding: 4px 7px; }
+.cal-tools { margin-left: auto; display: flex; gap: 5px; }
+.cal-tools select, .cal-tool { height: 36px; background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 0 9px; font-size: .82rem; width: auto; }
+.cal-tools select { appearance: none; -webkit-appearance: none; font-size: 16px; font-size: max(.82rem, 13px); padding-right: 20px; background: var(--card2) no-repeat right 7px center / 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%238b93a5'/%3E%3C/svg%3E"); }
+.cal-tool.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.cal-filter { padding: 10px; }
+.error.banner { display: block; text-align: left; border: 0; width: calc(100% - 28px); }
+
+/* ---------- Heute ---------- */
+.heute > h2 { margin-bottom: 10px; }
+.day-check .seg { margin: 4px 0 8px; }
+label.check { display: flex; align-items: center; gap: 8px; font-size: .88rem; padding: 6px 0; }
+label.check input { width: 20px; height: 20px; flex: none; }
+.check-sum { display: flex; gap: 10px; align-items: baseline; font-size: .88rem; }
+.check-sum span:nth-child(2) { flex: 1; }
+.pain { margin: 8px 0; }
+.pain .trk-label span { text-transform: none; letter-spacing: 0; opacity: .8; }
+.pain ~ .pain .trk-label span { display: none; }
+.pain .trk-rpe { gap: 3px; margin-top: 4px; }
+.trk-rpe button { min-width: 0; padding-inline: 0; }
+.trk-rpe button.on.ok { background: var(--ok); }
+.trk-rpe button.on.mid { background: var(--warn); }
+.trk-rpe button.on.bad { background: var(--bad); color: #fff; }
+.today-card { border-left: 4px solid; display: flex; flex-direction: column; gap: 6px; }
+.today-open { background: none; border: 0; text-align: left; padding: 0; }
+.today-adj { margin: 0; font-size: .82rem; color: #93c5fd; }
+.today-warn { margin: 0; font-size: .82rem; color: #fcd34d; }
+.today-start { width: 100%; }
+.advice { background: #3b2a06; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; font-size: .88rem; }
+.advice.stop { background: #450a0a; }
+.advice span { color: #e5d5b5; font-size: .82rem; }
+.advice .actions { margin: 7px 0 0; gap: 6px; }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.load .load-miss { color: var(--muted); margin-top: 4px; }
+.project { display: flex; justify-content: space-between; align-items: center; }
+.sub.ok { color: var(--ok); }
+
+/* ---------- Planung kompakt ---------- */
+.plan-s { display: grid; grid-template-columns: 1fr auto; padding: 0; gap: 0; }
+.plan-s-main { background: none; border: 0; text-align: left; padding: 6px 8px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.plan-more { background: none; border: 0; min-width: 40px; padding: 0 8px; color: var(--muted); }
+.plan-more.warn { color: #fcd34d; }
+.plan-s-more { grid-column: 1 / -1; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 3px; }
+.plan-past { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; color: var(--muted); font-size: .85rem; }
+.next-block .step { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: .85rem; }
+.next-block .step:first-of-type { margin-top: 8px; }
+.next-block .step input { width: 20px; height: 20px; flex: none; }
+.next-block .step > span:nth-child(2) { flex: 1; min-width: 0; }
+.next-block .step-v { text-align: right; font-variant-numeric: tabular-nums; }
+.goal-now { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; margin-top: 4px; }
+.goal-bar { height: 5px; border-radius: 3px; background: var(--card2); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; background: var(--ok); }
+.goal-log { display: flex; gap: 6px; }
+.goal-log input { padding: 5px 8px; }
+
+.chart .axis.on { fill: var(--text); font-weight: 600; }
+
+/* ---------- iPad quer: zwei Spalten ---------- */
+@media (min-width: 900px) {
+  .app { max-width: 1180px; }
+  .cols { columns: 2; column-gap: 24px; }
+  .cols > * { break-inside: avoid; }
+  .cols > section:first-child > h3:first-child { margin-top: 6px; }
+  .cols .grid2 { display: block; }
+  .chart > svg { max-height: 270px; }
+}

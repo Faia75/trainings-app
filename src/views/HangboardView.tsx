@@ -1,3 +1,4 @@
+import { safeSet } from '../lib/idb'
 import { useState } from 'react'
 import { fmtDuration, today } from '../lib/dates'
 import { go } from '../lib/router'
@@ -5,7 +6,8 @@ import { newId, useStore } from '../lib/store'
 import { CRIMP_TEMPLATES, HANG_TEMPLATES } from '../lib/templates'
 import type { FingerBlock, HangRoutine, Session } from '../lib/types'
 import { FingerEditor } from './SessionEditor'
-import { HANG_DRAFT, buildSteps } from './FingerTrainer'
+import { HANG_DRAFT } from './FingerTrainer'
+import { buildSteps } from '../lib/fingerSteps'
 
 // Hangboard und Crimpblock: Routinen auswählen, speichern, bearbeiten und mit Timer (oder Tindeq) durchgehen.
 
@@ -44,7 +46,7 @@ export function startHangSession(name: string, blocks: FingerBlock[], tool: Tool
     source: 'app',
     finger: { tool: TOOL[tool].tool, blocks: blocks.map((b) => ({ ...b })) },
   }
-  localStorage.setItem(HANG_DRAFT, JSON.stringify(s))
+  safeSet(HANG_DRAFT, JSON.stringify(s))
   // Mit Tindeq: Trainer mit Live-Kraftkurve, sonst Vollbild-Timer
   go(`${blocks.some((b) => b.mode === 'pull') ? 'train' : 'hangtimer'}/${s.id}`)
 }

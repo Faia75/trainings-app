@@ -2,6 +2,10 @@ import { useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
+import { downloadBackup } from '../lib/backup'
+import { kvDel } from '../lib/idb'
+import { DEFAULT_LIMITS, limitsOf } from '../lib/readiness'
+import { hrLimits } from '../lib/stats'
 import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
@@ -9,7 +13,7 @@ import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
 import { DeviceSettings } from './DeviceSettings'
 import { balances, refKey, refName, refVals } from '../lib/fingerProfile'
-import type { FingerRef } from '../lib/types'
+import type { FingerRef, ReadinessLimits } from '../lib/types'
 import type { Group, Session, SessionType } from '../lib/types'
 import { CLIMB_TYPES, DEFAULT_COLORS, DEFAULT_GROUP_COLORS, ENDURANCE_TYPES, GROUPS, HEALTH_TYPES, groupColor, typeInfo } from '../lib/categories'
 
@@ -81,7 +85,8 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         value: ({ config }) => `${gymsOf(config).length}`,
         view: () => <GymSettings />,
       },
-      { key: 'ausdauer', label: 'Ausdauer', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Puls locker bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+      { key: 'ausdauer', label: 'Pulsgrenzen Ausdauer', icon: '❤️', bg: '#dc2626', value: ({ config }) => `locker bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+      { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
     ],
   },
   {
@@ -146,7 +151,7 @@ function StorageSettings() {
       const s = { owner: owner.trim(), repo: repo.trim(), token: token.trim() }
       await new GithubBackend(s).check()
       saveGithubSettings(s)
-      localStorage.removeItem('ta-cache-v1')
+      await Promise.all(['ta-cache-v1', 'ta-config-v1'].map(kvDel))
       location.reload()
     } catch (e) {
       setMsg('Fehler: ' + (e as Error).message)
@@ -196,18 +201,79 @@ function StorageSettings() {
 
 function EnduranceSettings() {
   const { config, saveConfig } = useStore()
-  const [hr, setHr] = useState(config.hrEasyMax)
+  const foot = hrLimits('run', config)
+  const ride = hrLimits('ride', config)
+  const [v, setV] = useState({ fe: foot.easy, fh: foot.hard, re: ride.easy, rh: ride.hard })
+  const [msg, setMsg] = useState('')
+  const ok = v.fe > 80 && v.fh > v.fe && v.re > 80 && v.rh > v.re
+  const field = (k: keyof typeof v, label: string) => (
+    <label>
+      {label}
+      <input type="number" inputMode="numeric" value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} />
+    </label>
+  )
+  return (
+    <section>
+      <p className="muted">
+        Locker heisst: ganze Sätze sprechen geht problemlos. Hart heisst: ab der Schwelle, die du etwa eine Stunde am Limit halten kannst. Dazwischen liegt mittel.
+      </p>
+      <div className="card">
+        <b>Laufen, Langlauf, Skitour, Berg</b>
+        <div className="row">
+          {field('fe', 'locker bis')}
+          {field('fh', 'hart ab')}
+        </div>
+      </div>
+      <div className="card">
+        <b>Velo</b>
+        <div className="row">
+          {field('re', 'locker bis')}
+          {field('rh', 'hart ab')}
+        </div>
+      </div>
+      {!config.hrZones && <p className="hint">Alles ausser „locker bis“ zu Fuss ist geschätzt. Trag deine Werte ein, wenn du sie aus einem Test kennst.</p>}
+      <button
+        className="btn small"
+        disabled={!ok}
+        onClick={() => saveConfig({ ...config, hrEasyMax: v.fe, hrZones: { foot: { easy: v.fe, hard: v.fh }, ride: { easy: v.re, hard: v.rh } } }).then(() => setMsg('Gespeichert.'))}
+      >
+        Speichern
+      </button>
+      {!ok && <p className="hint">„hart ab“ muss über „locker bis“ liegen.</p>}
+      {msg && <p className="hint">{msg}</p>}
+    </section>
+  )
+}
+
+const LIMIT_TEXT: Record<keyof ReadinessLimits, string> = {
+  fingerEasy: 'Finger: Max wird leicht ab',
+  fingerStop: 'Finger: kein Fingertraining ab',
+  kneeNoRun: 'Knie: nicht laufen ab',
+  kneeStop: 'Knie: Beine pausieren ab',
+}
+
+function ReadinessSettings() {
+  const { config, saveConfig } = useStore()
+  const [v, setV] = useState(() => limitsOf(config))
   const [msg, setMsg] = useState('')
   return (
     <section>
-      <label>
-        Puls-Grenze locker (Ø Puls bis …)
-        <input type="number" inputMode="numeric" value={hr} onChange={(e) => setHr(Number(e.target.value))} />
-      </label>
-      <p className="hint">Einheiten mit tieferem Durchschnittspuls zählen in den Auswertungen als locker.</p>
-      <button className="btn small" onClick={() => saveConfig({ ...config, hrEasyMax: hr }).then(() => setMsg('Gespeichert.'))}>
-        Speichern
-      </button>
+      <p className="muted">Ab diesen Schmerzwerten (0 bis 10) schlägt die Seite „Heute“ etwas anderes vor. Entscheiden tust immer du.</p>
+      {(Object.keys(LIMIT_TEXT) as (keyof ReadinessLimits)[]).map((k) => (
+        <label key={k}>
+          {LIMIT_TEXT[k]}
+          <input type="number" inputMode="numeric" min={1} max={10} value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} />
+        </label>
+      ))}
+      <p className="hint">Das sind Startwerte. Gleiche die Knie-Grenzen mit deiner Physio ab.</p>
+      <div className="actions">
+        <button className="btn small" onClick={() => saveConfig({ ...config, readiness: v }).then(() => setMsg('Gespeichert.'))}>
+          Speichern
+        </button>
+        <button className="btn small" onClick={() => setV(DEFAULT_LIMITS)}>
+          Startwerte
+        </button>
+      </div>
       {msg && <p className="hint">{msg}</p>}
     </section>
   )
@@ -226,21 +292,15 @@ function TindeqSettings() {
 }
 
 function BackupSettings() {
-  const { sessions, save } = useStore()
+  const { saveMany } = useStore()
   const [importText, setImportText] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(sessions.filter((s) => s.source !== 'strava'), null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `training-export-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-  }
   const importJson = async () => {
     try {
-      const list = JSON.parse(importText) as Session[]
+      const data = JSON.parse(importText) as Session[] | { sessions?: Session[] }
+      const list = Array.isArray(data) ? data : data.sessions
       if (!Array.isArray(list)) throw new Error('Erwartet eine Liste von Einheiten')
-      for (const s of list) await save(s)
+      await saveMany(list, `Import: ${list.length} Einheiten`)
       setMsg(`${list.length} Einheiten importiert.`)
       setImportText('')
     } catch (e) {
@@ -250,12 +310,12 @@ function BackupSettings() {
   return (
     <section>
       <div className="actions">
-        <button className="btn" onClick={exportJson}>
+        <button className="btn" onClick={() => void downloadBackup()}>
           Export (JSON)
         </button>
       </div>
       <label>
-        Import (JSON-Liste von Einheiten einfügen)
+        Import (Inhalt einer Exportdatei einfügen, übernimmt die Einheiten)
         <textarea rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} />
       </label>
       <button className="btn small" onClick={importJson} disabled={!importText.trim()}>
@@ -476,6 +536,13 @@ function FingerProfileSettings() {
             : ''
         })()}
       </p>
+      <label>
+        Körpergewicht (kg), für Fingerkraft in % davon
+        <input type="number" inputMode="decimal" step="0.5" defaultValue={config.bodyKg ?? ''} onBlur={(e) => {
+          const bodyKg = Number(e.target.value) || undefined
+          if (bodyKg !== config.bodyKg) void saveConfig({ ...config, bodyKg })
+        }} />
+      </label>
       {Object.keys(vals).map((k) => {
         const r = (k === 'default' ? p : p.refs?.[k]) ?? {}
         return (
