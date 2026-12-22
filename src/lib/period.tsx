@@ -1,4 +1,5 @@
 // Gemeinsame Zeitraum-Wahl (Woche / Monat / Jahr) für Kalender und Auswertungen.
+import { safeSet } from './idb'
 import { useEffect, useState } from 'react'
 import { addDays, addMonths, monthKey, shortDate, today, weekStart } from './dates'
 import { isDone } from './stats'
@@ -20,7 +21,7 @@ export function usePeriod(): [Period, (p: Period) => void] {
     return () => window.removeEventListener(EVT, on)
   }, [])
   const set = (v: Period) => {
-    localStorage.setItem(KEY, v)
+    safeSet(KEY, v)
     window.dispatchEvent(new Event(EVT))
   }
   return [p, set]

@@ -14,12 +14,14 @@ export function StackedBars({
   series,
   unit = 'h',
   xLabel,
+  yLabel,
   legend = true,
 }: {
   rows: { label: string; values: Record<string, number> }[]
   series: Series[]
   unit?: 'h' | 'n'
   xLabel?: string
+  yLabel?: string
   legend?: boolean
 }) {
   const [sel, setSel] = useState<number | null>(null)
@@ -38,7 +40,7 @@ export function StackedBars({
     <div className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img">
         <text className="axis-title" transform={`translate(9 ${(H - pad.b + pad.t) / 2}) rotate(-90)`} textAnchor="middle">
-          {unit === 'h' ? 'Stunden' : 'Anzahl'}
+          {yLabel ?? (unit === 'h' ? 'Stunden' : 'Anzahl')}
         </text>
         {ticks.map((t) => (
           <g key={t}>
@@ -203,50 +205,69 @@ export function Legend({ series }: { series: Series[] }) {
   )
 }
 
-/** Einfaches Liniendiagramm über Datum (z.B. Maximalkraft-Verlauf). */
-export function LineChart({
-  points,
-  color = 'var(--accent)',
-  unit = 'kg',
-}: {
+export interface LineSeries {
+  key: string
+  label: string
+  color: string
   points: { date: string; value: number }[]
-  color?: string
-  unit?: string
-}) {
-  if (points.length === 0) return <p className="muted">Noch keine Messwerte.</p>
+}
+
+/** Linien über der Zeit (Datum massstäblich), z.B. Maximalkraft links/rechts oder Schmerz. */
+export function DateLines({ series, unit, min, max, digits = 1 }: { series: LineSeries[]; unit: string; min?: number; max?: number; digits?: number }) {
+  const all = series.flatMap((s) => s.points)
+  if (!all.length) return <p className="muted">Noch keine Messwerte.</p>
   const W = 340
-  const H = 140
-  const pad = { l: 30, r: 8, t: 10, b: 20 }
-  const vals = points.map((p) => p.value)
-  const lo = Math.floor(Math.min(...vals) * 0.95)
-  const hi = Math.ceil(Math.max(...vals) * 1.05) || 1
-  const x = (i: number) => pad.l + (points.length === 1 ? 0.5 : i / (points.length - 1)) * (W - pad.l - pad.r)
+  const H = 160
+  const pad = { l: 30, r: 34, t: 10, b: 20 }
+  const vals = all.map((p) => p.value)
+  const lo = min ?? Math.floor(Math.min(...vals) * 0.95)
+  const hi = max ?? (Math.ceil(Math.max(...vals) * 1.05) || 1)
+  const t = (d: string) => Date.parse(d)
+  const t0 = Math.min(...all.map((p) => t(p.date)))
+  const t1 = Math.max(...all.map((p) => t(p.date)))
+  const x = (d: string) => pad.l + (t1 === t0 ? 0.5 : (t(d) - t0) / (t1 - t0)) * (W - pad.l - pad.r)
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo || 1))
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.value)}`).join(' ')
+  const iso = (ms: number) => shortDate(new Date(ms).toISOString().slice(0, 10))
+  const shown = series.filter((s) => s.points.length)
+  // Werte am Linienende beschriften, ohne dass sie sich überdecken
+  const ends = shown.map((s) => ({ s, v: s.points[s.points.length - 1], y: y(s.points[s.points.length - 1].value) })).sort((a, b) => a.y - b.y)
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 10)
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`}>
-        {[lo, (lo + hi) / 2, hi].map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="grid" />
-            <text x={pad.l - 4} y={y(t) + 3} className="axis" textAnchor="end">
-              {Math.round(t)}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={shown.map((s) => `${s.label}: zuletzt ${s.points[s.points.length - 1].value} ${unit}`).join(', ')}>
+        {[lo, (lo + hi) / 2, hi].map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className="grid" />
+            <text x={pad.l - 4} y={y(v) + 3} className="axis" textAnchor="end">
+              {Math.round(v * 10) / 10}
             </text>
           </g>
         ))}
-        <path d={d} fill="none" stroke={color} strokeWidth={2} />
-        {points.map((p, i) => (
-          <circle key={i} cx={x(i)} cy={y(p.value)} r={3} fill={color}>
-            <title>{`${shortDate(p.date)}: ${p.value.toFixed(1)} ${unit}`}</title>
-          </circle>
+        {shown.map((s) => (
+          <g key={s.key}>
+            <path d={s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)},${y(p.value)}`).join(' ')} fill="none" stroke={s.color} strokeWidth={2} />
+            {s.points.map((p, i) => (
+              <circle key={i} cx={x(p.date)} cy={y(p.value)} r={4} fill={s.color} stroke="var(--bg)" strokeWidth={1.5}>
+                <title>{`${s.label}, ${shortDate(p.date)}: ${p.value.toFixed(digits)} ${unit}`}</title>
+              </circle>
+            ))}
+          </g>
         ))}
-        <text x={pad.l} y={H - 6} className="axis">
-          {shortDate(points[0].date)}
+        {ends.map((e) => (
+          <text key={e.s.key} x={x(e.v.date) + 7} y={e.y + 3} className="axis on">
+            {e.v.value.toFixed(digits)}
+          </text>
+        ))}
+        <text x={t1 === t0 ? (W + pad.l - pad.r) / 2 : pad.l} y={H - 6} className="axis" textAnchor={t1 === t0 ? 'middle' : 'start'}>
+          {iso(t0)}
         </text>
-        <text x={W - pad.r} y={H - 6} className="axis" textAnchor="end">
-          {shortDate(points[points.length - 1].date)}
-        </text>
+        {t1 !== t0 && (
+          <text x={W - pad.r} y={H - 6} className="axis" textAnchor="end">
+            {iso(t1)}
+          </text>
+        )}
       </svg>
+      <Legend series={shown} />
     </div>
   )
 }

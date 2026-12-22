@@ -73,3 +73,8 @@ export const fmtDuration = (min?: number) => {
 }
 
 export const fmtSec = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}` : `${Math.round(s)} s`)
+/** Uhrzeit HH:MM eines Zeitpunkts (ms). */
+export const clockOf = (ms: number) => {
+  const d = new Date(ms)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}

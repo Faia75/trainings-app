@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // base './' damit die App auf GitHub Pages unter /trainings-app/ läuft
 export default defineConfig({
   base: './',
+  test: { include: ['tests/**/*.test.ts'] },
   plugins: [
     react(),
     // Service Worker: legt die App beim ersten Öffnen mit Netz im Gerät ab, danach startet sie auch ohne Netz.

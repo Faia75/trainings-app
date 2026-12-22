@@ -2,6 +2,9 @@ import { useEffect, useReducer } from 'react'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
+import { TodayView } from './views/TodayView'
+import { StatsView } from './views/StatsView'
+import { clockOf } from './lib/dates'
 import { CalendarView } from './views/CalendarView'
 import { ClimbingView } from './views/ClimbingView'
 import { EnduranceView } from './views/EnduranceView'
@@ -23,28 +26,35 @@ import { MobilityLog } from './views/MobilityLog'
 import type { SessionType } from './lib/types'
 
 const NAV = [
-  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 'klettern', 'ausdauer', 'mobilitaet', 's', 'neu', 'bearbeiten'] },
-  { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
+  { key: 'heute', label: 'Heute', icon: '☀️', pages: ['heute'] },
+  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
-  { key: 'einstellungen', label: 'Einstellungen', icon: '⚙️', pages: ['einstellungen'] },
+  { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
+  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet'] },
 ]
-const TOP = ['planung', 'kalender', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'einstellungen', 'campus', 'hangboard', 'crimpblock']
+const TOP = ['heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
   const { parts, query } = useRoute()
-  const { loading, error, reload, backend, pending, online, sync } = useStore()
+  const { loading, error, authFailed, loadedAt, reload, backend, pending, online, sync } = useStore()
   const [page, a] = parts
-  const top = (TOP.includes(page) && !(page === 'einstellungen' && a)) || !page
+  const top = TOP.includes(page) || !page
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
 
   useEffect(() => {
-    if (!page) go('kalender')
+    if (!page) go('heute')
   }, [page])
 
   let view
   switch (page) {
+    case 'auswertung':
+      view = <StatsView />
+      break
+    case 'kalender':
+      view = <CalendarView />
+      break
     case 'klettern':
       view = <ClimbingView tab={a} />
       break
@@ -109,7 +119,7 @@ export default function App() {
       view = <FingerTrainer key="free" />
       break
     default:
-      view = <CalendarView />
+      view = <TodayView />
   }
 
   return (
@@ -121,13 +131,20 @@ export default function App() {
           {!online && <span className="pill warn">offline</span>}
           {pending > 0 && (
             <span className="pill warn" onClick={() => void sync()} title="Wird hochgeladen, sobald wieder Netz da ist">
-              ⏳ {pending} nicht synchronisiert
+              ⏳ {pending} offen
             </span>
           )}
+          {loadedAt && !loading && <span className="stand">Stand {clockOf(loadedAt)}</span>}
           {loading && <span className="spinner" />}
-          <button className="icon" onClick={() => reload()} aria-label="Neu laden">⟳</button>
+          <button className="icon" onClick={() => (void sync(), void reload())} aria-label="Neu laden">⟳</button>
+          {page !== 'einstellungen' && <button className="icon" onClick={() => go('einstellungen')} aria-label="Einstellungen">⚙</button>}
         </span>
       </header>
+      {authFailed && (
+        <button className="error banner" onClick={() => go('einstellungen/speicher')}>
+          Dein GitHub-Token ist abgelaufen oder ungültig. Änderungen bleiben auf diesem Gerät gespeichert, bis du ein neues einträgst. <b>Token erneuern ›</b>
+        </button>
+      )}
       {error && <p className="error banner">{error}</p>}
       <main>{view}</main>
       <nav>

@@ -1,4 +1,5 @@
 // Ein-/ausgeblendete Kategorien je Bereich (Kalender und Übersichten teilen sich die Auswahl).
+import { safeSet } from './idb'
 import { useEffect, useState } from 'react'
 
 const KEY = 'ta-cal-hidden'
@@ -25,7 +26,7 @@ export function useHidden(section: string): [Set<string>, (key: string) => void]
     const next = new Set(hidden)
     if (next.has(k)) next.delete(k)
     else next.add(k)
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [section]: [...next] }))
+    safeSet(KEY, JSON.stringify({ ...read(), [section]: [...next] }))
     window.dispatchEvent(new Event(EVT))
   }
   return [hidden, toggle]

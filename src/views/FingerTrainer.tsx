@@ -7,25 +7,18 @@ import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../l
 import { GripSketch } from '../components/GripSketch'
 import { cleanCurve } from '../lib/forceCurve'
 import { blockSummary } from './SessionDetail'
+import { SKIP_LEAD_SEC, SOON_SEC, SWITCH, buildSteps, loadFor, scaleBlock, type Step } from '../lib/fingerSteps'
 import { holdOf } from '../lib/devices'
 import { useStore } from '../lib/store'
 import { useLandscape } from '../lib/landscape'
-import type { FingerBlock, FingerResult, Session } from '../lib/types'
+import { clockOf, fmtDuration, toISO } from '../lib/dates'
+import { PainInput, painOrNone } from '../components/PainInput'
+import { Rating } from '../components/Rating'
+import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 
 // Geführtes Fingerkraft-Training mit Live-Kraftmessung (oder nur Timer ohne Gerät).
 
-type Step =
-  | { kind: 'prep'; sec: number; label: string }
-  | { kind: 'work'; sec: number; block: number; set: number; rep: number; hand: 'left' | 'right' | 'both' }
-  | { kind: 'rest'; sec: number; label: string }
-
 export const HANG_DRAFT = 'ta-hang-draft'
-export const SWITCH = 'Hand wechseln'
-
-/** Last für eine Hand: Crimpblock-Gewicht bzw. Tindeq-Ziel (pro Hand), sonst Zusatzgewicht. */
-export const loadFor = (b: FingerBlock, hand: string) =>
-  hand === 'left' ? (b.kgL ?? b.targetKg) : hand === 'right' ? (b.kgR ?? b.targetKg) : (b.targetKg ?? b.kgL)
-const PREP_SEC = 5
 export const WARMUP_ROUTINE = 'warmup-finger'
 const warmKey = (back: string) => `ta-warm:${back}`
 
@@ -56,61 +49,6 @@ function WarmupCard({ routine, back }: { routine: string; back: string }) {
 }
 /** Merkt sich, dass die Aufwärm-Routine für dieses Training gemacht wurde. */
 export const markWarm = (back: string) => sessionStorage.setItem(warmKey(back), String(Date.now()))
-const BLOCK_REST_SEC = 120
-
-export function buildSteps(blocks: FingerBlock[]): Step[] {
-  const steps: Step[] = []
-  blocks.forEach((b, bi) => {
-    // Vor der ersten Übung kurz bereit machen, danach steckt die Vorbereitung in der Blockpause (kein extra Screen)
-    if (bi > 0) steps.push({ kind: 'rest', sec: (b.blockRestSec ?? BLOCK_REST_SEC) + PREP_SEC, label: `Pause vor: ${b.name}` })
-    else steps.push({ kind: 'prep', sec: PREP_SEC, label: b.name })
-    const sw = b.switchSec ?? 5
-    const swap = () => sw > 0 && steps.push({ kind: 'rest', sec: sw, label: SWITCH })
-    for (let set = 0; set < b.sets; set++) {
-      if (b.hand === 'eachSet') {
-        // Satz komplett links, Handwechsel, Satz komplett rechts
-        for (const hand of ['left', 'right'] as const) {
-          for (let rep = 0; rep < b.reps; rep++) {
-            steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand })
-            if (rep < b.reps - 1 && b.restSec > 0) steps.push({ kind: 'rest', sec: b.restSec, label: 'Pause' })
-          }
-          if (hand === 'left') swap()
-        }
-        if (set < b.sets - 1) steps.push({ kind: 'rest', sec: b.setRestSec || b.restSec, label: 'Satzpause' })
-        continue
-      }
-      for (let rep = 0; rep < b.reps; rep++) {
-        if (b.hand === 'each') {
-          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand: 'left' })
-          swap()
-          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand: 'right' })
-        } else {
-          const hand = b.hand === 'alternate' ? (rep % 2 === 0 ? 'left' : 'right') : b.hand === 'both' ? 'both' : b.hand
-          steps.push({ kind: 'work', sec: b.hangSec, block: bi, set, rep, hand })
-        }
-        const lastRep = rep === b.reps - 1
-        const lastSet = set === b.sets - 1
-        if (lastRep && lastSet) continue
-        const rest = lastRep ? b.setRestSec || b.restSec : b.restSec
-        if (rest > 0) steps.push({ kind: 'rest', sec: rest, label: lastRep ? 'Satzpause' : 'Pause' })
-      }
-    }
-  })
-  return steps
-}
-
-/** Wie lange "Weiter" vor dem nächsten Zug noch wartet. */
-export const SKIP_LEAD_SEC = 5
-/** Letzte Sekunden vor dem Zug: Countdown rot. */
-export const SOON_SEC = 10
-/** Ziel während des Trainings anpassen: Block mit allen Lasten um adj % skaliert. */
-export const scaleBlock = (b: FingerBlock, adj: number): FingerBlock => {
-  if (!adj) return b
-  const f = 1 + adj / 100
-  const r = (x?: number) => (x == null ? x : Math.round(x * f * 10) / 10)
-  return { ...b, targetKg: r(b.targetKg), kgL: r(b.kgL), kgR: r(b.kgR), pct: b.pct ? Math.round(b.pct * f) : b.pct }
-}
-
 const handShort = (h: string) => (h === 'left' ? 'L' : h === 'right' ? 'R' : 'Max')
 /** Welche Hände ein Block nutzt (für die Spalten "Max pro Satz"). */
 const handsOf = (b: FingerBlock): ('left' | 'right' | 'both')[] =>
@@ -161,6 +99,12 @@ export function FingerTrainer({ id }: { id?: string }) {
   const [results, setResults] = useState<FingerResult[]>((saved?.data?.results as FingerResult[]) ?? session?.finger?.results ?? [])
   const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
   const [saving, setSaving] = useState(false)
+  // Abschluss: Ende des Trainings (ms), sobald fertig oder beendet
+  const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number | undefined) ?? 0)
+  const [quality, setQuality] = useState(4)
+  const [rpe, setRpe] = useState(session?.intensity === 'easy' ? 3 : session?.intensity === 'moderate' ? 6 : 8)
+  const [pain, setPain] = useState<Pain>({})
+  const [notes, setNotes] = useState('')
   const [sureCancel, setSureCancel] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [current, setCurrent] = useState(0)
@@ -297,9 +241,14 @@ export function FingerTrainer({ id }: { id?: string }) {
       endAt: Date.now() + left * 1000,
       pausedLeft: running ? null : left,
       draftId: draft?.id,
-      data: { results, adj },
+      data: { results, adj, endedAt },
     })
-  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft, adj])
+  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft, adj, endedAt])
+  // Fertig durchgelaufen: direkt zum Abschluss
+  const canFinish = finished && !!session && session.status !== 'done'
+  useEffect(() => {
+    if (canFinish) setEndedAt((t) => t || Date.now())
+  }, [canFinish])
 
   const start = () => {
     beep(880, 60) // Audio auf iOS per Nutzeraktion freischalten
@@ -376,17 +325,30 @@ export function FingerTrainer({ id }: { id?: string }) {
     setSaving(true)
     setErr(null)
     try {
+      const from = startedAt || endedAt
       const next: Session = {
         ...session,
         status: 'done',
-        finger: { blocks, results: [...results].sort((a, b) => a.block - b.block || a.set - b.set || a.rep - b.rep) },
+        date: from ? toISO(new Date(from)) : session.date,
+        time: from ? clockOf(from) : session.time,
+        // Echte Dauer statt der geplanten
+        durationMin: Math.max(1, Math.round((endedAt - from) / 60000)),
+        rpe,
+        quality,
+        ...painOrNone(pain),
+        finger: {
+          ...session.finger,
+          blocks,
+          results: [...results].sort((a, b) => a.block - b.block || a.set - b.set || a.rep - b.rep),
+          progress: { done: doneWork, total: workSteps },
+        },
       }
-      if (!next.durationMin) next.durationMin = Math.round((startedAt ? Date.now() - startedAt : steps.reduce((a, s) => a + s.sec * 1000, 0)) / 60000)
+      if (notes.trim()) next.notes = [session.notes, notes.trim()].filter(Boolean).join('\n')
       await save(next, stored)
       if (draft) localStorage.removeItem(HANG_DRAFT)
       writeTimer('finger', null)
       // Test-Blöcke (MVC/CF) automatisch ins Fingerkraft-Profil übernehmen
-      const tests = evaluateTests(blocks, next.finger!.results ?? [], session.date, session.id)
+      const tests = evaluateTests(blocks, next.finger!.results ?? [], next.date, session.id)
       if (tests.length) {
         const edge = blocks.find((b) => b.test && refKey(b) === 'default')?.edgeMm
         await saveConfig({ ...config, finger: applyTests(config.finger, tests, edge) })
@@ -431,6 +393,50 @@ export function FingerTrainer({ id }: { id?: string }) {
   }
   const upcoming = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i > curBlock)
   const doneBlocks = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i < curBlock && results.some((r) => r.block === i))
+
+  if (endedAt > 0 && session && session.status !== 'done')
+    return (
+      <div className="page tracker">
+        <div className="trk-head">
+          <b>{finished ? 'Fertig' : 'Training beendet'}</b>
+          <span className="trk-clock">{fmtDuration(Math.max(1, Math.round((endedAt - (startedAt || endedAt)) / 60000)))}</span>
+        </div>
+        <div className="trk-kpis">
+          <div>
+            <b>
+              {doneWork}/{workSteps}
+            </b>
+            <span>Züge</span>
+          </div>
+          <div>
+            <b>{results.length}</b>
+            <span>gemessen</span>
+          </div>
+          <div>
+            <b>{clock(pullSec)}</b>
+            <span>Zugzeit</span>
+          </div>
+        </div>
+        <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
+        <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
+        <label>
+          Notiz (optional)
+          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />
+        </label>
+        {err && <p className="error">{err}</p>}
+        <button className="trk-save" disabled={saving} onClick={saveResults}>
+          {saving ? 'Speichere …' : '✓ Training speichern'}
+        </button>
+        {!finished && (
+          <button className="btn" onClick={() => setEndedAt(0)}>
+            ‹ Zurück zum Training
+          </button>
+        )}
+        <button className={`btn ${sureCancel ? 'danger' : ''}`} onClick={() => (sureCancel ? cancel() : setSureCancel(true))}>
+          {sureCancel ? 'Wirklich verwerfen? Nichts wird gespeichert' : 'Verwerfen'}
+        </button>
+      </div>
+    )
 
   if (land && !finished && steps.length > 0 && session?.status !== 'done') {
     const pre = stepIdx < 0 // noch nicht gestartet: gleiche Ansicht, Start-Knopf und Aufwärm-Hinweis
@@ -536,8 +542,8 @@ export function FingerTrainer({ id }: { id?: string }) {
           <button onClick={redoBlock} disabled={lastWorkIdx() < 0}>⏮ Übung</button>
           {running ? (
             <button className="stop" onClick={pause}>■ Beenden</button>
-          ) : session && results.length > 0 ? (
-            <button className="stop" disabled={saving} onClick={saveResults}>{saving ? 'Speichere…' : `✓ Speichern (${results.length})`}</button>
+          ) : session && doneWork > 0 ? (
+            <button className="stop" onClick={() => setEndedAt(Date.now())}>✓ Abschliessen</button>
           ) : null}
           {!running && session && (
             <button className={sureCancel ? 'danger' : ''} onClick={() => (sureCancel ? cancel() : setSureCancel(true))}>
@@ -717,14 +723,9 @@ export function FingerTrainer({ id }: { id?: string }) {
             )}
           </>
         )}
-        {session && results.length > 0 && (finished || !running) && (
-          <button className="btn primary" disabled={saving} onClick={saveResults}>
-            {saving ? 'Speichere…' : `${finished ? '' : 'Beenden & '}Ergebnisse speichern (${results.length})`}
-          </button>
-        )}
-        {session && finished && results.length === 0 && (
-          <button className="btn primary" disabled={saving} onClick={saveResults}>
-            Als erledigt speichern
+        {session && session.status !== 'done' && doneWork > 0 && !running && !finished && (
+          <button className="btn primary" onClick={() => setEndedAt(Date.now())}>
+            Beenden & abschliessen
           </button>
         )}
         {session && stepIdx >= 0 && !running && (

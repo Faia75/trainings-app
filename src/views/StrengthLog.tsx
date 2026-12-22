@@ -1,3 +1,6 @@
+import { PainInput, painAreas, painOrNone } from '../components/PainInput'
+import type { Pain } from '../lib/types'
+import { safeSet } from '../lib/idb'
 import { liveChanged } from '../lib/live'
 import { StravaChoice } from '../components/StravaChoice'
 import { useEffect, useRef, useState } from 'react'
@@ -54,7 +57,7 @@ const fromRoutine = (r: StrengthRoutine): LiveItem[] =>
 /** Timer-Routine (Rumpf, Mobilität …) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
 export function addCoreToStrength(id: string, done: number, sec: number) {
   const live = load() ?? { startedAt: Date.now() - sec * 1000, items: [], restSec: 120 }
-  localStorage.setItem(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec }] }))
+  safeSet(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec }] }))
 }
 
 /** Letzte Krafteinheit mit erfassten Übungen aus der Bibliothek (für "Wie letztes Mal"). */
@@ -79,7 +82,7 @@ export function StrengthLog() {
   const [now, setNow] = useState(() => Date.now())
   const setLive = (l: LiveStrength | null) => {
     setLiveState(l)
-    if (l) localStorage.setItem(KEY, JSON.stringify(l))
+    if (l) safeSet(KEY, JSON.stringify(l))
     else localStorage.removeItem(KEY)
     liveChanged()
   }
@@ -465,6 +468,7 @@ function Finish({
   save: (s: Session, prev?: Session) => Promise<void>
   plan?: Session
 }) {
+  const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState(7)
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
@@ -516,6 +520,7 @@ function Finish({
       source: plan?.source ?? 'app',
       exercises: exercises.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as unknown as Exercise),
     }
+    Object.assign(s, painOrNone(pain))
     if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
     if (strava !== undefined) s.strava = strava
     try {
@@ -563,6 +568,7 @@ function Finish({
           </button>
         ))}
       </div>
+      <PainInput areas={painAreas(plan ?? { id: '', title: '', type: 'strength' })} value={pain} onChange={setPain} />
       <label>
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

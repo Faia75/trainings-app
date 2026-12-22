@@ -1,3 +1,4 @@
+import { safeSet } from './idb'
 import type { ClimbType, EnduranceType, Group, HealthType, Section, Session, SessionType } from './types'
 
 export interface TypeInfo {
@@ -39,7 +40,7 @@ const COLORS_KEY = 'ta-colors'
 /** Eigene Farben anwenden (aus config.json, lokal zwischengespeichert für schnellen Start). */
 export function applyColors(colors: Partial<Record<SessionType, string>> = {}) {
   for (const k of Object.keys(TYPES) as SessionType[]) TYPES[k].color = colors[k] ?? DEFAULT_COLORS[k]
-  localStorage.setItem(COLORS_KEY, JSON.stringify(colors))
+  safeSet(COLORS_KEY, JSON.stringify(colors))
 }
 try {
   applyColors(JSON.parse(localStorage.getItem(COLORS_KEY) ?? '{}'))
@@ -76,7 +77,7 @@ const groupColors: Record<Group, string> = { ...DEFAULT_GROUP_COLORS }
 const GROUP_KEY = 'ta-group-colors'
 export function applyGroupColors(c: Partial<Record<Group, string>> = {}) {
   for (const g of Object.keys(DEFAULT_GROUP_COLORS) as Group[]) groupColors[g] = c[g] ?? DEFAULT_GROUP_COLORS[g]
-  localStorage.setItem(GROUP_KEY, JSON.stringify(c))
+  safeSet(GROUP_KEY, JSON.stringify(c))
 }
 try {
   applyGroupColors(JSON.parse(localStorage.getItem(GROUP_KEY) ?? '{}'))

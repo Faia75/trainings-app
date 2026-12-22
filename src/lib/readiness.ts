@@ -1,0 +1,160 @@
+// Tages-Check und feste Regeln für den Vorschlag auf der Seite "Heute".
+// Die strengste zutreffende Regel gilt. Die Grenzen sind Startwerte und in den Einstellungen änderbar.
+import { addDays } from './dates'
+import { blocksMin, isWarmup } from './fingerSteps'
+import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
+import { isBlackrollOnly } from './strava'
+import type { AppConfig, HangRoutine, ReadinessLimits, Session } from './types'
+
+export interface DayCheck {
+  sleep?: 1 | 2 | 3 // 1 gut, 2 mittel, 3 schlecht
+  tired?: 1 | 2 | 3 // 1 frisch, 2 etwas müde, 3 sehr müde
+  finger?: number // Schmerz 0–10
+  sharp?: boolean // stechender Schmerz im Finger
+  knee?: number // Schmerz 0–10
+  swollen?: boolean // Knie geschwollen
+  keep?: string[] // Einheiten, die trotz Vorschlag wie geplant bleiben
+}
+export const checkFile = (date: string) => `checkins/${date.slice(0, 4)}.json`
+
+export const DEFAULT_LIMITS: ReadinessLimits = { fingerEasy: 2, fingerStop: 4, kneeNoRun: 3, kneeStop: 5 }
+export const limitsOf = (c: AppConfig): ReadinessLimits => ({ ...DEFAULT_LIMITS, ...c.readiness })
+
+export type Action = 'easyFinger' | 'fewer' | 'lighterLegs' | 'postpone' | 'skip'
+export interface Advice {
+  action?: Action // ohne = nur Hinweis
+  text: string // Vorschlag
+  why: string // Grund
+}
+
+const RANK: Action[] = ['fewer', 'lighterLegs', 'easyFinger', 'postpone', 'skip']
+const FEET = new Set(['run', 'hike', 'skitour'])
+
+export function advise(s: Session, check: DayCheck | undefined, all: Session[], cfg: AppConfig): Advice | null {
+  if (s.status !== 'planned' || isBlackrollOnly(s) || s.type === 'physio') return null
+  const lim = limitsOf(cfg)
+  const out: Advice[] = []
+  const hard = s.intensity === 'hard' || hardLegs(s, cfg) || isTest(s)
+  const onFingers = s.type === 'finger' || s.type === 'campus' || s.type === 'board'
+  const legs = isLegStrength(s) || s.section === 'endurance'
+
+  if (check) {
+    const f = check.finger ?? 0
+    const k = check.knee ?? 0
+    const fWhy = check.sharp ? 'Stechender Schmerz im Finger' : `Finger ${f}/10`
+    if (f >= lim.fingerStop || check.sharp) {
+      if (onFingers) out.push({ action: 'skip', text: 'Heute kein Fingertraining', why: fWhy })
+      else if (s.type === 'boulder' || s.type === 'rope') out.push({ action: 'skip', text: 'Heute nicht klettern', why: fWhy })
+    } else if (f >= lim.fingerEasy) {
+      if (s.type === 'finger' && isTest(s)) out.push({ action: 'postpone', text: 'Test verschieben', why: fWhy })
+      else if (s.type === 'finger' && s.intensity === 'hard') out.push({ action: 'easyFinger', text: 'Statt Max nur leicht (C)', why: fWhy })
+      else if (s.type === 'finger' && s.intensity !== 'easy') out.push({ action: 'fewer', text: 'Ein Drittel weniger Sätze', why: fWhy })
+      else if (s.type === 'campus' || s.type === 'board') out.push({ action: 'postpone', text: 'Kein Campus und kein Limit am Board, verschieben', why: fWhy })
+      else if (s.type === 'boulder') out.push({ text: 'Keine kleinen Leisten, unter dem Limit bleiben', why: fWhy })
+    }
+    if (legs) {
+      if (k >= lim.kneeStop || check.swollen)
+        out.push({ action: 'skip', text: 'Beine heute pausieren und mit der Physio besprechen', why: check.swollen ? 'Knie geschwollen' : `Knie ${k}/10` })
+      else if (k >= lim.kneeNoRun) {
+        if (s.type === 'run') out.push({ action: 'skip', text: 'Heute nicht laufen, Rad oder flacher Langlauf geht eher', why: `Knie ${k}/10` })
+        else if (isLegStrength(s)) out.push({ action: 'lighterLegs', text: 'Weniger Tiefe und ein Drittel weniger Sätze', why: `Knie ${k}/10` })
+        else if (FEET.has(s.type)) out.push({ text: 'Kurz halten, lange Abstiege meiden', why: `Knie ${k}/10` })
+      }
+    }
+    const poor = check.sleep === 3
+    const tired = check.tired === 3
+    if (poor || tired) {
+      const why = [poor && 'Schlecht geschlafen', tired && 'sehr müde'].filter(Boolean).join(' und ')
+      const W = why[0].toUpperCase() + why.slice(1)
+      if (poor && tired && hard) out.push({ action: 'postpone', text: 'Harte Einheit verschieben', why: W })
+      else if (hard || (s.intensity === 'moderate' && !legs) || onFingers) {
+        if (s.intensity !== 'easy') out.push({ action: 'fewer', text: s.section === 'endurance' ? 'Ein Drittel kürzer' : 'Ein Drittel weniger Sätze', why: W })
+      }
+    }
+  }
+  if (hardFinger(s)) {
+    const y = addDays(s.date, -1)
+    const prev = all.find((x) => x.id !== s.id && x.date === y && x.status === 'done' && hardFinger(x))
+    if (prev) out.push({ text: 'Achte beim Aufwärmen auf die Finger, im Zweifel leichter', why: `Gestern harter Fingerreiz (${prev.title})` })
+  }
+  if (!out.length) return null
+  // Strengste zuerst; Gründe der gleichen Massnahme zusammenfassen
+  out.sort((a, b) => (b.action ? RANK.indexOf(b.action) : -1) - (a.action ? RANK.indexOf(a.action) : -1))
+  const top = out[0]
+  return { ...top, why: [...new Set(out.filter((a) => a.action === top.action).map((a) => a.why))].join(', ') }
+}
+
+const third = (n: number) => Math.max(1, Math.round((n * 2) / 3))
+
+/** Rund ein Drittel weniger Sätze (oder Wiederholungen bei nur einem Satz); Aufwärmen bleibt. */
+export function fewerSets(s: Session): Session {
+  const next: Session = { ...s }
+  if (s.finger?.blocks.length) {
+    const blocks = s.finger.blocks.map((b) => {
+      if (isWarmup(b) || b.test) return b
+      if (b.sets > 1) return { ...b, sets: third(b.sets) }
+      const r = third(b.reps)
+      return { ...b, reps: b.hand === 'alternate' ? Math.max(2, r - (r % 2)) : r } // gleich viele Züge pro Hand
+    })
+    next.finger = { ...s.finger, blocks }
+    next.durationMin = blocksMin(blocks)
+    return next
+  }
+  if (s.exercises?.length)
+    next.exercises = s.exercises.map((e) => ({
+      ...e,
+      ...(e.sets ? { sets: third(e.sets) } : {}),
+      ...(e.setsDetail?.length ? { setsDetail: e.setsDetail.slice(0, third(e.setsDetail.length)) } : {}),
+    }))
+  if (s.durationMin) next.durationMin = Math.max(5, third(s.durationMin))
+  return next
+}
+
+/** Leichte Fingerroutine aus config.json; gibt es keine, wird aus dem Hauptblock eine gerechnet. */
+export function easyRoutine(cfg: AppConfig): HangRoutine {
+  const own = (cfg.crimpRoutines ?? []).find((r) => /easy|leicht/i.test(`${r.id} ${r.name}`) && r.blocks.length)
+  return (
+    own ?? {
+      id: 'easy',
+      name: 'Finger leicht 40 % MVC',
+      blocks: [
+        { name: 'Einstieg · 25 %', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'alternate', hangSec: 10, restSec: 20, reps: 4, sets: 1, setRestSec: 0, pct: 25, pctOf: 'mvc' },
+        { name: 'Leicht 10 s', mode: 'pull', grip: 'half crimp', edgeMm: 20, hand: 'alternate', hangSec: 10, restSec: 20, reps: 10, sets: 1, setRestSec: 0, pct: 40, pctOf: 'mvc' },
+      ],
+    }
+  )
+}
+
+/** Nächster passender Tag: kein harter Fingerreiz am Vortag, selben Tag oder Folgetag bzw. keine andere harte Einheit. */
+export function nextFreeDay(s: Session, all: Session[], cfg: AppConfig): string {
+  const fingers = hardFinger(s)
+  const busy = (d: string) =>
+    all.some((x) => x.id !== s.id && x.date === d && x.status !== 'skipped' && (fingers ? hardFinger(x) : x.intensity === 'hard' || hardLegs(x, cfg)))
+  for (let i = 1; i <= 10; i++) {
+    const d = addDays(s.date, i)
+    if (!busy(d) && (!fingers || (!busy(addDays(d, -1)) && !busy(addDays(d, 1))))) return d
+  }
+  return addDays(s.date, 1)
+}
+
+/** Vorschlag anwenden: liefert die angepasste Einheit (gleiche id). */
+export function applyAdvice(s: Session, a: Advice, all: Session[], cfg: AppConfig): Session {
+  const adjusted = `${a.text} (${a.why})`
+  switch (a.action) {
+    case 'easyFinger': {
+      const r = easyRoutine(cfg)
+      return { ...s, title: r.name, intensity: 'easy', durationMin: blocksMin(r.blocks), finger: { ...s.finger, blocks: r.blocks.map((b) => ({ ...b })) }, adjusted }
+    }
+    case 'fewer':
+      return { ...fewerSets(s), adjusted }
+    case 'lighterLegs':
+      return { ...fewerSets(s), adjusted, notes: ['Nur so tief, wie es schmerzfrei geht.', s.notes].filter(Boolean).join('\n') }
+    case 'postpone':
+      return { ...s, date: nextFreeDay(s, all, cfg), adjusted }
+    case 'skip':
+      return { ...s, status: 'skipped', adjusted }
+    default:
+      return s
+  }
+}
+

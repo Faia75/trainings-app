@@ -1,9 +1,11 @@
+import { safeSet } from '../lib/idb'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { go } from '../lib/router'
 import type { ClimbType, EnduranceType, HealthType, Section } from '../lib/types'
 
 export type SectionFilter = 'all' | Section
 const KEY = 'ta-cal-filter'
+export const saveSection = (s: SectionFilter) => safeSet(KEY, s)
 export const loadSection = (): SectionFilter => (localStorage.getItem(KEY) as SectionFilter) || 'all'
 
 export const CLIMB_TABS: { key: string; label: string; type?: ClimbType }[] = [
@@ -24,28 +26,8 @@ export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = 
   { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
 ]
 
-/**
- * Kopf für Kalender und Auswertungen: Alle / Klettern / Ausdauer, darunter die Unteransichten
- * (erste ist immer der Kalender). tab = 'kalender' oder der Schlüssel der Auswertung.
- */
-export function SectionNav({
-  section,
-  tab,
-  onSection,
-  sports,
-}: {
-  section: SectionFilter
-  tab: string
-  onSection?: (s: SectionFilter) => void
-  sports?: EnduranceType[]
-}) {
-  const choose = (s: SectionFilter) => {
-    localStorage.setItem(KEY, s)
-    if (tab === 'kalender' || s === 'all') {
-      if (tab === 'kalender' && onSection) onSection(s)
-      else go('kalender')
-    } else go(s === 'climbing' ? 'klettern/uebersicht' : s === 'health' ? 'mobilitaet/uebersicht' : 'ausdauer/alle')
-  }
+/** Kopf der Auswertungen: Alle / Klettern / Ausdauer / Mobilität, darunter die Unteransichten. */
+export function SectionNav({ section, tab, sports }: { section: SectionFilter; tab: string; sports?: EnduranceType[] }) {
   const sub =
     section === 'climbing'
       ? CLIMB_TABS.map((t) => ({ key: t.key, label: t.label, path: `klettern/${t.key}` }))
@@ -60,17 +42,14 @@ export function SectionNav({
   return (
     <>
       <div className="seg">
-        {(['all', 'climbing', 'endurance', 'health'] as SectionFilter[]).map((f) => (
-          <button key={f} className={section === f ? 'on' : ''} onClick={() => choose(f)}>
-            {f === 'all' ? 'Alle' : f === 'climbing' ? 'Klettern' : f === 'endurance' ? 'Ausdauer' : 'Mobilität'}
+        {SECTIONS.map((f) => (
+          <button key={f.key} className={section === f.key ? 'on' : ''} onClick={() => go(f.path)}>
+            {f.label}
           </button>
         ))}
       </div>
       {sub.length > 0 && (
         <div className="tabs scroll sub-tabs">
-          <button className={tab === 'kalender' ? 'on' : ''} onClick={() => go('kalender')}>
-            📅 Kalender
-          </button>
           {sub.map((t) => (
             <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => go(t.path)}>
               {t.label}
@@ -81,3 +60,10 @@ export function SectionNav({
     </>
   )
 }
+
+export const SECTIONS: { key: SectionFilter; label: string; path: string }[] = [
+  { key: 'all', label: 'Alle', path: 'auswertung' },
+  { key: 'climbing', label: 'Klettern', path: 'klettern/uebersicht' },
+  { key: 'endurance', label: 'Ausdauer', path: 'ausdauer/alle' },
+  { key: 'health', label: 'Mobilität', path: 'mobilitaet/uebersicht' },
+]

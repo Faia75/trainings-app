@@ -1,3 +1,6 @@
+import { PainInput, painAreas, painOrNone } from '../components/PainInput'
+import type { Pain } from '../lib/types'
+import { safeSet } from '../lib/idb'
 import { liveChanged } from '../lib/live'
 import { useEffect, useRef, useState } from 'react'
 import { fmtDuration } from '../lib/dates'
@@ -57,7 +60,7 @@ export function CampusView({ sub, id }: { sub?: string; id?: string }) {
   const [live, setLive] = useState<Live | null>(loadLive)
   const [ending, setEnding] = useState(false)
   useEffect(() => {
-    if (live) localStorage.setItem(KEY, JSON.stringify(live))
+    if (live) safeSet(KEY, JSON.stringify(live))
     else localStorage.removeItem(KEY)
     liveChanged()
   }, [live])
@@ -494,6 +497,7 @@ export function CampusRow({ e, onAgain, onDelete }: { e: CampusEntry; onAgain?: 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
   const { save, config, saveConfig, get } = useStore()
   const plan = live.planId ? get(live.planId) : undefined
+  const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState(8)
   const [notes, setNotes] = useState('')
   const [asRoutine, setAsRoutine] = useState(false)
@@ -523,6 +527,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       source: plan?.source ?? 'app',
       campus: { entries, ...(live.routine ? { routine: live.routine.name, routineId: live.routine.id } : {}) },
     }
+    Object.assign(s, painOrNone(pain))
     if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
     try {
       if (asRoutine && entries.length) {
@@ -572,6 +577,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
           </button>
         ))}
       </div>
+      <PainInput areas={painAreas({ id: '', title: '', type: 'campus' })} value={pain} onChange={setPain} />
       <label>
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Finger, Ellbogen, Gefühl …" />

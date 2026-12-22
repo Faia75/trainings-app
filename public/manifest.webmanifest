@@ -1,7 +1,7 @@
 {
   "name": "Training – Klettern & Ausdauer",
   "short_name": "Training",
-  "start_url": "./#/kalender",
+  "start_url": "./#/heute",
   "display": "standalone",
   "background_color": "#0f1115",
   "theme_color": "#0f1115",
