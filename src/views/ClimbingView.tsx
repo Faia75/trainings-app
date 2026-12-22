@@ -7,6 +7,7 @@ import { refName } from '../lib/fingerProfile'
 import { projectStates, type ProjectState } from '../lib/goals'
 import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
+import { fingerDays } from '../lib/recovery'
 import { acwr, gradeValue, tindeqWork } from '../lib/stats'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
@@ -49,6 +50,7 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
   const rr = recentRange(period)
   const last28 = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
   const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
+  const days = fingerDays(all, 12, today())
   return (
     <div className="cols">
       <section>
@@ -68,6 +70,24 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
         Last = Minuten × RPE × Dichte. Fehlt die RPE, schätzt die App sie nach Kategorie. Dichte: Board/Hangboard 100 %, Bouldern/Seil 60 %, Kraft 80 %, Technik 50 % (weil eine
         Board-Session kaum Pausen hat, eine Spass-Session viele).
       </p>
+      {days.rows.some((r) => r.hard + r.light > 0) && (
+        <section>
+          <h3>Klettertage pro Woche</h3>
+          <StackedBars
+            unit="n"
+            yLabel="Tage"
+            rows={days.rows.map((r) => ({ label: shortDate(r.week), values: { hard: r.hard, light: r.light } }))}
+            series={[
+              { key: 'hard', label: 'hart für die Finger', color: '#f97316' },
+              { key: 'light', label: 'leichter', color: '#60a5fa' },
+            ]}
+          />
+          <p className="hint">
+            Letzte 4 Wochen: {days.recent} harte Fingertage{days.recent > 0 && (days.tight ? `, davon ${days.tight} direkt nach einem harten Tag` : ', immer mit mindestens einem Tag dazwischen')}. Sehnen und Ringbänder brauchen nach einem
+            harten Tag rund 48 Stunden. Hart sind Board, Campus, Fingertraining ab 50 % und Bouldern ab RPE 8.
+          </p>
+        </section>
+      )}
       <section>
         <h3>{recentLabel(period)}</h3>
         <div className="counts">

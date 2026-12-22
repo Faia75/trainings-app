@@ -73,6 +73,17 @@ export function periodMinutes(sessions: Session[], p: Period, filter: (s: Sessio
   return rows
 }
 
+/** Beliebige Werte pro Zeitraum zusammenzählen: values(s) liefert je Reihe eine Zahl. */
+export function periodSums(sessions: Session[], p: Period, values: (s: Session) => Record<string, number>) {
+  const rows = periodMinutes([], p).map((r) => ({ start: r.start, label: r.label, values: {} as Record<string, number> }))
+  const idx = new Map(rows.map((r) => [r.start, r]))
+  for (const s of sessions) {
+    const r = isDone(s) ? idx.get(periodStart(p, s.date)) : undefined
+    if (r) for (const [k, v] of Object.entries(values(s))) r.values[k] = (r.values[k] ?? 0) + v
+  }
+  return rows
+}
+
 /** Rollender Zeitraum für Kennzahlen in den Übersichten: letzte 7 / 30 / 365 Tage bis heute. */
 export const RECENT_DAYS: Record<Period, number> = { week: 7, month: 30, year: 365 }
 export function recentRange(p: Period): { from: string; to: string; days: number } {

@@ -928,3 +928,19 @@ label.check input { width: 20px; height: 20px; flex: none; }
   .cols .grid2 { display: block; }
   .chart > svg { max-height: 270px; }
 }
+
+/* Pulszonen und Trainingsstand */
+.zones { display: grid; gap: 6px; margin: 8px 0; }
+.zone-row { display: grid; grid-template-columns: 104px 1fr 62px; align-items: center; gap: 8px; font-size: .85rem; }
+.zone-row small { display: block; color: var(--muted); font-size: .72rem; }
+.zone-track { height: 12px; background: var(--card2); border-radius: 4px; overflow: hidden; }
+.zone-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.zone-val { text-align: right; font-variant-numeric: tabular-nums; }
+.form-state { margin: 10px 0 6px; font-size: .92rem; }
+.scrub { touch-action: pan-y; cursor: crosshair; }
+.legend i.hatch { background: repeating-linear-gradient(45deg, #38bdf8 0 2px, #38bdf830 2px 5px); }
+.link { background: none; border: 0; padding: 0; text-align: left; font-variant-numeric: tabular-nums; }
+.link small { display: block; color: var(--muted); font-size: .72rem; }
+.zone-edit { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.zone-edit label { font-size: .8rem; }
+.zone-edit i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; }

@@ -164,11 +164,19 @@ export interface EnduranceData {
   avgHr?: number
   maxHr?: number
   avgWatts?: number
+  deviceWatts?: boolean // Watt aus einem Leistungsmesser, sonst Schätzung von Strava
   relativeEffort?: number // Strava Relative Effort
   calories?: number
   laps?: Lap[]
   stravaId?: number
   workoutType?: number // Strava workout_type (Lauf 3 / Rad 12 = Workout)
+  // Aus den Sekundenwerten, gerechnet im Daten-Repo (scripts/activity-stats.mjs)
+  hrSec?: string // Sekunden je Pulsschlag-Wert: "92:4,10,0" = 4 s bei 92, 10 s bei 93 …
+  hr20?: number // höchster Durchschnittspuls über 20 min
+  bestW?: Record<string, number> // Dauer in s -> beste Watt
+  bestRun?: Record<string, number> // Strecke in m -> schnellste Sekunden
+  bestClimb?: Record<string, number> // Dauer in s -> grösster Höhengewinn in m
+  drift?: number // Entkopplung in %, 2. gegen 1. Hälfte
 }
 
 export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
@@ -269,10 +277,10 @@ export interface AppConfig {
   strava?: StravaSettings // Upload zu Strava (liest scripts/strava-push.mjs im Daten-Repo)
 }
 
-/** Pulsgrenzen: bis easy = locker, ab hard = hart, dazwischen mittel. */
+/** Pulszonen: Z1 bis z1, Z2 bis easy (= locker), Z3 dazwischen, Z4 ab hard (= hart) bis z4, darüber Z5. */
 export interface HrZones {
-  foot?: { easy?: number; hard?: number } // Laufen, Langlauf, Skitour, Berg
-  ride?: { easy?: number; hard?: number }
+  foot?: { z1?: number; easy?: number; hard?: number; z4?: number } // Laufen, Langlauf, Skitour, Berg
+  ride?: { z1?: number; easy?: number; hard?: number; z4?: number }
 }
 
 export interface ReadinessLimits {

@@ -27,9 +27,9 @@ export function StackedBars({
   const [sel, setSel] = useState<number | null>(null)
   const W = 340
   const H = 170
-  const pad = { l: 34, r: 6, t: 10, b: 32 }
   const conv = (v: number) => (unit === 'h' ? v / 60 : v)
   const max = Math.max(1, ...rows.map((r) => conv(Object.values(r.values).reduce((a, b) => a + b, 0))))
+  const pad = { l: max >= 1000 ? 46 : 34, r: 6, t: 10, b: 32 }
   const niceMax = Math.ceil(max)
   const bw = (W - pad.l - pad.r) / rows.length
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / niceMax)

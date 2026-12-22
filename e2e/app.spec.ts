@@ -56,7 +56,7 @@ test('abgelaufenes Token: Änderung bleibt erhalten und geht nach dem Erneuern h
 test('Einstellungen: fremde Änderungen bleiben erhalten, auch wenn offline geändert wurde', async ({ page }) => {
   const gh = await setup(page)
   await page.goto('/#/einstellungen/ausdauer')
-  const input = page.getByLabel('locker bis').first()
+  const input = page.getByLabel('Z2 bis').first()
   await expect(input).toHaveValue('150')
   gh.mode = 'offline'
   await input.fill('145')
@@ -160,4 +160,41 @@ test('alter Gerätespeicher (localStorage) wird übernommen und Ungespeichertes 
   await expect.poll(() => saved(gh, 'lauf')?.status).toBe('done')
   await expect.poll(() => gh.get<typeof config>('config.json').hrEasyMax).toBe(141)
   expect(saved(gh, 'max')?.status).toBe('planned')
+})
+
+test('Pulszonen: Einheit und Auswertung rechnen nach geänderten Grenzen neu', async ({ page }) => {
+  const gh = await setup(page)
+  // 30 min bei 140, 20 min bei 155, 10 min bei 180
+  const sec = Array.from({ length: 41 }, (_, i) => ({ 0: 1800, 15: 1200, 40: 600 })[i] ?? 0).join(',')
+  gh.set(`strava/${DAY.slice(0, 7)}.json`, [
+    { id: 'strava-1', date: '2026-03-08', section: 'endurance', type: 'run', status: 'done', title: 'Waldlauf', durationMin: 60, source: 'strava', endurance: { stravaId: 1, distanceKm: 10, movingTimeMin: 60, avgHr: 152, hrSec: `140:${sec}`, hr20: 168, drift: 3.4, bestRun: { 1000: 260 } } },
+  ])
+  await page.goto('/#/ausdauer/run')
+  const row = (z: string) => page.locator('.zone-row', { hasText: z })
+  await expect(row('Z2')).toContainText('30 min')
+  await expect(row('Z3')).toContainText('20 min')
+  await expect(row('Z4')).toContainText('10 min')
+  await page.getByRole('button', { name: '4:20 (4:20)' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Waldlauf' })).toBeVisible()
+  await expect(page.getByText('3,4 %')).toBeVisible()
+  await page.goto('/#/einstellungen/ausdauer')
+  await page.getByLabel('Schwellenpuls').first().fill('190')
+  await page.getByRole('button', { name: 'Zonen berechnen' }).first().click()
+  await expect(page.getByLabel('Z2 bis').first()).toHaveValue('158')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect.poll(() => gh.get<{ hrZones?: { foot: object } }>('config.json').hrZones?.foot).toEqual({ z1: 129, easy: 158, hard: 181, z4: 200 })
+  await page.goto('/#/s/strava-1')
+  await expect(row('Z2')).toContainText('50 min')
+})
+
+test('Trainingsstand und Wochenlast zeigen Gemachtes und den Plan', async ({ page }) => {
+  const gh = await setup(page)
+  const runs = (m: string, days: number[]) => days.map((d) => ({ id: `r${m}${d}`, date: `2026-${m}-${String(d).padStart(2, '0')}`, section: 'endurance', type: 'run', status: 'done', title: 'Lauf', durationMin: 60, endurance: { avgHr: 145, movingTimeMin: 60 } }))
+  gh.set('sessions/2026-02.json', runs('02', [2, 5, 9, 12, 16, 19, 23, 26]))
+  await page.goto('/#/auswertung')
+  await expect(page.getByText('Heute:')).toBeVisible()
+  await expect(page.getByText('so geht es mit deinem Plan weiter').or(page.getByText('noch nichts geplant'))).toBeVisible()
+  await expect(page.getByText(/^Diese Woche mit Plan: \d+ Punkte/)).toBeVisible()
+  await page.goto('/#/planung')
+  await expect(page.getByText('Trainieren im 4-Wochen-Rhythmus')).toBeVisible()
 })

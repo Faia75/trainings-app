@@ -35,7 +35,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 | Datei im Daten-Repo | Inhalt |
 | --- | --- |
 | `sessions/YYYY-MM.json` | Geplante und erledigte Einheiten |
-| `strava/YYYY-MM.json` | Importierte Aktivitäten |
+| `strava/YYYY-MM.json` | Importierte Aktivitäten, mit Kennzahlen aus den Sekundenwerten (`scripts/activity-stats.mjs` im Daten-Repo) |
 | `curves/<id>.json` | Kraftkurven einer Einheit, erst beim Öffnen geladen |
 | `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
 | `config.json` | Einstellungen, Routinen, Blöcke, Ziele, Projekte |
@@ -56,7 +56,10 @@ Die Typen stehen in `src/lib/types.ts`.
 | Vorschläge auf „Heute“ aus Schmerz, Schlaf und Müdigkeit | `readiness.ts` |
 | Warnungen bei zu wenig Pause zwischen harten Einheiten | `recovery.ts` |
 | Steigerung der Fingerlasten im nächsten Block | `progression.ts` |
-| Belastung (Minuten × Anstrengung × Dichte), 7 gegen 28 Tage, Pulszonen | `stats.ts` |
+| Belastung (Minuten × Anstrengung × Dichte), 7 gegen 28 Tage | `stats.ts` |
+| Fünf Pulszonen: Grenzen je Sportart, Zeit pro Zone | `zones.ts` |
+| Trainingsstand (Fitness 42 Tage, Ermüdung 7 Tage) und Last pro Woche mit Plan | `form.ts` |
+| Pace/Watt bei gleichem Puls und Bestwerte | `perf.ts` |
 | Fortschritt der Ziele und Projekte | `goals.ts` |
 
 Die Vorschläge sind einfache, feste Regeln und kein Ersatz für eine medizinische Abklärung.
