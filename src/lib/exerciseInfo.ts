@@ -80,6 +80,21 @@ export const EX_INFO: Record<string, ExInfo> = {
     errors: ['Knie fallen nach innen.', 'Fersen heben ab.'],
     caution: 'Knie: in der Tiefe nicht federn. Wenn es zieht, an einem Türrahmen festhalten und weniger tief.',
   },
+  'wire-ring-roll': {
+    t: { mobile: S('fingers') },
+    feel: 'Die Finger werden warm und leicht kribbelig, die Haut rötet sich etwas.',
+    steps: ['Drahtring (Akupressur-/Federring) auf die Fingerspitze stecken.', 'Mit der anderen Hand bis zur Fingerwurzel und zurück rollen, 5–6× pro Finger.', 'Daumen, Zeige-, Mittel-, Ring- und kleiner Finger, dann die andere Hand.'],
+    tips: ['Zügig rollen, der Druck kommt vom Ring, nicht drücken.', 'Bei kalten Händen (Fels, kalte Halle) ruhig etwas länger.'],
+    errors: ['Ring am Gelenk stehen lassen und drücken.'],
+    caution: 'Nicht über frische Risse, Blasen oder ein gereiztes Ringband rollen.',
+  },
+  'grip-ring': {
+    t: { mobile: S('fingers'), strength: S('forearm-flex') },
+    feel: 'Wärme in Fingern und Unterarm, leichter Pump, keine Ermüdung.',
+    steps: ['Kunststoffring in die Hand legen, Finger über den Ring.', 'Rhythmisch zusammendrücken und ganz öffnen, ca. 1× pro Sekunde.', 'Nach der Zeit die Hand wechseln.'],
+    tips: ['Nur mittlere Kraft, das ist Durchblutung, kein Training.', 'Hand zwischendurch ganz strecken.', 'Ein weicher Ring reicht, harte Ringe erst nach dem Aufwärmen.'],
+    errors: ['Mit voller Kraft drücken und halten.'],
+  },
   'tendon-glides': {
     t: { mobile: S('fingers', 'forearm-flex') },
     feel: 'Die Beugesehnen gleiten in ihren Scheiden, leichtes Ziehen in den Fingern.',

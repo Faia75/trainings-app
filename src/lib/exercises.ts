@@ -36,6 +36,8 @@ export const EXERCISES: ExDef[] = [
   { id: 'worlds-greatest', name: "World's Greatest Stretch", cat: 'mobility', strava: 'WORLDS_GREATEST_STRETCH', cue: 'Tiefer Ausfallschritt, Ellbogen zum Fuss, dann Arm zur Decke drehen.', perSide: true, sec: 45 },
   { id: 'ninety-ninety', name: '90/90 Hüfte', cat: 'mobility', strava: 'NINETY_NINETY_HIP_ROLLS', cue: 'Beide Knie 90°, aufrecht. Langsam die Seite wechseln.', sec: 60 },
   { id: 'deep-squat', name: 'Tiefe Hocke', cat: 'mobility', strava: 'STRETCH', cue: 'Fersen am Boden, Ellbogen drücken Knie nach aussen, Brust hoch.', sec: 60 },
+  { id: 'wire-ring-roll', name: 'Drahtring über die Finger rollen', cat: 'mobility', strava: 'STRETCH', cue: 'Federring über jeden Finger einzeln auf und ab rollen, bis der Finger warm und gut durchblutet ist. Daumen bis kleiner Finger.', perSide: true, sec: 30 },
+  { id: 'grip-ring', name: 'Ring drücken (Kunststoffring)', cat: 'mobility', strava: 'STRETCH', cue: 'Weichen Ring in einer Hand rhythmisch zusammendrücken und ganz locker lassen, ca. 1× pro Sekunde, nur mittlere Kraft.', perSide: true, sec: 30 },
   { id: 'tendon-glides', name: 'Finger-Sehnengleiten', cat: 'mobility', strava: 'STRETCH', cue: 'Gestreckt → Haken → Faust, langsam im Wechsel. Gut vor dem Hangboard.', sec: 60 },
   { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Fingerspitze an der Kante, Finger krümmen und so die Hand hochziehen, langsam wieder strecken. Jeder Finger einzeln 10×.', perSide: true, sec: 60 },
   // Dehnen (passiv, halten)
@@ -115,6 +117,8 @@ const ALIASES: [RegExp, string][] = [
   [/plank|unterarmst/i, 'plank'],
   [/seitst/i, 'side-plank-r'],
   [/sehnengleit|tendon/i, 'tendon-glides'],
+  [/drahtring|federring|akupressur/i, 'wire-ring-roll'],
+  [/handtrainer|ring dr[üu]ck|grip.?ring/i, 'grip-ring'],
 ]
 /** Übung aus der Bibliothek zu einem frei geschriebenen Namen (für Skizze und Strava-Typ). */
 export function matchExercise(name: string): ExDef | undefined {
@@ -183,11 +187,11 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
   },
   {
     id: 'warmup-finger',
-    name: 'Aufwärmen Fingerkraft (7 min)',
+    name: 'Aufwärmen Fingerkraft (9 min)',
     kind: 'mobility',
     note: 'Vor jedem Finger- oder Hangboard-Training: Schultern, Rumpf und Fingersehnen. Danach folgt das stufenweise Aufwärmen am Gerät.',
     restSec: 5,
-    items: [it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('tendon-glides', 90), it('finger-curls-single', 60)],
+    items: [it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('wire-ring-roll', 30), it('grip-ring', 30), it('tendon-glides', 90), it('finger-curls-single', 60)],
   },
   {
     id: 'hips-12',

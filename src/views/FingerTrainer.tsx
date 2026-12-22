@@ -43,7 +43,7 @@ function WarmupCard({ routine, back }: { routine: string; back: string }) {
       ) : (
         <>
           <p>
-            <b>Zuerst allgemein aufwärmen (ca. 7 min).</b> Warme Sehnen und Ringbänder vertragen hohe Last deutlich besser. Danach geht es hier mit dem
+            <b>Zuerst allgemein aufwärmen (ca. 9 min).</b> Warme Sehnen und Ringbänder vertragen hohe Last deutlich besser. Danach geht es hier mit dem
             stufenweisen Aufwärmen am Gerät weiter.
           </p>
           <button className="btn primary" onClick={() => go(`routine/${routine}?then=${encodeURIComponent(back)}`)}>
@@ -432,7 +432,8 @@ export function FingerTrainer({ id }: { id?: string }) {
   const upcoming = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i > curBlock)
   const doneBlocks = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i < curBlock && results.some((r) => r.block === i))
 
-  if (land && stepIdx >= 0 && !finished && steps.length > 0) {
+  if (land && !finished && steps.length > 0 && session?.status !== 'done') {
+    const pre = stepIdx < 0 // noch nicht gestartet: gleiche Ansicht, Start-Knopf und Aufwärm-Hinweis
     const PH_BG: Record<string, string> = { prep: '#b45309', work: '#15803d', rest: '#1d4ed8', long: '#6d28d9', block: '#6d28d9', switch: '#0e7490' }
     const isWork = step?.kind === 'work'
     return (
@@ -444,13 +445,13 @@ export function FingerTrainer({ id }: { id?: string }) {
             <span className={`dot ${dev.status === 'connected' ? 'on' : ''}`} /> {dev.status === 'connected' ? `Progressor${dev.battery ? ` · ${dev.battery}` : ''}` : 'Kein Gerät'}
             {dev.status === 'connected' ? <button onClick={dev.tare}>Tara</button> : <button onClick={dev.connect}>Verbinden</button>}
           </span>
-          <span>⏱ {clock(elapsed)} · {doneWork}/{workSteps} Züge</span>
+          <span>{pre ? `Dauer ${clock(leftSec)} · ${workSteps} Züge` : `⏱ ${clock(elapsed)} · noch ${clock(leftSec)} · ${doneWork}/${workSteps} Züge`}</span>
         </div>
         <WorkoutProgress dark items={blocks.map((b, i) => ({ label: b.name, total: b.sets, done: i < curBlock ? b.sets : i === curBlock && cw ? cw.set : 0 }))} current={curBlock} />
         <div className="ftl-left">
           <div className="ftl-phase">
             <div className="ftl-phase-txt">
-              <span className="ftl-ph">{ph ? `${PHASE_NAME[ph]}${running ? '' : ' · pausiert'}` : ''}</span>
+              <span className="ftl-ph">{pre ? 'Bereit?' : ph ? `${PHASE_NAME[ph]}${running ? '' : ' · pausiert'}` : ''}</span>
               {cw && cw.hand !== 'both' && (
                 <span className={`ftl-hand ${cw.hand} ${isWork ? '' : 'next'}`}>
                   {isWork ? '' : 'Als Nächstes: '}
@@ -458,7 +459,14 @@ export function FingerTrainer({ id }: { id?: string }) {
                 </span>
               )}
             </div>
-            <div className={`ftl-sec ${soon ? 'soon' : ''}`}>{Math.ceil(remaining)}</div>
+            {pre ? (
+              <div className="ftl-sec ftl-total">
+                {clock(leftSec)}
+                <small>Dauer inkl. Pausen</small>
+              </div>
+            ) : (
+              <div className={`ftl-sec ${soon ? 'soon' : ''}`}>{Math.ceil(remaining)}</div>
+            )}
           </div>
           {step && step.sec > 0 && (
             <div className="hang-bar ftl-bar">
@@ -490,6 +498,8 @@ export function FingerTrainer({ id }: { id?: string }) {
           </div>
         </div>
         <div className="ftl-side">
+          {pre && <WarmupCard routine={session?.finger?.warmup ?? WARMUP_ROUTINE} back={route || 'train'} />}
+          {pre && !bluetoothAvailable() && <p className="ftl-note">Bluetooth geht in Safari nicht. Für Live-Messung die App in Bluefy öffnen. Der Timer läuft trotzdem.</p>}
           {block && cw && (
             <div className="hang-info ftl-info">
               <span className="hang-tag">{isWork ? 'Jetzt' : 'Als Nächstes'}</span>
@@ -513,6 +523,12 @@ export function FingerTrainer({ id }: { id?: string }) {
           )}
         </div>
         {(dev.error || err) && <p className="ftl-err">{dev.error || err}</p>}
+        {pre ? (
+          <div className="hang-ctrl">
+            <button className="stop ftl-start" onClick={start}>▶ Start</button>
+            {session && <button onClick={cancel}>✕ Zurück</button>}
+          </div>
+        ) : (
         <div className="hang-ctrl">
           {running ? <button onClick={pause}>❚❚ Pause</button> : <button onClick={start}>▶ Weiter</button>}
           <button onClick={skip}>⏭ Weiter</button>
@@ -529,6 +545,7 @@ export function FingerTrainer({ id }: { id?: string }) {
             </button>
           )}
         </div>
+        )}
       </div>
     )
   }

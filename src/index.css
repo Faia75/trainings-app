@@ -843,3 +843,14 @@ nav button { padding: 4px 8px; position: relative; }
 .ftl .ft-adj { justify-content: flex-start; }
 .ftl .ft-adj button { background: rgba(0,0,0,.3); color: #fff; padding: 6px 14px; font-size: 1rem; }
 .ftl-target small { font-size: .6em; margin-left: 6px; opacity: .9; }
+/* Querformat vor dem Start */
+.ftl-total { font-size: 6.5rem; display: flex; flex-direction: column; align-items: flex-end; }
+.ftl-total small { font-size: 1rem; font-weight: 600; opacity: .8; letter-spacing: 0; }
+.ftl .ft-warmup { background: rgba(0,0,0,.25); color: #fff; border-radius: 18px; padding: 14px 18px; margin: 0; }
+.ftl .ft-warmup p { font-size: 1rem; }
+.ftl-note { margin: 0; font-size: .9rem; opacity: .85; }
+.ftl .hang-ctrl .ftl-start { background: #16a34a; font-size: 1.3rem; }
+/* Aufwärm-Ringe */
+.sketch .sk-ring { fill: none; stroke: #3b82f6; stroke-width: 4.5; }
+.sketch .sk-wire { fill: none; stroke: #cbd5e1; stroke-width: 1.6; stroke-linecap: round; }
+.sketch .sk-wire.thin { stroke-width: 1.1; opacity: .8; }
