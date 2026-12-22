@@ -429,6 +429,43 @@ export const fingerCurl = (t: number, hint = false) => {
   )
 }
 
+/** Kunststoffring in der Hand drücken (t 0 = offen, 1 = gedrückt). */
+export const ringSqueeze = (t: number, hint = false) => {
+  const ry = 11 - 6 * t
+  const cy = 26 + 3 * t
+  return (
+    <g transform="translate(50,0)">
+      <ellipse cx={0} cy={cy} rx={11 + 2 * t} ry={ry} className="sk-ring" />
+      <rect x={-9} y={34} width={18} height={20} rx={5} className="sk-body" />
+      <line x1={-4} y1={60} x2={-4} y2={54} className="sk-limb" />
+      <line x1={4} y1={60} x2={4} y2={54} className="sk-limb" />
+      {[-6, -2, 2, 6].map((f) => (
+        <path key={f} d={`M${f},34 L${f},${cy - ry + 1} Q${f},${cy - ry - 4} ${f * 0.6},${cy - ry + 3}`} className="sk-limb thin" />
+      ))}
+      <path d="M-9,40 Q-15,32 -12,26" className="sk-limb thin" />
+      {hint && <path d="M18,18 L14,23 M18,40 L14,35" className="sk-accent" />}
+    </g>
+  )
+}
+
+/** Drahtring wird über einen gestreckten Finger gerollt (t 0 = Fingerspitze, 1 = Fingerwurzel). */
+export const wireRing = (t: number, hint = false) => {
+  const y = 14 + 16 * t
+  return (
+    <g transform="translate(50,0)">
+      <rect x={-8} y={34} width={16} height={20} rx={5} className="sk-body" />
+      <rect x={-8} y={28} width={16} height={9} rx={4} className="sk-body" />
+      <line x1={-4} y1={60} x2={-4} y2={54} className="sk-limb" />
+      <line x1={4} y1={60} x2={4} y2={54} className="sk-limb" />
+      <line x1={-4} y1={30} x2={-4} y2={10} className="sk-limb thin sk-active" />
+      <path d={`M-9,${y} q1.5,-3 3,0 q1.5,3 3,0 q1.5,-3 3,0 q1.5,3 3,0 q1.5,-3 3,0`} className="sk-wire" />
+      <ellipse cx={-4} cy={y} rx={5} ry={2.2} className="sk-wire thin" />
+      {hint && <path d="M8,12 L8,28" className="sk-accent dash" />}
+      {hint && <path d="M5,25 L8,28.5 L11,25 M5,15 L8,11.5 L11,15" className="sk-accent" />}
+    </g>
+  )
+}
+
 /** Eine Hand der Sehnengleit-Übung (auch für die Animation). */
 export const glideHand = (x: number, kind: 'flat' | 'hook' | 'fist') => (
     <g key={kind} transform={`translate(${x},0)`}>
@@ -523,6 +560,16 @@ export function Sketch({
             {line([4, 64], [96, 64], 'sk-floor')}
             {fingerCurl(0.35, !hideHints)}
           </>
+        ) : id === 'grip-ring' ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            {ringSqueeze(0.2, !hideHints)}
+          </>
+        ) : id === 'wire-ring-roll' ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            {wireRing(0.4, !hideHints)}
+          </>
         ) : id === 'tendon-glides' ? (
           <>
             {line([4, 64], [96, 64], 'sk-floor')}
@@ -552,4 +599,4 @@ export function Sketch({
   )
 }
 
-export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides', 'finger-curls-single']
+export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides', 'finger-curls-single', 'grip-ring', 'wire-ring-roll']

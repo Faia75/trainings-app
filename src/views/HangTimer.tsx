@@ -22,6 +22,11 @@ const PHASE = {
   switch: { label: 'Hand wechseln', bg: '#0e7490' },
 }
 const QUALITY = ['Abgebrochen / sehr unsauber', 'Unsauber', 'Okay', 'Sauber', 'Perfekt']
+/** Restzeit des Trainings als m:ss */
+const fmtClock = (sec: number) => {
+  const t = Math.max(0, Math.ceil(sec))
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+}
 const handLabel = (h: string) => (h === 'left' ? 'Links' : h === 'right' ? 'Rechts' : 'Beide Hände')
 const kgLabel = (kg?: number) => (kg ? `${kg > 0 ? '+' : ''}${kg} kg` : 'Körpergewicht')
 /** Last-Anzeige für einen Zug: Hangboard = Zusatzgewicht, Crimpblock = Gewicht am Block der jeweiligen Hand. */
@@ -270,7 +275,7 @@ function Runner({
       <div className="hang-top">
         <span>{title}</span>
         <span>
-          {doneReps}/{totalReps} {crimp ? 'Züge' : 'Hangs'}
+          noch {fmtClock(left + steps.slice(idx + 1).reduce((a, s) => a + s.sec, 0))} · {doneReps}/{totalReps} {crimp ? 'Züge' : 'Hangs'}
         </span>
       </div>
       {blocks.length > 1 && (
