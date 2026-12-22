@@ -171,9 +171,9 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
           Intensität
           <select value={s.intensity ?? ''} onChange={(e) => set('intensity', (e.target.value || undefined) as Intensity | undefined)}>
             <option value="">–</option>
-            <option value="easy">Locker</option>
-            <option value="moderate">Mittel</option>
-            <option value="hard">Hart</option>
+            <option value="easy">{s.section === 'endurance' ? 'Locker (Z1–2)' : 'Locker'}</option>
+            <option value="moderate">{s.section === 'endurance' ? 'Mittel (Z3)' : 'Mittel'}</option>
+            <option value="hard">{s.section === 'endurance' ? 'Hart (Z4–5)' : 'Hart'}</option>
           </select>
         </label>
       </div>

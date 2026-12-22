@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
 import { downloadBackup } from '../lib/backup'
 import { kvDel } from '../lib/idb'
 import { DEFAULT_LIMITS, limitsOf } from '../lib/readiness'
-import { hrLimits } from '../lib/stats'
+import { topHr20 } from '../lib/perf'
+import { ZONES, zoneLimits, zonesFromThreshold, type ZoneLimits } from '../lib/zones'
+import { addDays, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
@@ -85,7 +87,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         value: ({ config }) => `${gymsOf(config).length}`,
         view: () => <GymSettings />,
       },
-      { key: 'ausdauer', label: 'Pulsgrenzen Ausdauer', icon: '❤️', bg: '#dc2626', value: ({ config }) => `locker bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+      { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
       { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
     ],
   },
@@ -199,49 +201,72 @@ function StorageSettings() {
   )
 }
 
+/** Obergrenzen Z1–Z4; Z3 endet einen Schlag vor "hart". */
+const ZONE_FIELDS: { zone: number; get: (l: ZoneLimits) => number; set: (l: ZoneLimits, v: number) => ZoneLimits }[] = [
+  { zone: 0, get: (l) => l.z1, set: (l, v) => ({ ...l, z1: v }) },
+  { zone: 1, get: (l) => l.easy, set: (l, v) => ({ ...l, easy: v }) },
+  { zone: 2, get: (l) => l.hard - 1, set: (l, v) => ({ ...l, hard: v + 1 }) },
+  { zone: 3, get: (l) => l.z4, set: (l, v) => ({ ...l, z4: v }) },
+]
+const zonesOk = (l: ZoneLimits) => l.z1 > 60 && l.easy > l.z1 && l.hard - 1 > l.easy && l.z4 >= l.hard && l.z4 < 230
+
 function EnduranceSettings() {
-  const { config, saveConfig } = useStore()
-  const foot = hrLimits('run', config)
-  const ride = hrLimits('ride', config)
-  const [v, setV] = useState({ fe: foot.easy, fh: foot.hard, re: ride.easy, rh: ride.hard })
+  const { config, saveConfig, sessions, ensureRange } = useStore()
+  useEffect(() => {
+    void ensureRange(addDays(today(), -365), today())
+  }, [ensureRange])
+  const [foot, setFoot] = useState(() => zoneLimits('run', config))
+  const [ride, setRide] = useState(() => zoneLimits('ride', config))
   const [msg, setMsg] = useState('')
-  const ok = v.fe > 80 && v.fh > v.fe && v.re > 80 && v.rh > v.re
-  const field = (k: keyof typeof v, label: string) => (
-    <label>
-      {label}
-      <input type="number" inputMode="numeric" value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} />
-    </label>
-  )
+  const ok = zonesOk(foot) && zonesOk(ride)
   return (
     <section>
       <p className="muted">
-        Locker heisst: ganze Sätze sprechen geht problemlos. Hart heisst: ab der Schwelle, die du etwa eine Stunde am Limit halten kannst. Dazwischen liegt mittel.
+        Z2 endet dort, wo du gerade noch ganze Sätze sprechen kannst. Z4 beginnt kurz unter der Schwelle, die du etwa eine Stunde halten kannst. Ändern sich die Grenzen, rechnet die App auch alle alten
+        Einheiten neu.
       </p>
-      <div className="card">
-        <b>Laufen, Langlauf, Skitour, Berg</b>
-        <div className="row">
-          {field('fe', 'locker bis')}
-          {field('fh', 'hart ab')}
-        </div>
-      </div>
-      <div className="card">
-        <b>Velo</b>
-        <div className="row">
-          {field('re', 'locker bis')}
-          {field('rh', 'hart ab')}
-        </div>
-      </div>
-      {!config.hrZones && <p className="hint">Alles ausser „locker bis“ zu Fuss ist geschätzt. Trag deine Werte ein, wenn du sie aus einem Test kennst.</p>}
-      <button
-        className="btn small"
-        disabled={!ok}
-        onClick={() => saveConfig({ ...config, hrEasyMax: v.fe, hrZones: { foot: { easy: v.fe, hard: v.fh }, ride: { easy: v.re, hard: v.rh } } }).then(() => setMsg('Gespeichert.'))}
-      >
+      <ZoneEditor title="Laufen, Langlauf, Skitour, Berg" v={foot} onChange={setFoot} best={topHr20(sessions, false)} />
+      <ZoneEditor title="Velo" v={ride} onChange={setRide} best={topHr20(sessions, true)} />
+      {!config.hrZones && <p className="hint">Bis auf „Z2 bis“ zu Fuss sind die Grenzen geschätzt.</p>}
+      <button className="btn small" disabled={!ok} onClick={() => saveConfig({ ...config, hrEasyMax: foot.easy, hrZones: { foot, ride } }).then(() => setMsg('Gespeichert.'))}>
         Speichern
       </button>
-      {!ok && <p className="hint">„hart ab“ muss über „locker bis“ liegen.</p>}
+      {!ok && <p className="hint">Jede Zone muss höher enden als die davor.</p>}
       {msg && <p className="hint">{msg}</p>}
     </section>
+  )
+}
+
+function ZoneEditor({ title, v, onChange, best }: { title: string; v: ZoneLimits; onChange: (l: ZoneLimits) => void; best?: Session }) {
+  const [thr, setThr] = useState('')
+  const t = Number(thr)
+  return (
+    <div className="card">
+      <b>{title}</b>
+      <div className="zone-edit">
+        {ZONE_FIELDS.map((f) => (
+          <label key={f.zone}>
+            <i style={{ background: ZONES[f.zone].color }} />
+            {ZONES[f.zone].label} bis
+            <input type="number" inputMode="numeric" value={f.get(v) || ''} onChange={(e) => onChange(f.set(v, Number(e.target.value)))} />
+          </label>
+        ))}
+      </div>
+      <label>
+        Schwellenpuls, falls bekannt
+        <span className="row">
+          <input type="number" inputMode="numeric" placeholder={best ? `z. B. ${best.endurance!.hr20}` : ''} value={thr} onChange={(e) => setThr(e.target.value)} />
+          <button className="btn small" disabled={!(t >= 120 && t <= 210)} onClick={() => onChange(zonesFromThreshold(t))}>
+            Zonen berechnen
+          </button>
+        </span>
+      </label>
+      {best && (
+        <p className="hint">
+          Dein höchster 20-Minuten-Puls der letzten 12 Monate: <b>{best.endurance!.hr20}</b> ({shortDate(best.date)}, {best.title}). War das voll am Limit, liegt dein Schwellenpuls etwa dort.
+        </p>
+      )}
+    </div>
   )
 }
 

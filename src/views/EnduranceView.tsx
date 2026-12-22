@@ -1,14 +1,16 @@
 import { useEffect, useMemo } from 'react'
-import { BarChart, SplitBar, StackedBars } from '../components/Charts'
-import { hrColor } from '../components/Laps'
+import { BarChart, StackedBars } from '../components/Charts'
+import { BestTable, EfficiencyChart } from '../components/Progress'
+import { ZoneCard } from '../components/Zones'
 import { SessionCard } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
-import { acwr, hrLimits, zoneMinutes } from '../lib/stats'
-import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, currentLabel, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
+import { acwr } from '../lib/stats'
+import { ZONES, hrColor, zoneLimits, zoneTimes } from '../lib/zones'
+import { PERIOD_LABEL, PeriodSwitch, type Period, historyStart, perLabel, periodMinutes, periodSums, currentLabel, planRange, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { useStore } from '../lib/store'
-import type { EnduranceType, Session } from '../lib/types'
+import type { AppConfig, EnduranceType, Session } from '../lib/types'
 import { LoadCard } from '../components/LoadCard'
 import { SectionNav } from '../components/SectionNav'
 import { CategoryToggles, useHidden } from '../lib/hidden'
@@ -19,7 +21,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const [period, setPeriod] = usePeriod()
   useEffect(() => {
     const h = historyStart(period)
-    ensureRange(h < addDays(today(), -180) ? h : addDays(today(), -180), addDays(today(), 60))
+    ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
   }, [ensureRange, period])
 
   const [hidden, toggle] = useHidden('endurance')
@@ -31,12 +33,8 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
 
   const rr = recentRange(period)
   const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
-  const zones = recent.map((s) => zoneMinutes(s, config))
-  const zoneSum = (k: 'easy' | 'moderate' | 'hard' | 'unknown') => zones.reduce((a, z) => a + z[k], 0)
-  const total = zoneSum('easy') + zoneSum('moderate') + zoneSum('hard')
-  const lapShare = total ? zones.filter((z) => z.from === 'laps').reduce((a, z) => a + z.easy + z.moderate + z.hard, 0) / total : 0
-  const foot = hrLimits('run', config)
-  const ride = hrLimits('ride', config)
+  const zoneRows = periodSums(list, period, (s) => Object.fromEntries(zoneTimes(s, config).min.map((m, i) => [ZONES[i].key, m])))
+  const mountain = sport === 'skitour' || sport === 'hike'
 
   const pr = planRange(period)
   const week = all.filter((s) => s.date >= pr.from && s.date <= pr.to)
@@ -62,30 +60,30 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
         )}
       </section>
 
-      {(sport === 'run' || sport === 'ride') && <PerfChart key={sport + period} sport={sport} list={list} period={period} />}
+      {(sport === 'run' || sport === 'ride') && <PerfChart key={sport + period} sport={sport} list={list} period={period} config={config} />}
 
       <section className="grid2">
-        <div className="card">
-          <span className="label">Intensität ({recentLabel(period)})</span>
-          <SplitBar
-            parts={[
-              { label: 'Locker', value: zoneSum('easy'), color: '#22c55e' },
-              { label: 'Mittel', value: zoneSum('moderate'), color: '#eab308' },
-              { label: 'Hart', value: zoneSum('hard'), color: '#ef4444' },
-              { label: 'Unbekannt', value: zoneSum('unknown'), color: '#64748b' },
-            ]}
-          />
-          <span className="sub">
-            Minuten nach Puls: {sport !== 'ride' && `zu Fuss und Ski locker bis ${foot.easy}, hart ab ${foot.hard}`}
-            {sport === 'all' && '; '}
-            {(sport === 'ride' || sport === 'all') && `Velo locker bis ${ride.easy}, hart ab ${ride.hard}`}. {Math.round(lapShare * 100)} % der Zeit aus Runden gerechnet, sonst aus dem Durchschnittspuls.
-          </span>
-          <button className="btn small" onClick={() => go('einstellungen/ausdauer')}>
-            Pulsgrenzen anpassen ›
-          </button>
-        </div>
+        <ZoneCard list={recent} config={config} label={recentLabel(period)} />
         <LoadCard title="Belastung Ausdauer" v={acwr(section, today(), () => true, config)} hint="alle Ausdauersportarten" />
       </section>
+
+      {zoneRows.some((r) => Object.values(r.values).some((v) => v > 0)) && (
+        <section>
+          <h3>Pulszonen {perLabel(period)}</h3>
+          <StackedBars rows={zoneRows} series={ZONES.map((z) => ({ key: z.key, label: `${z.label} ${z.name}`, color: z.color }))} xLabel={PERIOD_LABEL[period]} />
+        </section>
+      )}
+
+      {(sport === 'run' || sport === 'ride') && <EfficiencyChart key={'eff' + sport} sport={sport} list={list} config={config} days={period === 'week' ? 90 : period === 'month' ? 180 : 365} />}
+      {sport === 'run' && <BestTable list={list} kind="bestRun" config={config} />}
+      {sport === 'ride' && <BestTable list={list} kind="bestW" config={config} />}
+      {mountain && <BestTable list={list} kind="bestClimb" config={config} />}
+      {mountain && (
+        <section>
+          <h3>Höhenmeter {perLabel(period)}</h3>
+          <StackedBars unit="n" yLabel="hm" xLabel={PERIOD_LABEL[period]} rows={periodSums(list, period, (s) => ({ hm: s.endurance?.elevationM ?? 0 }))} series={[{ key: 'hm', label: 'Höhenmeter', color: typeInfo(sport).color }]} legend={false} />
+        </section>
+      )}
 
       <section>
         <h3>{currentLabel(period)}: geplant vs. gemacht</h3>
@@ -154,11 +152,13 @@ const sumMin = (l: Session[]) => l.reduce((a, s) => a + (s.durationMin ?? 0), 0)
 const timeMin = (s: Session) => s.endurance?.movingTimeMin ?? s.durationMin ?? 0
 const fmtPace = (sec: number) => fmtSec(sec).replace(' s', '')
 
-function PerfChart({ sport, list, period }: { sport: 'run' | 'ride'; list: Session[]; period: Period }) {
+function PerfChart({ sport, list, period, config }: { sport: 'run' | 'ride'; list: Session[]; period: Period; config: AppConfig }) {
   const done = list.filter((s) => s.status === 'done' && (s.endurance?.distanceKm ?? 0) > 0.5 && timeMin(s) > 0)
+  // Ohne Leistungsmesser schätzt Strava die Watt: nicht mit gemessenen Werten mischen
+  const measured = done.some((s) => s.endurance?.deviceWatts)
   const hasW = sport === 'ride' && done.some((s) => s.endurance?.avgWatts)
   const metric: 'pace' | 'watt' | 'speed' = sport === 'run' ? 'pace' : hasW ? 'watt' : 'speed'
-  const valid = done.filter((s) => (metric === 'watt' ? !!s.endurance?.avgWatts : true))
+  const valid = done.filter((s) => (metric === 'watt' ? !!s.endurance?.avgWatts && (!measured || !!s.endurance.deviceWatts) : true))
   /** Kennzahl über mehrere Aktivitäten: Pace = Zeit/Distanz, Watt zeitgewichtet. */
   const agg = (l: Session[]): number | null => {
     if (!l.length) return null
@@ -195,7 +195,7 @@ function PerfChart({ sport, list, period }: { sport: 'run' | 'ride'; list: Sessi
     key: g.key,
     x: g.x,
     value: agg(g.items),
-    color: single ? hrColor(g.items[0].endurance?.avgHr) : color,
+    color: single ? hrColor(g.items[0].endurance?.avgHr, zoneLimits(sport, config)) : color,
   }))
   const all = groups.flatMap((g) => g.items)
 
@@ -258,6 +258,7 @@ function PerfChart({ sport, list, period }: { sport: 'run' | 'ride'; list: Sessi
           )
         }}
       />
+      {metric === 'watt' && measured && <p className="hint">Nur Fahrten mit Leistungsmesser.</p>}
       {single && <p className="hint">Farbe = Ø Puls-Zone (Z1 blau … Z5 rot). {metric === 'pace' ? 'Höhere Säule = schneller.' : ''}</p>}
     </section>
   )

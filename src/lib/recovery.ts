@@ -1,5 +1,5 @@
 // Erholungsprüfung für die Planung: nur Hinweise, nichts wird verschoben.
-import { addDays, shortDate } from './dates'
+import { addDays, shortDate, weekStart } from './dates'
 import { isWarmup } from './fingerSteps'
 import { isInterval } from './categories'
 import { enduranceIntensity } from './stats'
@@ -27,6 +27,27 @@ export function hardLegs(s: Session, cfg: AppConfig): boolean {
   if (isInterval(s) || enduranceIntensity(s, cfg) === 'hard') return true
   const min = s.durationMin ?? 0
   return (s.type === 'run' && min >= 90) || ((s.type === 'hike' || s.type === 'skitour') && min >= 180)
+}
+
+const FINGER_TYPES = new Set<string>(['finger', 'campus', 'board', 'boulder', 'rope'])
+/** Klettertage pro Woche, getrennt nach harten und leichten Tagen für die Finger, dazu harte Tage ohne Ruhetag davor. */
+export function fingerDays(sessions: Session[], weeks: number, t: string) {
+  const hard = new Set<string>()
+  const any = new Set<string>()
+  for (const s of sessions) {
+    if (s.status !== 'done' || s.date > t || !FINGER_TYPES.has(s.type)) continue
+    any.add(s.date)
+    if (hardFinger(s)) hard.add(s.date)
+  }
+  const cur = weekStart(t)
+  const rows = Array.from({ length: weeks }, (_, i) => ({ week: addDays(cur, -7 * (weeks - 1 - i)), hard: 0, light: 0 }))
+  for (const d of any) {
+    const r = rows.find((x) => x.week === weekStart(d))
+    if (r) r[hard.has(d) ? 'hard' : 'light']++
+  }
+  const from = addDays(t, -27)
+  const recent = [...hard].filter((d) => d >= from)
+  return { rows, recent: recent.length, tight: recent.filter((d) => hard.has(addDays(d, -1))).length }
 }
 
 /** Hinweise je geplanter Einheit (id -> Texte). Berücksichtigt auch schon Erledigtes. */

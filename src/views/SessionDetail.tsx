@@ -25,6 +25,8 @@ import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
 import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
+import { SessionZones } from '../components/Zones'
+import { zoneTimes } from '../lib/zones'
 import { CampusRow } from './CampusView'
 import { Bolt } from '../components/Bolt'
 
@@ -48,7 +50,9 @@ export function SessionDetail({ id }: { id: string }) {
     }
   }
   const update = (patch: Partial<Session>) => run(() => save({ ...s, ...patch }, s))
-  const intensity = s.section === 'endurance' ? enduranceIntensity(s, config) : s.intensity
+  // Mit Puls zeigt die Einheit ihre Zonen, die grobe Intensität braucht es dann nicht
+  const zones = s.section === 'endurance' && zoneTimes(s, config).total > 0
+  const intensity = zones ? undefined : s.section === 'endurance' ? enduranceIntensity(s, config) : s.intensity
 
   return (
     <div className="page detail">
@@ -134,7 +138,8 @@ export function SessionDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {s.endurance?.laps && s.endurance.laps.length > 1 && <LapsDetail s={s} />}
+      {zones && <SessionZones s={s} config={config} />}
+      {s.endurance?.laps && s.endurance.laps.length > 1 && <LapsDetail s={s} config={config} />}
 
       {s.status === 'done' && <PainSection key={JSON.stringify(s.pain ?? null)} s={s} busy={busy} onSave={(pain) => update({ pain })} />}
 

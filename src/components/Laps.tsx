@@ -1,25 +1,17 @@
 import { useState } from 'react'
 import { fmtSec } from '../lib/dates'
-import type { Session } from '../lib/types'
+import { hrColor, zoneLimits } from '../lib/zones'
+import type { AppConfig, Session } from '../lib/types'
 
 // Runden einer Ausdauereinheit: Balken (Breite = Dauer, Höhe = Watt bzw. Tempo, Farbe = Puls) + Tabelle.
 
 const PACE_SPORTS = new Set(['run', 'hike', 'xcski'])
 
-export function hrColor(hr?: number, max = 195) {
-  if (!hr) return '#64748b'
-  const p = hr / max
-  if (p < 0.68) return '#60a5fa' // Z1
-  if (p < 0.78) return '#22c55e' // Z2
-  if (p < 0.85) return '#eab308' // Z3
-  if (p < 0.92) return '#f97316' // Z4
-  return '#ef4444' // Z5
-}
-
 const pace = (sec: number, m: number) => (m > 0 ? fmtSec((sec / m) * 1000).replace(' s', '') + ' /km' : '–')
 const speed = (sec: number, m: number) => (sec > 0 ? `${((m / sec) * 3.6).toFixed(1)} km/h` : '–')
 
-export function LapsDetail({ s }: { s: Session }) {
+export function LapsDetail({ s, config }: { s: Session; config: AppConfig }) {
+  const lim = zoneLimits(s.type, config)
   const laps = s.endurance!.laps!
   const usePace = PACE_SPORTS.has(s.type)
   const hasW = laps.some((l) => l.avgW)
@@ -64,7 +56,7 @@ export function LapsDetail({ s }: { s: Session }) {
             const r = (
               <g key={i} className="bar-hit" opacity={sel !== null && sel !== i ? 0.35 : 1} onClick={() => setSel(sel === i ? null : i)}>
                 <rect x={x} y={pad.t} width={w} height={H - pad.t - pad.b} fill="transparent" />
-                <rect x={x + 0.5} y={top} width={Math.max(1, w - 1)} height={H - pad.b - top} rx={1.5} fill={hrColor(l.avgHr)} />
+                <rect x={x + 0.5} y={top} width={Math.max(1, w - 1)} height={H - pad.b - top} rx={1.5} fill={hrColor(l.avgHr, lim)} />
               </g>
             )
             x += w
@@ -107,7 +99,7 @@ export function LapsDetail({ s }: { s: Session }) {
           {laps.map((l, i) => (
             <tr key={i} className={sel === i ? 'sel' : ''} onClick={() => setSel(sel === i ? null : i)}>
               <td>
-                <i className="zone" style={{ background: hrColor(l.avgHr) }} />
+                <i className="zone" style={{ background: hrColor(l.avgHr, lim) }} />
                 {i + 1}
               </td>
               <td>{fmtSec(l.sec)}</td>

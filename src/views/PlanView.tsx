@@ -6,6 +6,7 @@ import { addDays, dayLabel, fmtDuration, shortDate, today, weekStart, WEEKDAYS }
 import { planWarnings } from '../lib/recovery'
 import { applyStep, capLoad, latestLoads, progression } from '../lib/progression'
 import { goalState, metricOf } from '../lib/goals'
+import { WeekLoadSection } from '../components/FormCharts'
 import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
 import { matchItems, type Item } from '../lib/plan'
@@ -64,6 +65,8 @@ export function PlanView({ edit }: { edit?: string }) {
 
   useEffect(() => {
     if (block) ensureRange(addDays(block.start, -28), blockEnd(block))
+    // Last pro Woche: 5 Wochen zurück plus 4 Wochen für den Schnitt, 3 Wochen voraus
+    void ensureRange(addDays(today(), -70), addDays(today(), 28))
   }, [block, ensureRange])
 
   if (edit) return <BlockEditor id={edit === 'neu' ? undefined : edit} blocks={blocks} />
@@ -427,6 +430,13 @@ export function PlanView({ edit }: { edit?: string }) {
           </b>
         </div>
       </div>
+
+      {!health && (
+        <div className="card">
+          <span className="label">Last pro Woche mit Plan ({FILTERS.find((f) => f.key === filter)!.label})</span>
+          <WeekLoadSection key={filter} sessions={filter === 'all' ? sessions : sessions.filter((s) => s.section === filter)} config={config} back={5} ahead={3} />
+        </div>
+      )}
 
       <div className="row2">
         <button className="btn" onClick={() => go('planung/neu')}>

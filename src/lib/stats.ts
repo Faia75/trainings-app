@@ -1,5 +1,6 @@
 import { addDays, weekStart } from './dates'
 import { refKey, refVals, refValue } from './fingerProfile'
+import { zoneTimes } from './zones'
 import type { AppConfig, Intensity, Session, SessionType } from './types'
 
 /** Ab dieser Relative Effort pro Stunde gilt eine Einheit als hart (Schätzung). */
@@ -24,36 +25,20 @@ export function weeklyMinutes(sessions: Session[], weeks: number, endIso: string
   return rows
 }
 
-/** Pulsgrenzen je Sportart. Ohne eigene Werte geschätzt: hart ab locker + 23, auf dem Velo rund 7 Schläge tiefer. */
-export function hrLimits(type: SessionType, cfg: AppConfig): { easy: number; hard: number } {
-  const footEasy = cfg.hrZones?.foot?.easy ?? cfg.hrEasyMax
-  const footHard = cfg.hrZones?.foot?.hard ?? footEasy + 23
-  if (type !== 'ride') return { easy: footEasy, hard: footHard }
-  return { easy: cfg.hrZones?.ride?.easy ?? footEasy - 7, hard: cfg.hrZones?.ride?.hard ?? footHard - 7 }
-}
-
 export interface ZoneMin {
-  easy: number
-  moderate: number
-  hard: number
+  easy: number // Z1–Z2
+  moderate: number // Z3
+  hard: number // Z4–Z5
   unknown: number
-  from: 'laps' | 'avg' | 'manual' | 'effort' | 'none' // woher die Aufteilung kommt
+  from: 'sec' | 'laps' | 'avg' | 'manual' | 'effort' | 'none' // woher die Aufteilung kommt
 }
 
-/** Minuten je Intensität: aus den Runden, sonst aus dem Durchschnittspuls, sonst geschätzt. */
+/** Minuten locker/mittel/hart: aus den Pulszonen, ohne Puls aus der angegebenen Intensität oder geschätzt. */
 export function zoneMinutes(s: Session, cfg: AppConfig): ZoneMin {
-  const total = s.endurance?.movingTimeMin ?? s.durationMin ?? 0
+  const t = zoneTimes(s, cfg)
+  if (t.from !== 'none') return { easy: t.min[0] + t.min[1], moderate: t.min[2], hard: t.min[3] + t.min[4], unknown: 0, from: t.from }
+  const total = t.missing
   const z: ZoneMin = { easy: 0, moderate: 0, hard: 0, unknown: 0, from: 'none' }
-  const lim = hrLimits(s.type, cfg)
-  const zone = (hr: number): Intensity => (hr <= lim.easy ? 'easy' : hr >= lim.hard ? 'hard' : 'moderate')
-  const laps = (s.endurance?.laps ?? []).filter((l) => l.avgHr && l.sec > 0)
-  const lapSec = laps.reduce((a, l) => a + l.sec, 0)
-  if (laps.length > 1 && lapSec / 60 >= total * 0.7) {
-    // auf die Gesamtdauer hochrechnen, falls einzelne Runden keinen Puls haben
-    for (const l of laps) z[zone(l.avgHr!)] += (l.sec / lapSec) * total
-    return { ...z, from: 'laps' }
-  }
-  if (s.endurance?.avgHr) return { ...z, [zone(s.endurance.avgHr)]: total, from: 'avg' }
   if (s.intensity) return { ...z, [s.intensity]: total, from: 'manual' }
   // Ohne Puls: Schätzung über Strava Relative Effort pro Stunde
   const re = s.endurance?.relativeEffort
@@ -67,7 +52,8 @@ export function enduranceIntensity(s: Session, cfg: AppConfig): Intensity | unde
   const z = zoneMinutes(s, cfg)
   const total = z.easy + z.moderate + z.hard
   if (!total) return undefined
-  if (z.hard >= 10 || z.hard / total >= 0.25) return 'hard'
+  // 10 harte Minuten machen eine kurze Einheit hart, eine lange Tour mit ein paar Rampen noch nicht
+  if ((z.hard >= 10 && z.hard / total >= 0.08) || z.hard / total >= 0.25) return 'hard'
   return (z.moderate + z.hard) / total >= 0.25 ? 'moderate' : 'easy'
 }
 
@@ -93,16 +79,21 @@ export const DENSITY: Partial<Record<SessionType, number>> = {
 /** Übliche Anstrengung je Kategorie, wenn keine angegeben ist (Schätzung). */
 const TYPE_RPE: Partial<Record<SessionType, number>> = {
   board: 8, campus: 8, finger: 7, boulder: 6, rope: 6, strength: 6, technique: 4, mobility: 2, stretch: 2, prevention: 4, physio: 3, rehab: 3,
+  ride: 4, run: 4, xcski: 4, skitour: 4, hike: 3, other: 4,
 }
 const INTENSITY_RPE: Record<Intensity, number> = { easy: 3, moderate: 6, hard: 8 }
+/** Anstrengung je Pulszone Z1–Z5. */
+const ZONE_RPE = [2, 3.5, 5.5, 7.5, 9]
 
 /** Anstrengung 1–10: angegeben, bei Ausdauer aus dem Puls gerechnet, sonst nach Kategorie geschätzt. */
 export function rpeOf(s: Session, cfg: AppConfig): { rpe: number; from: 'given' | 'hr' | 'guess' } {
   if (s.rpe) return { rpe: s.rpe, from: 'given' }
   if (s.section === 'endurance') {
+    const t = zoneTimes(s, cfg)
+    if (t.total) return { rpe: t.min.reduce((a, m, i) => a + m * ZONE_RPE[i], 0) / t.total, from: 'hr' }
     const z = zoneMinutes(s, cfg)
     const total = z.easy + z.moderate + z.hard
-    if (total) return { rpe: (z.easy * 3 + z.moderate * 5.5 + z.hard * 8) / total, from: z.from === 'laps' || z.from === 'avg' ? 'hr' : 'guess' }
+    if (total) return { rpe: (z.easy * 3 + z.moderate * 5.5 + z.hard * 8) / total, from: 'guess' }
   }
   return { rpe: s.intensity ? INTENSITY_RPE[s.intensity] : (TYPE_RPE[s.type] ?? 5), from: 'guess' }
 }
