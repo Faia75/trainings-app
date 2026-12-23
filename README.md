@@ -24,7 +24,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 
 | Ort | Inhalt |
 | --- | --- |
-| `src/App.tsx` | Navigation: Übersicht (nur ab 1200 px Breite, dort Startseite), Heute, Kalender, Aufzeichnen, Planung, Auswertung |
+| `src/App.tsx` | Navigation: Übersicht (Startseite am Laptop, am iPad quer ein Reiter), Heute, Kalender, Aufzeichnen, Planung, Auswertung |
 | `src/views/` | Eine Datei pro Ansicht bzw. Trainer |
 | `src/components/` | Diagramme, Eingaben, Übungsskizzen |
 | `src/lib/store.tsx` | Laden, Speichern, Abgleich |

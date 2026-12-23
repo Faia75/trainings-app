@@ -378,10 +378,38 @@ test.describe('am Laptop', () => {
     await expect(page).toHaveURL(/#\/uebersicht/)
     await page.getByRole('group', { name: 'Muskelkarte zeigt' }).getByRole('button', { name: 'Nur Kraft' }).click()
     await expect(page.getByText('keine Übungen mit Muskelzuordnung')).toBeVisible()
+    await expect(page.getByText('Kraft- und Reha-Übungen, letzte 7 Tage')).toBeVisible()
+    await page.getByRole('group', { name: 'Zeitraum der Muskelkarte' }).getByRole('button', { name: '28 Tage' }).click()
+    await expect(page.getByText('Kraft- und Reha-Übungen, letzte 28 Tage')).toBeVisible()
+    await page.getByRole('group', { name: 'Muskelkarte zeigt' }).getByRole('button', { name: 'Ermüdung' }).click()
+    await expect(page.getByText('Geschätzter Stand jetzt, 08:00 Uhr')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Zeitraum der Muskelkarte' })).toHaveCount(0)
     await page.getByRole('navigation').getByRole('button', { name: 'Heute' }).click()
     await expect(page.getByText("Wie geht's dir heute?")).toBeVisible()
   })
 })
+
+// iPad Safari meldet sich als Mac mit Touchscreen
+for (const [name, viewport] of [['11 Zoll', { width: 1180, height: 760 }], ['13 Zoll', { width: 1366, height: 950 }]] as const)
+  test.describe(`am iPad quer, ${name}`, () => {
+    test.use({ viewport, hasTouch: true, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15' })
+    test('Heute bleibt Startseite, die Übersicht ist ein Reiter und hochkant weg', async ({ page }) => {
+      await setup(page)
+      await page.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }))
+      await page.goto('/')
+      await expect(page).toHaveURL(/#\/heute/)
+      await page.getByRole('navigation').getByRole('button', { name: 'Übersicht' }).tap()
+      await expect(page.getByRole('heading', { name: 'Wie müde bin ich?' })).toBeVisible()
+      // Antippen zeigt die Werte, daneben tippen schliesst sie
+      const chart = page.getByRole('img', { name: /Ermüdung der Finger der letzten/ })
+      await chart.tap()
+      await expect(page.locator('.ov-tip')).toBeVisible()
+      await page.getByRole('heading', { name: 'Ausdauer', exact: true }).tap()
+      await expect(page.locator('.ov-tip')).toHaveCount(0)
+      await page.setViewportSize({ width: viewport.height, height: viewport.width })
+      await expect(page.getByRole('navigation').getByRole('button', { name: 'Übersicht' })).toHaveCount(0)
+    })
+  })
 
 test('am iPhone bleibt Heute die Startseite', async ({ page }) => {
   await setup(page)
