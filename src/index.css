@@ -719,9 +719,9 @@ nav button { padding: 4px 8px; position: relative; }
 .bodymap .bm-cap { fill: var(--muted); font-size: 44px; letter-spacing: .04em; }
 .ex-legend { display: flex; flex-direction: column; gap: 12px; }
 .ex-leg b { display: block; font-size: .8rem; margin-bottom: 6px; }
-.ex-leg.stretch { --m: #facc15; }
-.ex-leg.strength { --m: #fb7185; }
-.ex-leg.mobile { --m: #7dd3fc; }
+.ex-leg.m-stretch { --m: #facc15; }
+.ex-leg.m-strength { --m: #fb7185; }
+.ex-leg.m-mobile { --m: #7dd3fc; }
 .ex-leg b { color: var(--m); }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ex-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card2); font-size: .85rem; text-align: left; }

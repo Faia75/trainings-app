@@ -159,7 +159,7 @@ export function ExerciseMap({ targets }: { targets: Targets }) {
       <BodyMap targets={targets} sel={sel} onPick={(r, via) => via === 'tap' && MODES.some((m) => targets[m]?.includes(r)) && toggle(r)} />
       <div className="ex-legend">
         {modes.map((m) => (
-          <div key={m} className={`ex-leg ${m}`}>
+          <div key={m} className={`ex-leg m-${m}`}>
             <b>{MODE_LABEL[m]}</b>
             <div className="ex-chips">
               {targets[m]!.map((r) => (
