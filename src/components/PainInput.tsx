@@ -1,5 +1,5 @@
 // Schmerzabfrage 0–10 für Finger, Ellbogen und Knie (Abschluss einer Einheit, Nachfrage auf "Heute").
-import { isBlackrollOnly } from '../lib/strava'
+import { loadsKnee } from '../lib/knee'
 import type { Pain, Session } from '../lib/types'
 
 export const PAIN_LABEL: Record<keyof Pain, string> = {
@@ -10,11 +10,8 @@ export const PAIN_LABEL: Record<keyof Pain, string> = {
   kneeNext: 'Knie, nächster Morgen',
 }
 
-/** Einheiten, nach denen das Knie abgefragt wird: Knie-Kraft, Laufen, Ski, Berg. */
-export const loadsKnee = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>) =>
-  s.type === 'run' || s.type === 'skitour' || s.type === 'piste' || s.type === 'hike' || (s.type === 'rehab' && !isBlackrollOnly(s as Session))
 /** Welche Stellen bei dieser Einheit zählen. */
-export const painAreas = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>): (keyof Pain)[] =>
+export const painAreas = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises' | 'durationMin'>): (keyof Pain)[] =>
   ['boulder', 'board', 'finger', 'campus', 'rope'].includes(s.type) ? ['finger', 'elbow'] : s.type === 'strength' ? ['elbow', 'knee'] : loadsKnee(s) ? ['knee'] : []
 
 const tone = (n: number) => (n <= 2 ? 'ok' : n <= 4 ? 'mid' : 'bad')

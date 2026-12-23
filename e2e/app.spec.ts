@@ -264,6 +264,20 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await expect(page.getByText('weicht deutlich ab')).toBeVisible()
 })
 
+test('Knie: Nachfrage nach langem Langlauf, die Auswertung zeigt ab wann es reagiert', async ({ page }) => {
+  const gh = await setup(page)
+  const ski = (id: string, date: string, durationMin: number, o = {}) => ({ id, date, section: 'endurance', type: 'xcski', status: 'done', title: 'Langlauf', durationMin, ...o })
+  gh.set(MONTH, [...plan, ski('kurz1', '2026-03-09', 40), ski('lang', '2026-03-09', 150), ski('ok', '2026-03-05', 80, { pain: { knee1h: 0 } })])
+  await page.goto('/#/heute')
+  const card = page.locator('section', { hasText: 'Wie hat das Knie reagiert?' })
+  await expect(card.locator('.card')).toHaveCount(1)
+  await card.getByRole('group', { name: 'Knie, 1 h danach' }).getByRole('button', { name: '4', exact: true }).click()
+  await card.getByRole('button', { name: 'Speichern' }).click()
+  await expect.poll(() => (saved(gh, 'lang') as { pain?: object } | undefined)?.pain).toEqual({ knee1h: 4 })
+  await page.goto('/#/mobilitaet/knie')
+  await expect(page.getByRole('row', { name: /Langlauf/ })).toContainText('1 h 202 h 304/10')
+})
+
 test('Woche als frei markieren und Intervalle planen', async ({ page }) => {
   const gh = await setup(page)
   gh.set('config.json', { ...config, planBlocks: [{ id: 'b', name: 'Block 1', start: '2026-03-09' }] })

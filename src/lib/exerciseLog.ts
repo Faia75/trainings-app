@@ -1,6 +1,7 @@
 // Verlauf und Vorschläge für Knie- und Kraftübungen (Wiederholungen, Gewicht, Schmerz).
-import { shortDate } from './dates'
+import { addDays, shortDate } from './dates'
 import { exDef, matchExercise, type ExDef } from './exercises'
+import { typeInfo } from './categories'
 import type { Exercise, Session } from './types'
 
 type SetEntry = { kg?: number; reps?: number }
@@ -74,21 +75,35 @@ export interface ExStep {
   next?: { reps?: number; kg?: number }
 }
 
-/** Schmerz einer Einheit an der Stelle, die diese Übung belastet. undefined = nichts angegeben. */
-function painOf(s: Session, leg: boolean): { max: number; calm: boolean } | undefined {
+type Checks = Record<string, { knee?: number }>
+const nums = (l: (number | undefined)[]) => l.filter((v): v is number => v !== undefined)
+
+/** Schmerz bei der Übung selbst. undefined = nichts angegeben. */
+function painOf(s: Session, leg: boolean): number | undefined {
   const p = s.pain
-  const vals = leg ? [p?.knee, p?.knee1h, p?.kneeNext] : [p?.elbow, p?.finger]
-  const given = vals.filter((v): v is number => v !== undefined)
-  if (!given.length) return undefined
-  // Am nächsten Morgen nicht schlimmer als während der Einheit
-  return { max: Math.max(...given), calm: !leg || (p?.kneeNext !== undefined && p.kneeNext <= Math.max(p.knee ?? 0, 1)) }
+  const v = nums(leg ? [p?.knee, p?.knee1h, p?.kneeNext] : [p?.elbow, p?.finger])
+  return v.length ? Math.max(...v) : undefined
+}
+
+/** Knie im Alltag: Tages-Check und Reaktion auf andere Einheiten, von einem Tag bis zum anderen. */
+function kneeBetween(all: Session[], checks: Checks, from: string, to: string): { v: number; date: string; after?: Session }[] {
+  return [
+    ...all.filter((s) => s.status === 'done' && s.date >= from && s.date <= to).flatMap((s) => {
+      const v = painOf(s, true)
+      return v === undefined ? [] : [{ v, date: s.date, after: s }]
+    }),
+    ...Object.entries(checks).flatMap(([date, c]) => (date >= from && date <= to && c.knee !== undefined ? [{ v: c.knee, date }] : [])),
+  ]
 }
 
 /** Obergrenze der Wiederholungen, danach kommt Gewicht oder die schwerere Variante. */
 const repCap = (r: number, weighted: boolean) => (weighted ? Math.max(r, 12) : r < 12 ? 12 : 20)
 
-/** Vorschlag je Übung aus den letzten zwei Einheiten: erst mehr Wiederholungen, dann mehr Gewicht. */
-export function exerciseSteps(planned: Session[], all: Session[]): ExStep[] {
+/**
+ * Vorschlag je Übung aus den letzten zwei Einheiten: erst mehr Wiederholungen, dann mehr Gewicht.
+ * Beim Knie zählt alles seit der vorletzten Einheit, auch der Tages-Check und lange Ausdauer: Es reagiert oft erst dort.
+ */
+export function exerciseSteps(planned: Session[], all: Session[], checks: Checks = {}): ExStep[] {
   const plan = new Map<string, Exercise>()
   for (const s of [...planned].sort((a, b) => a.date.localeCompare(b.date))) for (const e of s.type === 'campus' ? [] : (s.exercises ?? [])) if (counts(e)) plan.set(exKey(e), e)
   const hist = new Map(exerciseHistory(all).map((h) => [h.key, h]))
@@ -109,14 +124,22 @@ export function exerciseSteps(planned: Session[], all: Session[]): ExStep[] {
     })
     const last = (hist.get(key)?.days ?? []).slice(-2)
     const pains = last.map((d) => painOf(d.session, leg))
-    const worst = Math.max(0, ...pains.map((p) => p?.max ?? 0))
+    const own = Math.max(0, ...nums(pains))
+    const life = leg && last.length ? kneeBetween(all, checks, last[0].date, '9999') : []
+    const top = life.reduce<(typeof life)[number] | undefined>((m, x) => (!m || x.v > m.v ? x : m), undefined)
+    const worst = Math.max(own, top?.v ?? 0)
     const part = leg ? 'Knie' : 'Ellbogen und Finger'
-    if (worst >= 5) return step('down', `${part} zuletzt ${worst}/10: ein Drittel weniger`, { reps: Math.max(3, Math.round((r * 2) / 3)) })
-    if (worst >= 3) return step('same', `${part} zuletzt ${worst}/10`)
+    if (own >= 5) return step('down', `${part} zuletzt ${own}/10: ein Drittel weniger`, { reps: Math.max(3, Math.round((r * 2) / 3)) })
+    if (worst >= 3) {
+      const src = top && top.v > own ? (top.after ? ` nach ${typeInfo(top.after.type).label} am ${shortDate(top.date)}` : ` am ${shortDate(top.date)}`) : ' zuletzt'
+      return step('same', `${part} ${worst}/10${src}`)
+    }
     if (last.length < 2) return step('same', 'noch keine zwei erfassten Einheiten')
-    if (last.some((d) => d.reps < reps(cur) || d.kg < kg)) return step('same', `am ${shortDate(last.find((d) => d.reps < reps(cur) || d.kg < kg)!.date)} nicht alles geschafft`)
-    if (pains.some((p) => !p)) return step('same', `${part}: keine Schmerzangabe zu den letzten zwei Einheiten`)
-    if (pains.some((p) => !p!.calm)) return step('same', 'am nächsten Morgen nicht ruhig oder nicht angegeben')
+    const missed = last.find((d) => d.reps < reps(cur) || d.kg < kg)
+    if (missed) return step('same', `am ${shortDate(missed.date)} nicht alles geschafft`)
+    // Beim Knie genügt der Tages-Check am selben Tag oder am Tag danach
+    const known = last.every((d, i) => pains[i] !== undefined || (leg && kneeBetween(all, checks, d.date, addDays(d.date, 1)).length > 0))
+    if (!known) return step('same', `${part}: keine Schmerzangabe zu den letzten zwei Einheiten`)
     const cap = repCap(r, !!kg)
     const why = `letzte zwei Einheiten geschafft, ${part} höchstens ${worst}/10`
     if (r < cap) return step('up', why, { reps: Math.min(cap, r + (r < 12 ? 1 : 2)) })

@@ -485,9 +485,9 @@ export function PlanView({ edit }: { edit?: string }) {
 
 /** Vorschau: welche Übung im nächsten Block schwerer, gleich oder leichter wird. Jede Zeile lässt sich ändern. */
 function NextBlock({ count, planned, all, start, busy, onCancel, onCreate }: { count: number; planned: Session[]; all: Session[]; start: string; busy: boolean; onCancel: () => void; onCreate: (steps: Map<string, number>, exSteps: Map<string, ExStep>) => void }) {
-  const { config } = useStore()
+  const { config, checks } = useStore()
   const list = useMemo(() => progression(planned, all, config.finger), [planned, all, config.finger])
-  const exList = useMemo(() => exerciseSteps(planned, all), [planned, all])
+  const exList = useMemo(() => exerciseSteps(planned, all, checks), [planned, all, checks])
   // Bein- und Knieübungen steigern nur nach Absprache: der Haken ist zuerst aus
   const [on, setOn] = useState<Set<string>>(() => new Set(exList.filter((x) => x.change !== 'same' && !(x.leg && x.change === 'up')).map((x) => x.key)))
   const flip = (k: string) =>

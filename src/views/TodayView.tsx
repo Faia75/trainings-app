@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { HabitTicks } from '../components/Habits'
-import { PAIN_LABEL, PainScale, loadsKnee } from '../components/PainInput'
+import { PAIN_LABEL, PainScale } from '../components/PainInput'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, typeInfo } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
 import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
+import { loadsKnee } from '../lib/knee'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -91,7 +92,7 @@ export function TodayView() {
               <PlannedCard
                 key={s.id}
                 s={s}
-                advice={check.keep?.includes(s.id) ? null : advise(s, check, sessions, config)}
+                advice={check.keep?.includes(s.id) ? null : advise(s, check, sessions, config, checks)}
                 warnings={warnings.get(s.id) ?? []}
                 moveTo={nextFreeDay(s, sessions, config)}
                 busy={busy}
@@ -343,14 +344,14 @@ function PlannedCard({
   )
 }
 
-/** Nachfragen zum Knie: während, eine Stunde danach und am nächsten Morgen. */
+/** Nachfragen zum Knie nach Ausdauer: während, eine Stunde danach und am nächsten Morgen. Knie-Kraft fragt nur beim Abschluss. */
 function FollowUps({ sessions, kneeToday }: { sessions: Session[]; kneeToday?: number }) {
   const { save } = useStore()
   const t = today()
   const [drafts, setDrafts] = useState<Record<string, Pain>>({})
   const now = Date.now()
   const list = sessions
-    .filter((s) => s.status === 'done' && (s.date === t || s.date === addDays(t, -1)) && loadsKnee(s))
+    .filter((s) => s.status === 'done' && (s.date === t || s.date === addDays(t, -1)) && s.section === 'endurance' && loadsKnee(s))
     .map((s) => {
       const end = s.time ? new Date(`${s.date}T${s.time}`).getTime() + (s.durationMin ?? 0) * 60_000 : 0
       const ask: (keyof Pain)[] = []

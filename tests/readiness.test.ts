@@ -53,3 +53,8 @@ test('Ellbogen, Schulter und Rücken', () => {
   expect(action(session({ type: 'campus', finger: undefined }), { elbow: 2 }, [], cfg)).toBe('postpone')
   expect(action(run(), { elbow: 6 }, [], cfg)).toBeUndefined()
 })
+test('Knie hat nach langer Ausdauer reagiert: Hinweis nur ab dieser Dauer', () => {
+  const past = run({ id: 'p', date: '2026-03-05', status: 'done', durationMin: 90, pain: { knee: 0, kneeNext: 4 } })
+  expect(advise(run({ durationMin: 100 }), undefined, [past], cfg)).toMatchObject({ text: 'Besser unter 1 h 30 bleiben', why: expect.stringContaining('Knie 4/10') })
+  expect(advise(run({ durationMin: 60 }), undefined, [past], cfg)).toBeNull()
+})

@@ -11,7 +11,8 @@ const WORKOUT_HINT: Record<WorkoutKind, string> = {
   sets: 'Sätze abhaken mit Pausen-Timer',
 }
 import { useEffect, useState } from 'react'
-import { PAIN_LABEL, PainInput, painAreas, loadsKnee } from '../components/PainInput'
+import { PAIN_LABEL, PainInput, painAreas } from '../components/PainInput'
+import { loadsKnee } from '../lib/knee'
 import { curveKey } from '../lib/outbox'
 import { CfChart, ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'

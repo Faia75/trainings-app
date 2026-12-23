@@ -3,6 +3,8 @@ import { DateLines, StackedBars } from '../components/Charts'
 import { ExerciseProgress } from '../components/ExerciseProgress'
 import { HabitWeek } from '../components/Habits'
 import { isHabit } from '../lib/habits'
+import { kneeRows } from '../lib/knee'
+import { limitsOf } from '../lib/readiness'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
@@ -109,7 +111,7 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
 
 /** Knieschmerz über die Zeit neben den Laufkilometern pro Woche. */
 function KneeCharts() {
-  const { sessions, checks } = useStore()
+  const { sessions, checks, config } = useStore()
   const from = addDays(today(), -84)
   const list = sessions.filter((s) => s.status === 'done' && s.date >= from && s.pain)
   const pts = (k: 'knee' | 'knee1h' | 'kneeNext') => list.filter((s) => s.pain![k] !== undefined).map((s) => ({ date: s.date, value: s.pain![k]! }))
@@ -119,6 +121,8 @@ function KneeCharts() {
     { key: 'knee1h', label: '1 h danach', color: '#f472b6', points: pts('knee1h') },
     { key: 'kneeNext', label: 'nächster Morgen', color: '#60a5fa', points: pts('kneeNext') },
   ]
+  const limit = limitsOf(config).kneeNoRun
+  const rows = kneeRows(sessions, checks, limit, addDays(today(), -182))
   const w0 = weekStart(today())
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(w0, -7 * (11 - i)))
   const km = weeks.map((w) => sessions.filter((s) => s.type === 'run' && s.status === 'done' && weekStart(s.date) === w).reduce((a, s) => a + (s.endurance?.distanceKm ?? 0), 0))
@@ -129,9 +133,41 @@ function KneeCharts() {
         {series.some((s) => s.points.length) ? (
           <DateLines series={series} unit="/10" min={0} max={10} digits={0} />
         ) : (
-          <p className="muted">Noch keine Angaben. Die App fragt nach Knie-Kraft, Läufen, Skitouren und Bergtagen auf der Seite „Heute“ danach.</p>
+          <p className="muted">Noch keine Angaben. Die App fragt auf der Seite „Heute“ nach Läufen, Ski- und Bergtagen sowie nach Rad und Langlauf ab 1 h.</p>
         )}
         <p className="hint">Startwert zum Steuern: bis 2/10 während der Einheit und eine Stunde danach wieder wie vorher. Gleiche das mit deiner Physio ab.</p>
+      </section>
+      <section>
+        <h3>Knie nach Ausdauer, letztes halbes Jahr</h3>
+        {rows.length ? (
+          <table className="results levels">
+            <thead>
+              <tr>
+                <th>Sport</th>
+                <th>Ruhig bis</th>
+                <th>Reaktion ab</th>
+                <th>Höchster</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.type}>
+                  <td>
+                    {typeInfo(r.type).icon} {typeInfo(r.type).label} <span className="muted">{r.n}×</span>
+                  </td>
+                  <td>{fmtDuration(r.calmMax) || '–'}</td>
+                  <td>{fmtDuration(r.reactMin) || '–'}</td>
+                  <td>{r.worst}/10</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">Noch keine Angaben zu Ausdauereinheiten.</p>
+        )}
+        <p className="hint">
+          Reaktion = ab {limit}/10 während der Einheit, danach oder am nächsten Morgen. Der Tages-Check vom Folgetag zählt mit. Ab etwa fünf Einheiten pro Sport siehst du ein Muster.
+        </p>
       </section>
       <section>
         <h3>Laufkilometer pro Woche</h3>

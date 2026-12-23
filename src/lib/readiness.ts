@@ -2,6 +2,7 @@
 // Die strengste zutreffende Regel gilt. Die Grenzen sind Startwerte und in den Einstellungen änderbar.
 import { addDays } from './dates'
 import { blocksMin, isWarmup } from './fingerSteps'
+import { kneeHint } from './knee'
 import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
 import { isBlackrollOnly } from './strava'
 import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from './types'
@@ -76,7 +77,7 @@ function upperBody(s: Session, check: DayCheck, lim: ReadinessLimits): Advice[] 
   return out
 }
 
-export function advise(s: Session, check: DayCheck | undefined, all: Session[], cfg: AppConfig): Advice | null {
+export function advise(s: Session, check: DayCheck | undefined, all: Session[], cfg: AppConfig, checks: Record<string, DayCheck> = {}): Advice | null {
   if (s.status !== 'planned' || isBlackrollOnly(s) || s.type === 'physio') return null
   const lim = limitsOf(cfg)
   const out: Advice[] = []
@@ -120,6 +121,8 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
       }
     }
   }
+  const knee = kneeHint(s, all, checks, lim.kneeNoRun)
+  if (knee) out.push(knee)
   if (hardFinger(s)) {
     const y = addDays(s.date, -1)
     const prev = all.find((x) => x.id !== s.id && x.date === y && x.status === 'done' && hardFinger(x))
