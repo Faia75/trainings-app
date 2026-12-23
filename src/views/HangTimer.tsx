@@ -5,7 +5,7 @@ import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { PainInput, painOrNone } from '../components/PainInput'
-import { Rating } from '../components/Rating'
+import { Rating, ratingOf } from '../components/Rating'
 import type { FingerBlock, Pain, Session } from '../lib/types'
 import { resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
@@ -363,8 +363,8 @@ function Finish({
 }) {
   const { save } = useStore()
   const total = buildSteps(blocks).filter((s) => s.kind === 'work').length
-  const [quality, setQuality] = useState(4)
-  const [rpe, setRpe] = useState(8)
+  const [quality, setQuality] = useState<number>()
+  const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -380,8 +380,7 @@ function Finish({
       ...(isDraft ? {} : { date: startedAt ? toISO(new Date(startedAt)) : session.date }),
       time: session.time ?? clockOf(startedAt),
       durationMin: min,
-      rpe,
-      quality,
+      ...ratingOf(quality, rpe),
       ...painOrNone(pain),
       finger: { ...session.finger, blocks, progress: { done: doneReps, total } },
     }

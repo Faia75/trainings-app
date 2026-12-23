@@ -6,14 +6,15 @@ import { WorkoutProgress } from '../components/WorkoutProgress'
 import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
 import { cleanCurve } from '../lib/forceCurve'
+import { holdOf, loadedSec, repHit } from '../lib/hold'
 import { blockSummary } from './SessionDetail'
 import { SKIP_LEAD_SEC, SOON_SEC, SWITCH, buildSteps, loadFor, scaleBlock, type Step } from '../lib/fingerSteps'
-import { holdOf } from '../lib/devices'
+import { holdOf as gripOf } from '../lib/devices'
 import { useStore } from '../lib/store'
 import { useLandscape } from '../lib/landscape'
 import { clockOf, fmtDuration, toISO } from '../lib/dates'
 import { PainInput, painOrNone } from '../components/PainInput'
-import { Rating } from '../components/Rating'
+import { Rating, ratingOf } from '../components/Rating'
 import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 
 // Geführtes Fingerkraft-Training mit Live-Kraftmessung (oder nur Timer ohne Gerät).
@@ -101,8 +102,8 @@ export function FingerTrainer({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false)
   // Abschluss: Ende des Trainings (ms), sobald fertig oder beendet
   const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number | undefined) ?? 0)
-  const [quality, setQuality] = useState(4)
-  const [rpe, setRpe] = useState(session?.intensity === 'easy' ? 3 : session?.intensity === 'moderate' ? 6 : 8)
+  const [quality, setQuality] = useState<number>()
+  const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [sureCancel, setSureCancel] = useState(false)
@@ -138,6 +139,7 @@ export function FingerTrainer({ id }: { id?: string }) {
   )
 
   const finishWork = useCallback((st: Extract<Step, { kind: 'work' }>) => {
+    const b = blocks[st.block]
     const samples = workSamples.current
     workSamples.current = []
     if (!samples.length) return
@@ -158,11 +160,12 @@ export function FingerTrainer({ id }: { id?: string }) {
       hand: st.hand,
       peakKg: round1(peak),
       avgKg: round1(avg),
-      durationSec: round1((samples[samples.length - 1].t - t0) / 1000),
+      durationSec: loadedSec(Array.from(curve)),
+      ...holdOf(Array.from(curve), b && loadFor(b, st.hand)),
       curve: cleanCurve(Array.from(curve)),
     }
     setResults((prev) => [...prev.filter((x) => !(x.block === r.block && x.set === r.set && x.rep === r.rep && x.hand === r.hand)), r])
-  }, [])
+  }, [blocks])
 
   const enter = useCallback(
     (i: number) => {
@@ -312,6 +315,29 @@ export function FingerTrainer({ id }: { id?: string }) {
       pausedLeft.current = steps[stepIdx + 1]?.sec ?? 0
     }
   }
+  // Verbindung zum Tindeq weg: anhalten. Ein angefangener Zug wird nach dem Verbinden wiederholt.
+  const lost = dev.status === 'lost'
+  const onLost = useRef(() => {})
+  useEffect(() => {
+    onLost.current = () => {
+      if (!running) return
+      pause()
+      if (step?.kind === 'work') redoRep()
+    }
+  })
+  useEffect(() => {
+    if (lost) onLost.current()
+  }, [lost])
+  const lostNote = lost && (
+    <div className="ft-lost" role="alert">
+      <span>
+        <b>Keine Messwerte vom Progressor.</b> {stepIdx >= 0 && !finished ? 'Das Training ist angehalten.' : ''}
+      </span>
+      <button className="btn small primary" onClick={dev.connect}>
+        Neu verbinden
+      </button>
+    </div>
+  )
   const cancel = async () => {
     writeTimer('finger', null)
     if (draft) localStorage.removeItem(HANG_DRAFT)
@@ -333,8 +359,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         time: from ? clockOf(from) : session.time,
         // Echte Dauer statt der geplanten
         durationMin: Math.max(1, Math.round((endedAt - from) / 60000)),
-        rpe,
-        quality,
+        ...ratingOf(quality, rpe),
         ...painOrNone(pain),
         finger: {
           ...session.finger,
@@ -391,6 +416,16 @@ export function FingerTrainer({ id }: { id?: string }) {
     if (step?.kind === 'work' && step.block === bi && step.set === set && step.hand === hand) m = Math.max(m, repPeak)
     return m || undefined
   }
+  // Nach jedem Zug: wie lange er wirklich im Ziel war
+  const lastRep = step?.kind === 'work' ? undefined : results.at(-1)
+  const lastBlock = lastRep && blocks[lastRep.block]
+  const lastTarget = lastRep && lastBlock ? loadFor(lastBlock, lastRep.hand ?? 'both') : undefined
+  const holdNote =
+    lastRep && lastBlock && lastTarget ? (
+      <p className={`ft-hold ${repHit(lastRep, lastBlock) ? 'ok' : 'low'}`}>
+        Letzter Zug{lastRep.hand && lastRep.hand !== 'both' ? ` ${lastRep.hand === 'left' ? 'links' : 'rechts'}` : ''}: <b>{fmtHold(lastRep.holdSec ?? 0)} von {lastBlock.hangSec} s im Ziel</b>
+      </p>
+    ) : null
   const upcoming = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i > curBlock)
   const doneBlocks = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i < curBlock && results.some((r) => r.block === i))
 
@@ -501,9 +536,11 @@ export function FingerTrainer({ id }: { id?: string }) {
               </div>
             </div>
             <canvas ref={canvas} className="live-chart" />
+            {holdNote}
           </div>
         </div>
         <div className="ftl-side">
+          {lostNote}
           {pre && <WarmupCard routine={session?.finger?.warmup ?? WARMUP_ROUTINE} back={route || 'train'} />}
           {pre && !bluetoothAvailable() && <p className="ftl-note">Bluetooth geht in Safari nicht. Für Live-Messung die App in Bluefy öffnen. Der Timer läuft trotzdem.</p>}
           {block && cw && (
@@ -574,7 +611,7 @@ export function FingerTrainer({ id }: { id?: string }) {
           </>
         ) : (
           <>
-            <span className="dot" /> {dev.status === 'connecting' ? 'Verbinde…' : 'Kein Gerät'}
+            <span className="dot" /> {dev.status === 'connecting' ? 'Verbinde…' : lost ? 'Verbindung verloren' : 'Kein Gerät'}
             <button className="btn small primary" onClick={dev.connect} disabled={dev.status === 'connecting'}>
               Progressor verbinden
             </button>
@@ -588,6 +625,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         <p className="hint">Training fortgesetzt. Progressor neu verbinden, dann ▶ Weiter.</p>
       )}
       {dev.error && <p className="error">{dev.error}</p>}
+      {lostNote}
 
       {blocks.length > 0 && (
         <WorkoutProgress
@@ -620,7 +658,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               </b>
               <span>
                 Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
-                {holdOf(block.device, block.hold) ? ` · ${holdOf(block.device, block.hold)!.name}` : `${block.grip ? ` · ${block.grip}` : ''}${block.edgeMm ? ` ${block.edgeMm} mm` : ''}`}
+                {gripOf(block.device, block.hold) ? ` · ${gripOf(block.device, block.hold)!.name}` : `${block.grip ? ` · ${block.grip}` : ''}${block.edgeMm ? ` ${block.edgeMm} mm` : ''}`}
               </span>
               {target ? (
                 <span className="ft-target">
@@ -663,6 +701,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         </div>
       </div>
       <canvas ref={canvas} className="live-chart" />
+      {holdNote}
 
       {block && cw && (
         <SetTable
@@ -743,7 +782,7 @@ export function FingerTrainer({ id }: { id?: string }) {
             <div key={i} className="ft-up">
               <b>{b.name}</b>
               <span className="muted">
-                {holdOf(b.device, b.hold) ? `${holdOf(b.device, b.hold)!.name} · ` : ''}
+                {gripOf(b.device, b.hold) ? `${gripOf(b.device, b.hold)!.name} · ` : ''}
                 {b.sets}×{b.reps} · {b.hangSec}/{b.restSec} s{handsOf(b).length > 1 ? ' · L+R' : ''}
                 {handsOf(b)
                   .map((h) => loadFor(b, h))
@@ -776,6 +815,7 @@ export function FingerTrainer({ id }: { id?: string }) {
                 <th>Hand</th>
                 <th>Peak</th>
                 <th>Ø</th>
+                <th>Im Ziel</th>
               </tr>
             </thead>
             <tbody>
@@ -790,6 +830,7 @@ export function FingerTrainer({ id }: { id?: string }) {
                     <td>{r.hand === 'left' ? 'L' : r.hand === 'right' ? 'R' : '–'}</td>
                     <td>{r.peakKg.toFixed(1)}</td>
                     <td>{r.avgKg.toFixed(1)}</td>
+                    <td>{r.holdSec !== undefined ? `${fmtHold(r.holdSec)} s` : '–'}</td>
                   </tr>
                 ))}
             </tbody>
@@ -849,6 +890,7 @@ function SetTable({
 }
 
 const round1 = (v: number) => Math.round(v * 10) / 10
+const fmtHold = (v: number) => String(v).replace('.', ',')
 
 function draw(c: HTMLCanvasElement | null, samples: Sample[], target: number | undefined, active: boolean, peak?: number) {
   if (!c) return

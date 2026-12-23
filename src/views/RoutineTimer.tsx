@@ -1,3 +1,4 @@
+import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -102,7 +103,7 @@ function routineFromSession(s: Session): TimedRoutine {
 
 const itemName = (x: { ex: string; name?: string }) => x.name ?? exDef(x.ex)?.name ?? x.ex
 
-function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min: number, rpe: number, notes: string, plan?: Session): Session {
+function buildSession(r: TimedRoutine, doneItems: number, startedAt: number, min: number, rpe: number | undefined, notes: string, plan?: Session): Session {
   const start = new Date(startedAt)
   const core = r.kind === 'core'
   const s: Session = {
@@ -136,7 +137,7 @@ function Preview({ r, own, onStart, intoStrength, plan, then }: { r: TimedRoutin
       return go('kraft')
     }
     setBusy(true)
-    const s = buildSession(r, r.items.length, Date.now() - routineSec(r) * 1000, Math.round(routineSec(r) / 60), r.kind === 'core' ? 8 : 3, '', plan)
+    const s = buildSession(r, r.items.length, Date.now() - routineSec(r) * 1000, Math.round(routineSec(r) / 60), undefined, '', plan)
     await save(s, plan)
     go(`s/${encodeURIComponent(s.id)}`)
   }
@@ -292,7 +293,7 @@ function Runner({ r, onEnd, init, onState }: { r: TimedRoutine; onEnd: (doneItem
 function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; startedAt: number; endedAt: number; doneItems: number; plan?: Session }) {
   const { save } = useStore()
   const core = r.kind === 'core'
-  const [rpe, setRpe] = useState(core ? 8 : 3)
+  const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -333,14 +334,7 @@ function Finish({ r, startedAt, endedAt, doneItems, plan }: { r: TimedRoutine; s
           <span>Dauer</span>
         </div>
       </div>
-      <div className="trk-label">Wie anstrengend? (RPE)</div>
-      <div className="trk-rpe">
-        {(core ? [5, 6, 7, 8, 9, 10] : [1, 2, 3, 4, 5, 6]).map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <RpeInput value={rpe} onChange={setRpe} from={1} />
       {plan && <PainInput areas={painAreas(plan)} value={pain} onChange={setPain} />}
       <label>
         Notiz (optional)

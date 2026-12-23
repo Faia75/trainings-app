@@ -52,6 +52,30 @@ export function formState(d: Pick<FormDay, 'fitness' | 'form'>): FormState {
   return r > 0.1 ? 'fresh' : r > -0.1 ? 'even' : r > -0.35 ? 'load' : 'deep'
 }
 
+/** Unter dieser Fitness sagt das Verhältnis zur Ermüdung wenig: schon zwei Einheiten kippen es. */
+export const MIN_FITNESS = 20
+export type FormLabel = FormState | 'restart' | 'low' | 'back'
+
+/**
+ * Einordnung mit Verlauf. rows sind Tageswerte bis mindestens 84 Tage vor i.
+ * restart: tief und deutlich tiefer als vor 12 Wochen; low: tief, aber stabil; back: mehr Reiz als zuletzt, Fitness aber noch gefallen.
+ */
+export function formLabel(rows: FormDay[], i: number): { label: FormLabel; d28?: number; d84?: number } {
+  const r = rows[i]
+  const d28 = rows[i - 28] && r.fitness - rows[i - 28].fitness
+  const d84 = rows[i - 84] && r.fitness - rows[i - 84].fitness
+  const state = formState(r)
+  const label: FormLabel =
+    r.fitness < MIN_FITNESS ? (d84 !== undefined && d84 < -0.25 * (r.fitness - d84) ? 'restart' : 'low') : state === 'load' && d28 !== undefined && d28 < -2 ? 'back' : state
+  return { label, d28, d84 }
+}
+
+/** Letzter Tag, bis zu dem eine Vorschau Sinn ergibt: Ab einer freien Woche ist die Last unbekannt. */
+export function forecastDays(t: string, ahead: number, freeWeeks: string[] = []): number {
+  for (let i = 0; i <= ahead; i++) if (freeWeeks.includes(weekStart(addDays(t, i)))) return Math.max(0, i - 1)
+  return ahead
+}
+
 export interface WeekLoad {
   week: string
   done: number

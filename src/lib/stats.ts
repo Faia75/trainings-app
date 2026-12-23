@@ -74,12 +74,13 @@ export const DENSITY: Partial<Record<SessionType, number>> = {
   prevention: 0.5,
   physio: 0.3,
   rehab: 0.3,
+  piste: 0.4, // Lift und Pausen zählen in der Dauer mit
 }
 
 /** Übliche Anstrengung je Kategorie, wenn keine angegeben ist (Schätzung). */
 const TYPE_RPE: Partial<Record<SessionType, number>> = {
   board: 8, campus: 8, finger: 7, boulder: 6, rope: 6, strength: 6, technique: 4, mobility: 2, stretch: 2, prevention: 4, physio: 3, rehab: 3,
-  ride: 4, run: 4, xcski: 4, skitour: 4, hike: 3, other: 4,
+  ride: 4, run: 4, xcski: 4, skitour: 4, piste: 4, hike: 3, other: 4,
 }
 const INTENSITY_RPE: Record<Intensity, number> = { easy: 3, moderate: 6, hard: 8 }
 /** Anstrengung je Pulszone Z1–Z5. */

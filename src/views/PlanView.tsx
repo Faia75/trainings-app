@@ -5,7 +5,11 @@ import { go } from '../lib/router'
 import { addDays, dayLabel, fmtDuration, shortDate, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { planWarnings } from '../lib/recovery'
 import { applyStep, capLoad, latestLoads, progression } from '../lib/progression'
-import { goalState, metricOf } from '../lib/goals'
+import { applyExStep, exerciseSteps, type ExStep } from '../lib/exerciseLog'
+import { goalState, goalWork, metricOf } from '../lib/goals'
+import { isHabit } from '../lib/habits'
+import { HabitWeek } from '../components/Habits'
+import { YearPlan } from '../components/YearPlan'
 import { WeekLoadSection } from '../components/FormCharts'
 import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
@@ -76,6 +80,7 @@ export function PlanView({ edit }: { edit?: string }) {
       <div className="page plan">
         <h2>Planung</h2>
         <GoalsCard filter={filter} />
+        <YearPlan />
         <div className="card">
           <b>Trainieren im 4-Wochen-Rhythmus</b>
           <div className="plan-tl" style={{ marginTop: 10 }}>
@@ -97,7 +102,9 @@ export function PlanView({ edit }: { edit?: string }) {
   const nW = health ? HEALTH_WEEKS : blockWeeks(block)
   const end = addDays(block.start, Math.max(nW, blockWeeks(block)) * 7 - 1)
   const inBlock = sessions.filter((s) => s.date >= block.start && s.date <= end)
-  const items = matchItems(inBlock, block.id)
+  // Gewohnheiten (Blackroll) haben ihre eigene Zeile und zählen nicht als Einheit
+  const habits = inBlock.filter((s) => isHabit(s) && (filter === 'all' || s.section === filter))
+  const items = matchItems(inBlock.filter((s) => !isHabit(s)), block.id)
   const fItems = items.filter((it) => filter === 'all' || it.s.section === filter)
   const weeks = Array.from({ length: nW }, (_, w) => {
     const from = addDays(block.start, w * 7)
@@ -124,16 +131,27 @@ export function PlanView({ edit }: { edit?: string }) {
     }
   }
 
+  const free = config.freeWeeks ?? []
+  const isFree = free.includes(cw.from)
+  const toggleFree = async () => {
+    setBusy('Speichere …')
+    try {
+      await saveConfig({ ...config, freeWeeks: isFree ? free.filter((w) => w !== cw.from) : [...free, cw.from].sort() })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const pullDeload = () => {
     if (curWeek < 0 || curWeek >= (block.deloadWeek ?? 3)) return
     if (!confirm(`Deload auf diese Woche (W${curWeek + 1}) vorziehen? Der Block endet dann nach dieser Woche. Geplante Einheiten danach bleiben im Kalender.`)) return
     updateBlock({ ...block, deloadWeek: curWeek })
   }
 
-  const plannedBlock = items.filter((it) => it.state !== 'extra').map((it) => it.s)
+  const plannedBlock = [...items.filter((it) => it.state !== 'extra').map((it) => it.s), ...inBlock.filter((s) => isHabit(s) && s.planId === block.id)]
   const isDeload = (s: Session) => Math.floor((Date.parse(s.date) - Date.parse(block.start)) / 864e5 / 7) === (block.deloadWeek ?? 3)
   const buildUp = plannedBlock.filter((s) => !isDeload(s))
-  const nextBlock = async (steps: Map<string, number>) => {
+  const nextBlock = async (steps: Map<string, number>, exSteps: Map<string, ExStep>) => {
     const start = addDays(block.start, nW * 7)
     const nb: PlanBlock = { id: newId(), name: `Block ${blocks.length + 1}`, start, goal: block.goal, focus: block.focus }
     const shift = nW * 7
@@ -155,7 +173,10 @@ export function PlanView({ edit }: { edit?: string }) {
         planName: nb.name,
         source: 'app',
         board: s.board,
-        exercises: s.exercises?.map((x) => ({ ...x, done: undefined })),
+        // Knie-Reha läuft ohne Deload durch, Kraft bleibt im Deload gleich
+        exercises: s.exercises?.map((x) => applyExStep({ ...x, done: undefined }, deload && s.section !== 'health' ? new Map() : exSteps)),
+        steps: s.steps,
+        habit: s.habit,
         campus: s.campus?.routine ? { entries: [], routine: s.campus.routine, routineId: s.campus.routineId } : undefined,
         finger: s.finger
           ? {
@@ -187,6 +208,7 @@ export function PlanView({ edit }: { edit?: string }) {
   return (
     <div className="page plan">
       <GoalsCard filter={filter} />
+      <YearPlan />
       <div className="card plan-head">
         <div className="plan-title">
           {blocks.length > 1 && (
@@ -329,6 +351,15 @@ export function PlanView({ edit }: { edit?: string }) {
           {h(cw.done)} / {h(cw.plan)} h
         </span>
       </div>
+      {(filter === 'all' || filter === 'endurance') && (
+        <div className={`free-week ${isFree ? 'on' : ''}`}>
+          <span>{isFree ? 'Ausdauer frei: Es zählt, was von der Uhr kommt.' : 'Ausdauer diese Woche ohne Plan?'}</span>
+          <button className="btn small" aria-pressed={isFree} disabled={!!busy} onClick={toggleFree}>
+            {isFree ? 'Doch planen' : 'Als frei markieren'}
+          </button>
+        </div>
+      )}
+      <HabitWeek sessions={habits} from={cw.from} />
       {block.weekNotes?.[week] && <p className="muted small">{block.weekNotes[week]}</p>}
       {past.length > 0 && (
         <button className="plan-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
@@ -434,7 +465,7 @@ export function PlanView({ edit }: { edit?: string }) {
       {!health && (
         <div className="card">
           <span className="label">Last pro Woche mit Plan ({FILTERS.find((f) => f.key === filter)!.label})</span>
-          <WeekLoadSection key={filter} sessions={filter === 'all' ? sessions : sessions.filter((s) => s.section === filter)} config={config} back={5} ahead={3} />
+          <WeekLoadSection key={filter} sessions={filter === 'all' ? sessions : sessions.filter((s) => s.section === filter)} config={config} back={5} ahead={3} free={filter === 'climbing' ? undefined : config.freeWeeks} />
         </div>
       )}
 
@@ -453,8 +484,18 @@ export function PlanView({ edit }: { edit?: string }) {
 }
 
 /** Vorschau: welche Übung im nächsten Block schwerer, gleich oder leichter wird. Jede Zeile lässt sich ändern. */
-function NextBlock({ count, planned, all, start, busy, onCancel, onCreate }: { count: number; planned: Session[]; all: Session[]; start: string; busy: boolean; onCancel: () => void; onCreate: (steps: Map<string, number>) => void }) {
-  const list = useMemo(() => progression(planned, all), [planned, all])
+function NextBlock({ count, planned, all, start, busy, onCancel, onCreate }: { count: number; planned: Session[]; all: Session[]; start: string; busy: boolean; onCancel: () => void; onCreate: (steps: Map<string, number>, exSteps: Map<string, ExStep>) => void }) {
+  const { config } = useStore()
+  const list = useMemo(() => progression(planned, all, config.finger), [planned, all, config.finger])
+  const exList = useMemo(() => exerciseSteps(planned, all), [planned, all])
+  // Bein- und Knieübungen steigern nur nach Absprache: der Haken ist zuerst aus
+  const [on, setOn] = useState<Set<string>>(() => new Set(exList.filter((x) => x.change !== 'same' && !(x.leg && x.change === 'up')).map((x) => x.key)))
+  const flip = (k: string) =>
+    setOn((o) => {
+      const n = new Set(o)
+      if (!n.delete(k)) n.add(k)
+      return n
+    })
   const [off, setOff] = useState<Set<string>>(new Set())
   const change = (k: string) =>
     setOff((o) => {
@@ -481,8 +522,25 @@ function NextBlock({ count, planned, all, start, busy, onCancel, onCreate }: { c
           </label>
         )
       })}
+      {exList.length > 0 && <span className="sub next-ex">Knie und Kraft. Steigerungen am Knie zuerst mit der Physio absprechen, darum sind sie nicht angehakt.</span>}
+      {exList.map((x) => (
+        <label key={x.key} className="step">
+          <input type="checkbox" checked={x.change !== 'same' && on.has(x.key)} disabled={x.change === 'same'} onChange={() => flip(x.key)} />
+          <span>
+            <b>{x.name}</b>
+            <span className="sub">{x.why}</span>
+          </span>
+          <span className="step-v">{x.change !== 'same' ? (on.has(x.key) ? `${x.from} → ${x.to}` : `${x.from}, möglich: ${x.to}`) : `${x.from} bleibt`}</span>
+        </label>
+      ))}
       <div className="actions">
-        <button className="btn primary" disabled={busy} onClick={() => onCreate(new Map(list.filter((x) => x.factor !== 1 && !off.has(x.key)).map((x) => [x.key, x.factor])))}>
+        <button
+          className="btn primary"
+          disabled={busy}
+          onClick={() =>
+            onCreate(new Map(list.filter((x) => x.factor !== 1 && !off.has(x.key)).map((x) => [x.key, x.factor])), new Map(exList.filter((x) => x.change !== 'same' && on.has(x.key)).map((x) => [x.key, x])))
+          }
+        >
           Block anlegen
         </button>
         <button className="btn" onClick={onCancel}>
@@ -652,6 +710,11 @@ function GoalsCard({ filter }: { filter: Filter }) {
           Stand: <b>{st.now}</b>, Ziel {st.goal}
           {st.note && ` (${st.note})`}
         </span>
+        {goalWork(g, sessions, today()).map((w) => (
+          <span key={w.label}>
+            {w.label}: <b>{w.last}×</b> in den letzten 4 Wochen, {w.next ? <b>{w.next}×</b> : 'nichts'} geplant
+          </span>
+        ))}
         {pull && (
           <span className="goal-log">
             <input type="number" inputMode="decimal" min={0} step="0.5" placeholder="kg Entlastung" aria-label="Entlastung in kg" value={kg[g.id] ?? ''} onChange={(e) => setKg({ ...kg, [g.id]: e.target.value })} />

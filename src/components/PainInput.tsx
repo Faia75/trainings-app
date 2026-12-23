@@ -10,9 +10,9 @@ export const PAIN_LABEL: Record<keyof Pain, string> = {
   kneeNext: 'Knie, nächster Morgen',
 }
 
-/** Einheiten, nach denen das Knie abgefragt wird: Knie-Kraft, Laufen, Skitour, Berg. */
+/** Einheiten, nach denen das Knie abgefragt wird: Knie-Kraft, Laufen, Ski, Berg. */
 export const loadsKnee = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>) =>
-  s.type === 'run' || s.type === 'skitour' || s.type === 'hike' || (s.type === 'rehab' && !isBlackrollOnly(s as Session))
+  s.type === 'run' || s.type === 'skitour' || s.type === 'piste' || s.type === 'hike' || (s.type === 'rehab' && !isBlackrollOnly(s as Session))
 /** Welche Stellen bei dieser Einheit zählen. */
 export const painAreas = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>): (keyof Pain)[] =>
   ['boulder', 'board', 'finger', 'campus', 'rope'].includes(s.type) ? ['finger', 'elbow'] : s.type === 'strength' ? ['elbow', 'knee'] : loadsKnee(s) ? ['knee'] : []
@@ -23,10 +23,13 @@ export function PainScale({ label, value, onChange }: { label: string; value?: n
   return (
     <div className="pain">
       <div className="trk-label">
-        {label} <span>0 = nichts, 10 = maximal</span>
+        {label} <span>1 = kaum spürbar, 10 = maximal</span>
       </div>
-      <div className="trk-rpe" role="group" aria-label={label}>
-        {Array.from({ length: 11 }, (_, n) => (
+      <div className="pain-grid" role="group" aria-label={label}>
+        <button type="button" aria-pressed={value === 0} className={`none ${value === 0 ? 'on ok' : ''}`} onClick={() => onChange(value === 0 ? undefined : 0)}>
+          Keine Schmerzen
+        </button>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
           <button key={n} type="button" aria-pressed={value === n} className={value === n ? `on ${tone(n)}` : ''} onClick={() => onChange(value === n ? undefined : n)}>
             {n}
           </button>

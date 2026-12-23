@@ -28,6 +28,7 @@ export type EnduranceType =
   | 'run' // Laufen
   | 'xcski' // Langlauf
   | 'skitour' // Skitour / Skihochtour
+  | 'piste' // Skifahren auf der Piste
   | 'hike' // Wandern / Hochtour
   | 'other'
 
@@ -146,7 +147,9 @@ export interface FingerResult {
   hand?: 'left' | 'right' | 'both'
   peakKg: number
   avgKg: number
-  durationSec: number
+  durationSec: number // Sekunden, in denen gezogen wurde (bis 22.12.2026: Länge des Zeitfensters)
+  holdSec?: number // Sekunden im Zielbereich, ohne Anziehen
+  holdKg?: number // Schnitt in der Haltephase
   curve?: number[] // auf 10 Hz verdichtete Kraftkurve in kg
 }
 
@@ -178,6 +181,16 @@ export interface EnduranceData {
   bestRun?: Record<string, number> // Strecke in m -> schnellste Sekunden
   bestClimb?: Record<string, number> // Dauer in s -> grösster Höhengewinn in m
   drift?: number // Entkopplung in %, 2. gegen 1. Hälfte
+}
+
+/** Baustein einer geplanten Ausdauereinheit, z.B. 4 × 8 min Z4 mit 3 min locker dazwischen. */
+export interface WorkoutStep {
+  kind: 'warmup' | 'work' | 'cooldown'
+  reps?: number // Wiederholungen, ohne Angabe 1
+  min?: number // Dauer in Minuten …
+  km?: number // … oder Strecke in km
+  zone: number // Pulszone 1–5
+  restMin?: number // lockere Pause (Z1) nach jeder Wiederholung
 }
 
 export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
@@ -244,6 +257,8 @@ export interface Session {
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)
+  habit?: boolean // tägliche Gewohnheit (Haken statt Einheit); ohne Angabe gilt das für reine Blackroll-Einheiten
+  steps?: WorkoutStep[] // Ausdauer: geplanter Ablauf, geht mit Zugang zu intervals.icu als Workout auf die Uhr
   interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt
   board?: { name: string; angle?: number }
   exercises?: Exercise[] // technique / mobility / strength
@@ -269,6 +284,8 @@ export interface AppConfig {
   hangRoutines?: HangRoutine[]
   crimpRoutines?: HangRoutine[] // Crimpblock-Routinen (gleiches Format)
   planBlocks?: PlanBlock[]
+  freeWeeks?: string[] // Montage von Wochen ohne Ausdauerplan: keine Vorschau, nur Auswertung der Aufzeichnungen
+  phases?: YearPhase[] // Jahresübersicht mit groben Phasen
   gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
@@ -331,6 +348,15 @@ export type GoalMetric =
   | { kind: 'board'; grade: string; angle?: number } // höchster geschaffter Grad am Board
   | { kind: 'ride' | 'run'; km: number } // längste Ausfahrt bzw. längster schmerzarmer Lauf
   | { kind: 'pullup' } // einarmiger Klimmzug: Entlastung in kg bis 0
+
+/** Grobe Phase im Jahr, z.B. Winter: Grundlage und Finger. */
+export interface YearPhase {
+  id: string
+  name: string
+  from: number // erster Monat 1–12
+  to: number // letzter Monat, kleiner als from = über den Jahreswechsel
+  focus: string
+}
 
 /** 4-Wochen-Block: 3 Wochen Aufbau, dann Deload. Einheiten liegen in sessions/ mit planId. */
 export interface PlanBlock {

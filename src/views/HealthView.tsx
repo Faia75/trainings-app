@@ -1,5 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { DateLines, StackedBars } from '../components/Charts'
+import { ExerciseProgress } from '../components/ExerciseProgress'
+import { HabitWeek } from '../components/Habits'
+import { isHabit } from '../lib/habits'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
@@ -26,8 +29,13 @@ export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
       <SectionNav section="health" tab={cur.key} />
       <PeriodSwitch value={period} onChange={setPeriod} />
       {cur.type ? (
-        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type)}>
-          {cur.type === 'rehab' && <KneeCharts />}
+        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type && !isHabit(s))}>
+          {cur.type === 'rehab' && (
+            <>
+              <ExerciseProgress sessions={sessions.filter((s) => s.section === 'health')} title="Knie-Übungen" />
+              <KneeCharts />
+            </>
+          )}
         </TypeList>
       ) : (
         <Overview list={list} period={period} />
@@ -42,8 +50,9 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
   const rows = periodMinutes(list, period)
   const rr = recentRange(period)
   const recent = list.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
+  const units = recent.filter((s) => !isHabit(s))
   const days = new Set(recent.map((s) => s.date)).size
-  const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today()).slice(0, 5)
+  const upcoming = list.filter((s) => s.status === 'planned' && s.date >= today() && !isHabit(s)).slice(0, 5)
   return (
     <>
       <div className="actions">
@@ -68,7 +77,7 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
         </p>
         <div className="counts">
           {HEALTH_TYPES.map((t) => {
-            const l = recent.filter((s) => s.type === t)
+            const l = units.filter((s) => s.type === t)
             if (!l.length) return null
             return (
               <div key={t} className="count" style={{ borderColor: typeInfo(t).color }}>
@@ -79,6 +88,12 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
           })}
         </div>
       </section>
+      {list.some((s) => isHabit(s) && s.date >= weekStart(today())) && (
+        <section>
+          <h3>Gewohnheiten diese Woche</h3>
+          <HabitWeek sessions={list} from={weekStart(today())} />
+        </section>
+      )}
       {upcoming.length > 0 && (
         <section>
           <h3>Als Nächstes geplant</h3>

@@ -9,6 +9,7 @@ export async function fakeGithub(page: Page, initial: Files) {
   const gh = {
     mode: 'ok' as 'ok' | '401' | 'offline',
     reads: 0,
+    trees: 0,
     get: <T = unknown>(path: string) => files.get(path)?.data as T,
     set: (path: string, data: unknown) => files.set(path, { sha: `s${++n}`, data }),
   }
@@ -16,6 +17,10 @@ export async function fakeGithub(page: Page, initial: Files) {
     const req = route.request()
     if (gh.mode === 'offline') return route.abort('internetdisconnected')
     if (gh.mode === '401') return route.fulfill({ status: 401, json: { message: 'Bad credentials' } })
+    if (req.url().includes('/git/trees/')) {
+      gh.trees++
+      return route.fulfill({ json: { truncated: false, tree: [...files].map(([p, f]) => ({ path: p, type: 'blob', sha: f.sha })) } })
+    }
     const path = decodeURIComponent(/contents\/([^?]*)/.exec(req.url())?.[1] ?? '')
     const cur = files.get(path)
     if (req.method() === 'PUT') {

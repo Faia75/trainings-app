@@ -41,3 +41,15 @@ test('leichte Einheit behält id und Datum', () => {
 test('Verschieben sucht einen Tag mit Abstand zum nächsten harten Fingerreiz', () => {
   expect(nextFreeDay(session(), [session({ id: 'b', date: '2026-03-12' })], cfg)).toBe('2026-03-14')
 })
+test('ohne eingetragene Intensität gilt die übliche der Kategorie', () => {
+  expect(action(session({ type: 'board', intensity: undefined, finger: undefined }), { finger: 2 }, [], cfg)).toBe('postpone')
+  expect(advise(session({ type: 'rope', finger: undefined }), { finger: 2 }, [], cfg)?.text).toBe(advise(session({ type: 'boulder', finger: undefined }), { finger: 2 }, [], cfg)?.text)
+})
+test('Ellbogen, Schulter und Rücken', () => {
+  const pull = session({ type: 'strength', finger: undefined, intensity: undefined })
+  expect(action(pull, { elbow: 1 }, [], cfg)).toBeUndefined()
+  expect(advise(pull, { elbow: 2 }, [], cfg)?.text).toContain('schmerzfrei')
+  expect(action(pull, { shoulder: 4 }, [], cfg)).toBe('skip')
+  expect(action(session({ type: 'campus', finger: undefined }), { elbow: 2 }, [], cfg)).toBe('postpone')
+  expect(action(run(), { elbow: 6 }, [], cfg)).toBeUndefined()
+})

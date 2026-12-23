@@ -1,14 +1,15 @@
 import { expect, test } from 'vitest'
 import { evaluateTests, resolveBlock } from '../src/lib/fingerProfile'
 import { buildSteps } from '../src/lib/fingerSteps'
-import { goalState, metricOf } from '../src/lib/goals'
+import { goalState, goalWork, inPhase, metricOf } from '../src/lib/goals'
+import { holdOf, repHit } from '../src/lib/hold'
 import { applyStep, blockKey, capLoad, latestLoads, progression } from '../src/lib/progression'
 import { planWarnings } from '../src/lib/recovery'
 import { acwr, enduranceIntensity, tindeqWork, zoneMinutes } from '../src/lib/stats'
 import type { FingerBlock, Goal, Session } from '../src/lib/types'
 import { block, cfg, run, session } from './data'
 
-const rep = (b: FingerBlock, i: number, avgKg: number, durationSec = b.hangSec) => ({ block: 0, set: 0, rep: i, hand: i % 2 ? ('right' as const) : ('left' as const), peakKg: avgKg + 2, avgKg, durationSec })
+const rep = (b: FingerBlock, i: number, avgKg: number, durationSec = b.hangSec) => ({ block: 0, set: 0, rep: i, hand: i % 2 ? ('right' as const) : ('left' as const), peakKg: avgKg + 2, avgKg, durationSec, holdKg: avgKg, holdSec: Math.max(0, durationSec - 1) })
 const done = (date: string, b: FingerBlock, avgKg: number, o: Partial<Session> = {}, sec?: number) =>
   session({ id: date, date, status: 'done', quality: 4, finger: { blocks: [b], results: Array.from({ length: b.reps }, (_, i) => rep(b, i, avgKg, sec)) }, ...o })
 
@@ -24,7 +25,7 @@ test('Ziellast richtet sich nach der schwächeren Hand', () => {
 test('Testauswertung: MVC bester Peak, CF Schnitt der letzten 6', () => {
   const mvc = block({ test: 'mvc' })
   expect(evaluateTests([mvc], [0, 1, 2, 3].map((i) => rep(mvc, i, 30 + i)), '2026-03-10').map((t) => t.kg)).toEqual([34, 35])
-  const cf = block({ test: 'cf', hand: 'left', reps: 24 })
+  const cf = block({ test: 'cf', hand: 'left', reps: 24, hangSec: 7 })
   const r = Array.from({ length: 24 }, (_, i) => ({ ...rep(cf, 0, i < 18 ? 30 : 20, 7), rep: i }))
   expect(evaluateTests([cf], r, '2026-03-10')[0]).toMatchObject({ kg: 20, wPrime: 1260 })
 })
@@ -37,15 +38,35 @@ test('Steigerung nur nach zwei sauberen Einheiten im Ziel', () => {
   expect(factor([done('2026-03-01', b, 32), done('2026-03-05', b, 32)])).toBe(1.025)
   expect(factor([done('2026-03-01', b, 32), done('2026-03-05', b, 28)])).toBe(1)
   expect(factor([done('2026-03-01', b, 32), done('2026-03-05', b, 32, { quality: 2 })])).toBe(1)
+  expect(factor([done('2026-03-01', b, 32), done('2026-03-05', b, 32, { quality: undefined })])).toBe(1)
   expect(factor([done('2026-03-01', b, 32), done('2026-03-05', b, 32, { pain: { finger: 3 } })])).toBe(0.975)
   expect(applyStep(b, new Map([[blockKey(b), 1.025]])).pct).toBe(82)
 })
 test('offener Griff steigt erst, wenn jeder Zug die volle Zeit gehalten ist', () => {
-  const b = block({ grip: 'open hand' })
+  const b = block({ grip: 'open hand', pct: 40 })
   const plan = [session({ finger: { blocks: [b] } })]
   const f = (sec: number) => progression(plan, [done('2026-03-01', b, 32, {}, sec), done('2026-03-05', b, 32, {}, sec)])[0].factor
-  expect(f(9.3)).toBe(1)
-  expect(f(9.9)).toBe(1.025)
+  expect(f(8)).toBe(1)
+  expect(f(10)).toBe(1.025)
+})
+test('Haltezeit ohne Anziehen: ein sauberer Zug zählt, auch wenn der Schnitt über alles tiefer liegt', () => {
+  const b = block({ reps: 1, hand: 'left' })
+  // 1 s Anziehen, dann 9 s bei 32 kg (10 Werte pro Sekunde)
+  const curve = [...Array.from({ length: 10 }, (_, i) => i * 3.2), ...Array(90).fill(32)] as number[]
+  expect(holdOf(curve, 32)).toMatchObject({ holdKg: 32 })
+  const r = { block: 0, set: 0, rep: 0, hand: 'left' as const, peakKg: 32, avgKg: 30.4, durationSec: 10, curve }
+  expect(repHit(r, b)).toBe(true)
+  expect(repHit({ ...r, curve: curve.map((v) => v * 0.8) }, b)).toBe(false)
+  expect(repHit({ ...r, curve: undefined }, b)).toBeUndefined()
+})
+test('ein Hebel pro Block: nach neuem Test bleibt der Prozentwert, sonst gilt die Obergrenze', () => {
+  const b = block()
+  const all = [done('2026-03-01', b, 32), done('2026-03-05', b, 32)]
+  const plan = [session({ date: '2026-03-01' })]
+  const test = { date: '2026-03-08', kind: 'mvc' as const, hand: 'left' as const, kg: 42 }
+  expect(progression(plan, all, { ...cfg.finger, history: [test] })[0]).toMatchObject({ factor: 1, why: expect.stringContaining('neuer Test') })
+  const high = block({ pct: 90 })
+  expect(progression([session({ finger: { blocks: [high] } })], [done('2026-03-01', high, 36), done('2026-03-05', high, 36)])[0]).toMatchObject({ factor: 1, why: expect.stringContaining('Obergrenze') })
 })
 test('unterwegs gesenkte Last bleibt im nächsten Block gesenkt, Steigerungen bleiben', () => {
   const open = (pct: number) => block({ name: 'Open Hand', grip: 'open hand', pct })
@@ -111,4 +132,20 @@ test('Ziele: Messgrösse aus dem Text und Stand', () => {
   expect(metricOf(g('mehr Spass'))).toBeUndefined()
   const runs = [run({ status: 'done', endurance: { distanceKm: 12 }, pain: { knee: 4 } }), run({ status: 'done', endurance: { distanceKm: 5 }, pain: { knee: 1, kneeNext: 2 } })]
   expect(goalState(g('10 km schmerzfrei laufen'), runs)?.pct).toBe(50)
+})
+test('Ziele: Einheiten der letzten und nächsten vier Wochen', () => {
+  const g: Goal = { id: '1', text: '7b am Tensionboard', created: '2026-01-01' }
+  const l = [
+    session({ date: '2026-03-01', type: 'board', status: 'done', finger: undefined }),
+    session({ date: '2026-01-01', type: 'board', status: 'done', finger: undefined }),
+    session({ date: '2026-03-20' }),
+  ]
+  expect(goalWork(g, l, '2026-03-10')).toEqual([
+    { label: 'Board', last: 1, next: 0 },
+    { label: 'Finger und Campus', last: 0, next: 1 },
+  ])
+})
+test('Phase über den Jahreswechsel', () => {
+  const p = { id: 'w', name: 'Winter', from: 12, to: 2, focus: '' }
+  expect([11, 12, 1, 2, 3].map((m) => inPhase(p, m))).toEqual([false, true, true, true, false])
 })

@@ -1,3 +1,4 @@
+import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { safeSet } from '../lib/idb'
@@ -469,7 +470,7 @@ function Finish({
   plan?: Session
 }) {
   const [pain, setPain] = useState<Pain>({})
-  const [rpe, setRpe] = useState(7)
+  const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -560,14 +561,7 @@ function Finish({
           </div>
         ))}
       {coreNames.length > 0 && <div className="muted">Routinen: {coreNames.join(', ')}</div>}
-      <div className="trk-label">Wie hart war's? (RPE)</div>
-      <div className="trk-rpe">
-        {[4, 5, 6, 7, 8, 9, 10].map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas(plan ?? { id: '', title: '', type: 'strength' })} value={pain} onChange={setPain} />
       <label>
         Notiz (optional)

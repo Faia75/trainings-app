@@ -88,6 +88,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         view: () => <GymSettings />,
       },
       { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+      { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health }) => (Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
       { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
     ],
   },
@@ -197,6 +198,47 @@ function StorageSettings() {
         )}
       </div>
       {msg && <p className="hint">{msg}</p>}
+    </section>
+  )
+}
+
+/** Anleitung für die Verbindung zur Uhr. Der Schlüssel gehört ins Daten-Repo, nicht in die App. */
+function WatchSettings() {
+  const { health, config } = useStore()
+  const l = zoneLimits('run', config)
+  const s = loadGithubSettings()
+  const repo = s ? `https://github.com/${s.owner}/${s.repo}` : undefined
+  const last = Object.keys(health).sort().at(-1)
+  return (
+    <section>
+      <p>
+        {last ? `Letzte Werte vom ${shortDate(last)}.` : 'Noch nicht eingerichtet.'} Über das Portal intervals.icu kommen geplante Ausdauereinheiten mit Ablauf auf die Garmin-Uhr, und Schlaf, Ruhepuls und HRV landen auf „Heute“.
+      </p>
+      <ol className="guide">
+        <li>
+          Konto auf{' '}
+          <a href="https://intervals.icu" target="_blank" rel="noreferrer">
+            intervals.icu
+          </a>{' '}
+          anlegen und in den Einstellungen Garmin verbinden. Tageswerte (Wellness) und das Hochladen geplanter Workouts einschalten.
+        </li>
+        <li>
+          Dort deine Pulszonen eintragen: Z1 bis {l.z1}, Z2 bis {l.easy}, Z3 bis {l.hard - 1}, Z4 bis {l.z4}.
+        </li>
+        <li>Unter „Developer Settings“ den API-Schlüssel kopieren.</li>
+        <li>
+          {repo ? (
+            <a href={`${repo}/settings/secrets/actions/new`} target="_blank" rel="noreferrer">
+              Neues Secret im Daten-Repo
+            </a>
+          ) : (
+            'Neues Secret im Daten-Repo'
+          )}{' '}
+          mit dem Namen <code>INTERVALS_API_KEY</code> anlegen und den Schlüssel einfügen.
+        </li>
+        <li>Beim nächsten Strava-Sync holt die App die Werte, danach mehrmals täglich.</li>
+      </ol>
+      <p className="hint">Damit liegen deine Garmin-Daten auch bei intervals.icu. Ohne Verbindung kannst du Schlaf, Ruhepuls und HRV im Tages-Check unter „Sonst etwas?“ eintragen.</p>
     </section>
   )
 }

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { HabitTicks } from '../components/Habits'
 import { PAIN_LABEL, PainScale, loadsKnee } from '../components/PainInput'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, typeInfo } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
+import { isHabit } from '../lib/habits'
+import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -16,7 +19,7 @@ import { ResumeCard } from './SessionTracker'
 
 /** Startseite: kurzer Check, was heute ansteht (mit Vorschlag), was gemacht ist und was morgen kommt. */
 export function TodayView() {
-  const { sessions, ensureRange, config, checks, saveCheck, save } = useStore()
+  const { sessions, ensureRange, config, checks, saveCheck, save, health } = useStore()
   const t = today()
   useEffect(() => {
     ensureRange(addDays(t, -7), addDays(t, 14))
@@ -24,15 +27,22 @@ export function TodayView() {
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
 
-  const [check, setCheck] = useDraftCheck(t, checks[t], saveCheck)
+  const [stored, setCheck] = useDraftCheck(t, checks[t], saveCheck)
+  // Werte der Uhr, von Hand Eingetragenes hat Vorrang
+  const vitals = useMemo(() => {
+    const days = new Set([...Object.keys(health), ...Object.keys(checks), t])
+    return Object.fromEntries([...days].map((d) => [d, { ...cleanHealth(health[d]), ...cleanHealth(d === t ? stored : checks[d]) }]))
+  }, [health, checks, stored, t])
+  const slept = vitals[t].sleepMin
+  const check: DayCheck = stored.sleep === undefined && slept ? { ...stored, sleep: sleepGrade(slept) } : stored
   const [undo, setUndo] = useState<{ before: Session; after: Session } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const items = matchItems(sessions.filter((s) => s.date === t))
+  const items = matchItems(sessions.filter((s) => s.date === t && !isHabit(s)))
   const open = items.filter((i) => i.state === 'planned').map((i) => i.s)
   const done = items.filter((i) => i.done).map((i) => i.done!)
   const skipped = items.filter((i) => i.s.status === 'skipped').map((i) => i.s)
-  const tomorrow = sessions.filter((s) => s.date === addDays(t, 1) && s.status === 'planned')
+  const tomorrow = sessions.filter((s) => s.date === addDays(t, 1) && s.status === 'planned' && !isHabit(s))
   const warnings = useMemo(() => planWarnings(sessions.filter((s) => s.date >= addDays(t, -3) && s.date <= addDays(t, 2)), config), [sessions, config, t])
 
   const accept = async (s: Session, a: Advice) => {
@@ -72,7 +82,7 @@ export function TodayView() {
         </div>
       )}
       <div className="cols">
-        <CheckCard check={check} onChange={setCheck} />
+        <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} />
         <FollowUps sessions={sessions} kneeToday={check.knee} />
         <section>
           <h3>Heute geplant</h3>
@@ -97,6 +107,7 @@ export function TodayView() {
             + Einheit
           </button>
         </section>
+        <HabitTicks sessions={sessions} />
         {done.length > 0 && (
           <section>
             <h3>Erledigt</h3>
@@ -170,10 +181,27 @@ function Choice<T extends number>({ label, value, options, onChange }: { label: 
   )
 }
 
-function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayCheck) => void }) {
+const EXTRA = [
+  { key: 'elbow', label: 'Ellbogen' },
+  { key: 'shoulder', label: 'Schulter' },
+  { key: 'back', label: 'Rücken' },
+] as const
+
+function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
   const complete = check.sleep !== undefined && check.tired !== undefined && check.finger !== undefined && check.knee !== undefined
   const [edit, setEdit] = useState(!complete)
+  const extras = EXTRA.filter((x) => check[x.key])
+  const [more, setMore] = useState(false)
+  const [parts, setParts] = useState<string[]>(() => extras.map((x) => x.key))
   const set = (p: Partial<DayCheck>) => onChange({ ...check, ...p })
+  const slept = vitals[day].sleepMin
+  const notes = healthNotes(day, vitals)
+  const body = notes.length > 0 && (
+    <span className={`sub ${notes.some((n) => n.warn) ? 'warn' : ''}`}>
+      {notes.map((n) => n.text).join(' · ')}
+      {notes.some((n) => n.warn) && '. Das weicht deutlich ab: Fühlst du dich auch müde, mach heute weniger.'}
+    </span>
+  )
   if (complete && !edit)
     return (
       <button className="card check-sum" onClick={() => setEdit(true)}>
@@ -182,6 +210,8 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
           Schlaf {['', 'gut', 'mittel', 'schlecht'][check.sleep!]} · {['', 'frisch', 'etwas müde', 'sehr müde'][check.tired!]} · Finger {check.finger}
           {check.sharp ? ' (stechend)' : ''} · Knie {check.knee}
           {check.swollen ? ' (geschwollen)' : ''}
+          {extras.map((x) => ` · ${x.label} ${check[x.key]}`)}
+          {body}
         </span>
         <span className="muted">ändern</span>
       </button>
@@ -189,7 +219,8 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
   return (
     <div className="card day-check">
       <b>Wie geht's dir heute?</b>
-      <Choice label="Schlaf" value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      {body}
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired })} />
       <PainScale label="Finger" value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
       {!!check.finger && (
@@ -202,6 +233,40 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
         <label className="check">
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
         </label>
+      )}
+      <button className="goal-toggle" aria-expanded={more || extras.length > 0} onClick={() => setMore(!more)}>
+        {more || extras.length ? '▾' : '▸'} Sonst etwas?
+      </button>
+      {(more || extras.length > 0) && (
+        <>
+          <div className="trk-chips wrap" role="group" aria-label="Schmerz an anderer Stelle">
+            {EXTRA.map((x) => {
+              const on = parts.includes(x.key)
+              return (
+                <button key={x.key} className={on ? 'on' : ''} aria-pressed={on} onClick={() => (setParts(on ? parts.filter((k) => k !== x.key) : [...parts, x.key]), on && set({ [x.key]: undefined }))}>
+                  {x.label}
+                </button>
+              )
+            })}
+          </div>
+          {EXTRA.filter((x) => parts.includes(x.key)).map((x) => (
+            <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+          ))}
+          <div className="grid3">
+            <label>
+              Schlaf (h)
+              <input type="number" inputMode="decimal" step="0.25" min={0} max={16} defaultValue={check.sleepMin ? check.sleepMin / 60 : ''} onBlur={(e) => set({ sleepMin: e.target.value ? Math.round(Number(e.target.value) * 60) : undefined })} />
+            </label>
+            <label>
+              Ruhepuls
+              <input type="number" inputMode="numeric" defaultValue={check.restHr ?? ''} onBlur={(e) => set({ restHr: Number(e.target.value) || undefined })} />
+            </label>
+            <label>
+              HRV (ms)
+              <input type="number" inputMode="numeric" defaultValue={check.hrv ?? ''} onBlur={(e) => set({ hrv: Number(e.target.value) || undefined })} />
+            </label>
+          </div>
+        </>
       )}
       {complete && (
         <button className="btn small" onClick={() => setEdit(false)}>

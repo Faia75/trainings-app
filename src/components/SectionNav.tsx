@@ -15,6 +15,7 @@ export const CLIMB_TABS: { key: string; label: string; type?: ClimbType }[] = [
   { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
   { key: 'seil', label: 'Seil', type: 'rope' },
   { key: 'technik', label: 'Technik', type: 'technique' },
+  { key: 'kraft', label: 'Kraft', type: 'strength' },
 ]
 
 export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = [

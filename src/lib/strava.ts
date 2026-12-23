@@ -3,7 +3,7 @@
 import type { AppConfig, Session, SessionType } from './types'
 
 /** Standard je Kategorie: Ausdauer kommt schon von Garmin, Physio bleibt nur in der App. */
-export const STRAVA_DEFAULT_OFF: SessionType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'other', 'physio']
+export const STRAVA_DEFAULT_OFF: SessionType[] = ['ride', 'run', 'xcski', 'skitour', 'piste', 'hike', 'other', 'physio']
 
 export const stravaTypeOn = (t: SessionType, cfg: AppConfig) => cfg.strava?.types?.[t] ?? !STRAVA_DEFAULT_OFF.includes(t)
 
@@ -14,7 +14,7 @@ export const isBlackrollOnly = (s: Session) =>
 /** Standard für diese Einheit, ohne eigene Übersteuerung. */
 export function stravaDefault(s: Session, cfg: AppConfig): boolean {
   if (!stravaTypeOn(s.type, cfg)) return false
-  if ((cfg.strava?.skipBlackroll ?? true) && isBlackrollOnly(s)) return false
+  if (((cfg.strava?.skipBlackroll ?? true) && isBlackrollOnly(s)) || s.habit) return false
   return true
 }
 

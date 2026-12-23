@@ -3,18 +3,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Bolt } from '../components/Bolt'
 import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
-import { addDays, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
+import { addDays, dayLabel, fmtDuration, fromISO, MONTHS_SHORT, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { CategoryToggles, useHidden } from '../lib/hidden'
 import { periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
 import { go } from '../lib/router'
 import { SECTIONS, loadSection, saveSection, type SectionFilter } from '../components/SectionNav'
 import { useStore } from '../lib/store'
+import { isHabit } from '../lib/habits'
 import { sessionDetails, shortMetric } from '../lib/details'
 import type { Group, Session } from '../lib/types'
 
 type Filter = SectionFilter
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 const sum = (l: Session[]) => l.reduce((a, s) => a + (s.durationMin ?? 0), 0)
 
 /** Alle Tage des Monatsrasters (Mo–So), 5 oder 6 Zeilen. */
@@ -71,7 +71,14 @@ export function CalendarView() {
   const [hidden, toggleHidden] = useHidden(filter)
   const catKey = (s: Session) => (filter === 'all' ? groupOf(s) : s.type)
   const inSection = sessions.filter((s) => filter === 'all' || s.section === filter)
-  const visible = inSection.filter((s) => !hidden.has(catKey(s)))
+  const shown = inSection.filter((s) => !hidden.has(catKey(s)))
+  // Gewohnheiten (Blackroll) nur als kleiner Punkt: sie sollen die Trainings nicht überdecken
+  const visible = shown.filter((s) => !isHabit(s))
+  const habits = useMemo(() => {
+    const m = new Map<string, Session[]>()
+    for (const s of shown) if (isHabit(s) && s.status !== 'skipped') m.set(s.date, [...(m.get(s.date) ?? []), s])
+    return m
+  }, [shown])
   const byDay = useMemo(() => {
     const m = new Map<string, Session[]>()
     for (const s of visible) {
@@ -157,7 +164,10 @@ export function CalendarView() {
             const cls = ['day', monthKey(d) !== month && 'other', d === today() && 'today', d === selected && 'sel'].filter(Boolean).join(' ')
             return (
               <button key={d} className={cls} onClick={() => setSelected(d)}>
-                <span className="num">{fromISO(d).getDate()}</span>
+                <span className="num">
+                  {fromISO(d).getDate()}
+                  {habits.has(d) && <i className={`habit-dot ${habits.get(d)!.every((s) => s.status === 'done') ? 'done' : ''}`} title={habits.get(d)!.map((s) => s.title).join(', ')} />}
+                </span>
                 <span className="chips">
                   {list.slice(0, max).map((s) =>
                     detail ? (
@@ -217,6 +227,7 @@ export function CalendarView() {
                     ))}
                   </div>
                 )}
+                <HabitLine list={habits.get(d)} />
               </div>
             )
           })}
@@ -280,7 +291,7 @@ export function CalendarView() {
       )}
       <p className="hint">
         {detail && period === 'year' ? 'Balken = Stunden je Kategorie im Monat. ' : ''}
-        {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : 'Ausgefüllt = erledigt, umrandet = geplant'}
+        {period === 'year' ? 'Mehrere Einheiten am Tag = geteiltes Kästchen (längste links). Monat antippen für Monatsansicht, Tag für Wochenansicht.' : `Ausgefüllt = erledigt, umrandet = geplant${habits.size ? ', kleiner Punkt beim Datum = Gewohnheit' : ''}`}
       </p>
 
       {period === 'month' && (
@@ -292,6 +303,7 @@ export function CalendarView() {
             </button>
           </div>
           {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={detail ? sessionDetails(s, { noMeta: true }).slice(0, 3) : undefined} />) : <p className="muted">Nichts eingetragen.</p>}
+          <HabitLine list={habits.get(selected)} />
         </>
       )}
 
@@ -309,6 +321,20 @@ export function CalendarView() {
         )}
         <TypeBreakdown list={done} byGroup={filter === 'all'} />
       </div>
+    </div>
+  )
+}
+
+/** Gewohnheiten eines Tages als eine unauffällige Zeile. */
+function HabitLine({ list }: { list?: Session[] }) {
+  if (!list?.length) return null
+  return (
+    <div className="habit-line">
+      {list.map((s) => (
+        <button key={s.id} onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
+          {s.status === 'done' ? '✓' : '○'} {s.title}
+        </button>
+      ))}
     </div>
   )
 }

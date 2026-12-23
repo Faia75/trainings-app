@@ -4,7 +4,7 @@ import { addDays } from './dates'
 import { blocksMin, isWarmup } from './fingerSteps'
 import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
 import { isBlackrollOnly } from './strava'
-import type { AppConfig, HangRoutine, ReadinessLimits, Session } from './types'
+import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from './types'
 
 export interface DayCheck {
   sleep?: 1 | 2 | 3 // 1 gut, 2 mittel, 3 schlecht
@@ -13,6 +13,14 @@ export interface DayCheck {
   sharp?: boolean // stechender Schmerz im Finger
   knee?: number // Schmerz 0–10
   swollen?: boolean // Knie geschwollen
+  // Nur bei Bedarf (Feld "Sonst etwas?"), Schmerz 0–10
+  elbow?: number
+  shoulder?: number
+  back?: number
+  // Von Hand eingetragen, falls die Uhr nichts liefert
+  sleepMin?: number
+  restHr?: number
+  hrv?: number
   keep?: string[] // Einheiten, die trotz Vorschlag wie geplant bleiben
 }
 export const checkFile = (date: string) => `checkins/${date.slice(0, 4)}.json`
@@ -28,13 +36,52 @@ export interface Advice {
 }
 
 const RANK: Action[] = ['fewer', 'lighterLegs', 'easyFinger', 'postpone', 'skip']
-const FEET = new Set(['run', 'hike', 'skitour'])
+const FEET = new Set(['run', 'hike', 'skitour', 'piste'])
+const CLIMB = new Set(['boulder', 'rope', 'board', 'campus', 'finger'])
+/** Annahme, wenn bei der Einheit keine Intensität eingetragen ist. */
+const USUAL: Partial<Record<Session['type'], Intensity>> = { board: 'hard', campus: 'hard', finger: 'hard', boulder: 'moderate', rope: 'moderate', strength: 'moderate' }
+export const intensityOf = (s: Session): Intensity | undefined => s.intensity ?? USUAL[s.type]
+
+const PARTS = [
+  { key: 'elbow', label: 'Ellbogen' },
+  { key: 'shoulder', label: 'Schulter' },
+  { key: 'back', label: 'Rücken' },
+] as const
+
+/** Ellbogen, Schulter und Rücken: gleiche Grenzen wie bei den Fingern. */
+function upperBody(s: Session, check: DayCheck, lim: ReadinessLimits): Advice[] {
+  const out: Advice[] = []
+  for (const { key, label } of PARTS) {
+    const v = check[key] ?? 0
+    if (v < lim.fingerEasy) continue
+    const why = `${label} ${v}/10`
+    const stop = v >= lim.fingerStop
+    if (key === 'back') {
+      if (s.type === 'strength' || CLIMB.has(s.type)) {
+        if (stop && s.type !== 'finger') out.push({ action: 'skip', text: s.type === 'strength' ? 'Heute kein Krafttraining' : 'Heute nicht klettern', why })
+        else out.push({ text: 'Nichts Schweres heben, Sprünge und harte Züge weglassen', why })
+      } else if (stop && s.section === 'endurance') out.push({ text: 'Kurz und locker, bei Ausstrahlung ins Bein abbrechen', why })
+      continue
+    }
+    if (CLIMB.has(s.type)) {
+      if (stop) out.push({ action: 'skip', text: s.type === 'finger' ? 'Heute kein Fingertraining' : 'Heute nicht klettern', why })
+      else if (s.type === 'campus' || s.type === 'board') out.push({ action: 'postpone', text: 'Kein Campus und kein Limit am Board, verschieben', why })
+      else if (s.type === 'finger') out.push({ action: isTest(s) ? 'postpone' : 'fewer', text: isTest(s) ? 'Test verschieben' : 'Ein Drittel weniger Sätze', why })
+      else out.push({ text: 'Unter dem Limit bleiben, keine weiten Züge an gestreckten Armen', why })
+    } else if (s.type === 'strength') {
+      if (stop) out.push({ action: 'skip', text: 'Heute kein Zug- und Drucktraining', why })
+      else out.push({ text: 'Zug- und Druckübungen nur schmerzfrei, sonst weglassen', why })
+    }
+  }
+  return out
+}
 
 export function advise(s: Session, check: DayCheck | undefined, all: Session[], cfg: AppConfig): Advice | null {
   if (s.status !== 'planned' || isBlackrollOnly(s) || s.type === 'physio') return null
   const lim = limitsOf(cfg)
   const out: Advice[] = []
-  const hard = s.intensity === 'hard' || hardLegs(s, cfg) || isTest(s)
+  const intensity = intensityOf(s)
+  const hard = intensity === 'hard' || hardLegs(s, cfg) || isTest(s)
   const onFingers = s.type === 'finger' || s.type === 'campus' || s.type === 'board'
   const legs = isLegStrength(s) || s.section === 'endurance'
 
@@ -47,11 +94,12 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
       else if (s.type === 'boulder' || s.type === 'rope') out.push({ action: 'skip', text: 'Heute nicht klettern', why: fWhy })
     } else if (f >= lim.fingerEasy) {
       if (s.type === 'finger' && isTest(s)) out.push({ action: 'postpone', text: 'Test verschieben', why: fWhy })
-      else if (s.type === 'finger' && s.intensity === 'hard') out.push({ action: 'easyFinger', text: 'Statt Max nur leicht (C)', why: fWhy })
-      else if (s.type === 'finger' && s.intensity !== 'easy') out.push({ action: 'fewer', text: 'Ein Drittel weniger Sätze', why: fWhy })
+      else if (s.type === 'finger' && intensity === 'hard') out.push({ action: 'easyFinger', text: 'Statt Max nur leicht (C)', why: fWhy })
+      else if (s.type === 'finger' && intensity !== 'easy') out.push({ action: 'fewer', text: 'Ein Drittel weniger Sätze', why: fWhy })
       else if (s.type === 'campus' || s.type === 'board') out.push({ action: 'postpone', text: 'Kein Campus und kein Limit am Board, verschieben', why: fWhy })
-      else if (s.type === 'boulder') out.push({ text: 'Keine kleinen Leisten, unter dem Limit bleiben', why: fWhy })
+      else if (s.type === 'boulder' || s.type === 'rope') out.push({ text: 'Keine kleinen Leisten, unter dem Limit bleiben', why: fWhy })
     }
+    out.push(...upperBody(s, check, lim))
     if (legs) {
       if (k >= lim.kneeStop || check.swollen)
         out.push({ action: 'skip', text: 'Beine heute pausieren und mit der Physio besprechen', why: check.swollen ? 'Knie geschwollen' : `Knie ${k}/10` })
@@ -67,8 +115,8 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
       const why = [poor && 'Schlecht geschlafen', tired && 'sehr müde'].filter(Boolean).join(' und ')
       const W = why[0].toUpperCase() + why.slice(1)
       if (poor && tired && hard) out.push({ action: 'postpone', text: 'Harte Einheit verschieben', why: W })
-      else if (hard || (s.intensity === 'moderate' && !legs) || onFingers) {
-        if (s.intensity !== 'easy') out.push({ action: 'fewer', text: s.section === 'endurance' ? 'Ein Drittel kürzer' : 'Ein Drittel weniger Sätze', why: W })
+      else if (hard || (intensity === 'moderate' && !legs) || onFingers) {
+        if (intensity !== 'easy') out.push({ action: 'fewer', text: s.section === 'endurance' || s.type === 'boulder' || s.type === 'rope' ? 'Ein Drittel kürzer' : 'Ein Drittel weniger Sätze', why: W })
       }
     }
   }

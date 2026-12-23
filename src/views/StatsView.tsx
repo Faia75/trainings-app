@@ -6,6 +6,7 @@ import { SectionNav } from '../components/SectionNav'
 import { GROUPS, groupColor, groupLabel, groupOf } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod } from '../lib/period'
+import { isHabit } from '../lib/habits'
 import { acwr } from '../lib/stats'
 import { useStore } from '../lib/store'
 
@@ -31,9 +32,11 @@ export function StatsView() {
   // Klettern wird erst seit Kurzem vollständig aufgezeichnet: vorher fehlt Last, die Kurve steigt anfangs zu steil
   const since = useMemo(() => sessions.filter((s) => s.section === 'climbing' && s.status === 'done' && s.source !== 'strava').reduce((a, s) => (!a || s.date < a ? s.date : a), ''), [sessions])
   const young = scope !== 'endurance' && since > addDays(today(), -84)
+  // Freie Wochen betreffen nur die Ausdauer, Klettern bleibt geplant
+  const free = scope === 'climbing' ? undefined : config.freeWeeks
   const byGroup = GROUPS.map((g) => ({ g, rows: periodMinutes(sessions, period, (s) => groupOf(s) === g.key) }))
   const rr = recentRange(period)
-  const recent = sessions.filter((s) => s.status === 'done' && s.date >= rr.from && s.date <= rr.to)
+  const recent = sessions.filter((s) => s.status === 'done' && !isHabit(s) && s.date >= rr.from && s.date <= rr.to)
   return (
     <div className="page">
       <SectionNav section="all" tab="" />
@@ -49,11 +52,11 @@ export function StatsView() {
             ))}
           </div>
           {young && <p className="hint warn">Klettern ist erst seit dem {shortDate(since)} vollständig erfasst. Bis etwa {shortDate(addDays(since, 84))} zeigt die Kurve zu wenig Fitness und zu viel Ermüdung.</p>}
-          <FormSection sessions={inScope} config={config} days={period === 'week' ? 42 : period === 'month' ? 120 : 365} />
+          <FormSection sessions={inScope} config={config} days={period === 'week' ? 42 : period === 'month' ? 120 : 365} free={free} />
         </section>
         <section>
           <h3>Last pro Woche: {SCOPES.find((x) => x.key === scope)!.long}</h3>
-          <WeekLoadSection sessions={inScope} config={config} />
+          <WeekLoadSection sessions={inScope} config={config} free={free} />
         </section>
         <section>
           <h3>Stunden {perLabel(period)}</h3>

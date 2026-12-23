@@ -25,13 +25,14 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   run: { label: 'Laufen', color: '#84cc16', section: 'endurance', icon: '🏃' },
   xcski: { label: 'Langlauf', color: '#6366f1', section: 'endurance', icon: '⛷️' },
   skitour: { label: 'Skitour', color: '#14b8a6', section: 'endurance', icon: '🎿' },
+  piste: { label: 'Ski Piste', color: '#c084fc', section: 'endurance', icon: '🚡' },
   hike: { label: 'Berg / Wandern', color: '#a16207', section: 'endurance', icon: '🥾' },
   other: { label: 'Sonstiges', color: '#78716c', section: 'endurance', icon: '•' },
 }
 
 export const CLIMB_TYPES: ClimbType[] = ['boulder', 'board', 'finger', 'campus', 'technique', 'rope', 'strength']
 export const HEALTH_TYPES: HealthType[] = ['mobility', 'stretch', 'prevention', 'physio', 'rehab']
-export const ENDURANCE_TYPES: EnduranceType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'other']
+export const ENDURANCE_TYPES: EnduranceType[] = ['ride', 'run', 'xcski', 'skitour', 'hike', 'piste', 'other']
 
 /** Standardfarben, falls eigene Farben zurückgesetzt werden. */
 export const DEFAULT_COLORS = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v.color])) as Record<SessionType, string>
@@ -53,16 +54,11 @@ export const typeInfo = (t: SessionType): TypeInfo => TYPES[t] ?? TYPES.other
 export const STATUS_LABEL = { planned: 'Geplant', done: 'Erledigt', skipped: 'Ausgelassen' } as const
 export const INTENSITY_LABEL = { easy: 'Locker', moderate: 'Mittel', hard: 'Hart' } as const
 
-/** Strava sport_type -> unsere Kategorien. */
-export function mapStravaSport(sport: string): SessionType {
-  const s = sport.toLowerCase()
-  if (s.includes('ride') || s.includes('cycl')) return 'ride'
-  if (s.includes('run')) return 'run'
-  if (s.includes('nordicski') || s.includes('nordic')) return 'xcski'
-  if (s.includes('backcountry') || s.includes('alpineski')) return 'skitour'
-  if (s.includes('hike') || s.includes('walk') || s.includes('snowshoe')) return 'hike'
-  if (s.includes('climb')) return 'boulder'
-  return 'other'
+/** Einträge auf den heutigen Stand bringen: Bereich immer aus der Kategorie, Skifahren auf der Piste ist keine Skitour. */
+export function normalize(s: Session): Session {
+  const type = s.type === 'skitour' && /alpineski|snowboard/i.test(s.endurance?.sportType ?? '') ? 'piste' : s.type
+  const section = TYPES[type] && type !== 'strength' ? TYPES[type].section : s.section
+  return type === s.type && section === s.section ? s : { ...s, type, section }
 }
 
 // ---------- Gruppen (Alle-Ansicht) und Intervalle ----------
@@ -95,6 +91,7 @@ const INTERVAL_RE = /intervall|interval|\b\d+\s*[x×]\s*\d+|vo2|schwelle|thresho
 export function isInterval(s: Session): boolean {
   if (s.interval !== undefined) return s.interval
   if (s.section !== 'endurance' || s.type === 'strength') return false
+  if (s.steps?.some((x) => (x.reps ?? 1) > 1 && x.zone >= 4)) return true
   const e = s.endurance
   if (e?.workoutType === 3 || e?.workoutType === 12) return true
   if (INTERVAL_RE.test(s.title)) return true

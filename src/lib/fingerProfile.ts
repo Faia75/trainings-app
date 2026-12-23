@@ -64,7 +64,7 @@ export function evaluateTests(blocks: FingerBlock[], results: FingerResult[], da
         if (reps.length < 12) continue // zu kurz für eine sinnvolle CF
         const last = reps.slice(-6)
         const cf = last.reduce((a, r) => a + r.avgKg, 0) / last.length
-        const w = reps.reduce((a, r) => a + Math.max(0, r.avgKg - cf) * r.durationSec, 0)
+        const w = reps.reduce((a, r) => a + Math.max(0, r.avgKg - cf) * b.hangSec, 0) // volle Zugzeit, damit Tests vergleichbar bleiben
         out.push({ date, kind: 'cf', hand, kg: Math.round(cf * 10) / 10, wPrime: Math.round(w), sessionId, ref })
       }
     }

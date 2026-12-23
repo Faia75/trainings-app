@@ -7,7 +7,8 @@ import { applyOp, curveFile, isFileOp, opPath, opsMessage, splitCurves, type Fil
 import { checkFile, type DayCheck } from './readiness'
 import { anyLive } from './live'
 import { addDays, monthKey, monthsBetween, today } from './dates'
-import { TYPES, applyColors, applyGroupColors } from './categories'
+import { applyColors, applyGroupColors, normalize } from './categories'
+import { HEALTH_DAYS, healthFile, type HealthDay } from './health'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
 // Ablage im Daten-Repo:
@@ -49,6 +50,8 @@ interface StoreValue {
   /** Tages-Check je Datum. */
   checks: Record<string, DayCheck>
   saveCheck: (date: string, c: DayCheck) => Promise<void>
+  /** Schlaf, Ruhepuls und HRV je Datum, von der Uhr. */
+  health: Record<string, HealthDay>
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -71,24 +74,27 @@ export interface Boot {
   pendingConfig: PendingConfig | null
   outbox: Op[]
   checks: Record<string, DayCheck>
+  health: Record<string, { sha: string; data: HealthDay }>
 }
 const CHECKS_KEY = 'ta-checks-v1'
+const HEALTH_KEY = 'ta-health-v1'
 
 /** Gespeicherten Stand vor dem ersten Zeichnen laden (auch Daten aus der Zeit vor IndexedDB). */
 export async function loadBoot(): Promise<Boot> {
-  const [files, config, pend, outbox, checks] = await Promise.all([
+  const [files, config, pend, outbox, checks, health] = await Promise.all([
     kvGet<Files>(CACHE_KEY),
     kvGet<AppConfig>(CONFIG_KEY),
     kvGet<PendingConfig | AppConfig>(CONFIG_PENDING_KEY),
     kvGet<Op[]>(OUTBOX_KEY),
     kvGet<Record<string, DayCheck>>(CHECKS_KEY),
+    kvGet<Boot['health']>(HEALTH_KEY),
   ])
   // Ungesendetes immer zeigen, auch wenn der Zwischenspeicher älter ist oder fehlt
   const shown: Files = { sessions: { ...files?.sessions }, strava: files?.strava ?? {} }
   for (const op of outbox ?? []) if (!isFileOp(op)) shown.sessions[op.month] = { ...shown.sessions[op.month], data: applyOp(shown.sessions[op.month]?.data ?? [], op) }
   // Früher lag hier die ganze Datei statt { base, mine }
   const pendingConfig = pend ? ('mine' in pend ? pend : { base: config ?? null, mine: pend }) : null
-  return { files: shown, config: config ?? null, pendingConfig, outbox: outbox ?? [], checks: checks ?? {} }
+  return { files: shown, config: config ?? null, pendingConfig, outbox: outbox ?? [], checks: checks ?? {}, health: health ?? {} }
 }
 
 const REFRESH_MS = 5 * 60_000
@@ -136,6 +142,11 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   const [configPending, setConfigPending] = useState(!!boot.pendingConfig)
   const [checks, setChecks] = useState(boot.checks)
   const checksRef = useRef(checks)
+  /** Zuletzt geladene Versionen von config.json und Tages-Check. */
+  const configSha = useRef<string | undefined>(undefined)
+  const checksSha = useRef<string | undefined>(undefined)
+  const [health, setHealth] = useState(boot.health)
+  const healthRef = useRef(health)
   const [online, setOnline] = useState(() => navigator.onLine)
 
   // Zwischenspeicher gebündelt schreiben; ist kein Platz da, läuft die App ohne ihn weiter
@@ -162,16 +173,29 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       return { ...prev, sessions: { ...prev.sessions, [op.month]: { data: applyOp(cur?.data ?? [], op), sha: cur?.sha } } }
     })
 
+  /** Dateiliste mit Versionsnummern: eine Abfrage für alles, was gleichzeitig geladen wird. */
+  const tree = useRef<{ at: number; list: Promise<Map<string, string> | null> } | null>(null)
+  const versions = useCallback(() => {
+    if (!tree.current || Date.now() - tree.current.at > 5000) tree.current = { at: Date.now(), list: backend.versions() }
+    return tree.current.list
+  }, [backend])
+
   const loadMonth = useCallback(
     async (dir: Dir, month: string) => {
-      const r = await backend.read<Session[]>(`${dir}/${month}.json`)
-      // Bereich immer aus der Kategorie ableiten (z.B. Mobilität gehört seit 13.12. zu "Mobilität & Physio")
-      const fix = (l: Session[]) => l.map((s) => (TYPES[s.type] && s.type !== 'strength' && TYPES[s.type].section !== s.section ? { ...s, section: TYPES[s.type].section } : s))
-      const read = r ? fix(r.data) : []
+      const path = `${dir}/${month}.json`
+      const known = filesRef.current[dir][month]
+      const tree = await versions()
+      if (tree) {
+        const sha = tree.get(path)
+        if (sha && sha === known?.sha) return // unverändert seit dem letzten Laden
+        if (!sha && !known?.sha) return setMonth(dir, month, { data: dir === 'sessions' ? withPending(month, known?.data ?? []) : [] })
+      }
+      const r = await backend.read<Session[]>(path)
+      const read = r?.data ?? []
       const data = dir === 'sessions' ? withPending(month, read) : read
       setMonth(dir, month, { data, sha: r?.sha })
     },
-    [backend],
+    [backend, versions],
   )
 
   const ensureRange = useCallback(
@@ -207,20 +231,27 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
 
   const loadConfig = useCallback(async () => {
     try {
+      const sha = (await versions())?.get('config.json')
+      if (sha && sha === configSha.current) return
       const r = await backend.read<AppConfig>('config.json')
       if (!r) return
+      configSha.current = r.sha
       configBase.current = r.data
       void kvSet(CONFIG_KEY, r.data).catch(() => {})
       showConfig(r.data)
     } catch (e) {
       report(e)
     }
-  }, [backend, showConfig, report])
+  }, [backend, versions, showConfig, report])
 
   const loadChecks = useCallback(async () => {
     try {
       const path = checkFile(today())
+      const tree = await versions()
+      const sha = tree?.get(path)
+      if (tree && sha === checksSha.current) return // unverändert, oder es gibt noch keine Datei
       const r = await backend.read<Record<string, DayCheck>>(path)
+      checksSha.current = r?.sha
       const mine = outboxRef.current.filter((o): o is FileOp => isFileOp(o) && o.file === path)
       checksRef.current = Object.assign({ ...checksRef.current, ...r?.data }, ...mine.map((o) => o.set))
       setChecks(checksRef.current)
@@ -228,22 +259,48 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     } catch (e) {
       report(e)
     }
-  }, [backend, report])
+  }, [backend, versions, report])
+
+  /** Schlaf und Ruhepuls der letzten Wochen (eine kleine Datei pro Tag, geschrieben von scripts/intervals-sync.mjs im Daten-Repo). */
+  const loadHealth = useCallback(async () => {
+    try {
+      const v = await versions()
+      if (!v) return
+      const from = addDays(today(), -HEALTH_DAYS)
+      const old = healthRef.current
+      const next: typeof old = {}
+      for (const [path, sha] of v) {
+        const date = healthFile(path)
+        if (!date || date < from) continue
+        const r = old[date]?.sha === sha ? undefined : await backend.read<HealthDay>(path)
+        next[date] = r ? { sha, data: r.data } : old[date]
+        if (!next[date]) delete next[date]
+      }
+      healthRef.current = next
+      setHealth(next)
+      void kvSet(HEALTH_KEY, next).catch(() => {})
+    } catch (e) {
+      report(e)
+    }
+  }, [backend, versions, report])
 
   const reload = useCallback(async () => {
     const months = [...loaded.current]
     loaded.current.clear()
+    tree.current = null
     void loadConfig()
     void loadChecks()
+    void loadHealth()
     if (!months.length) months.push(monthKey(today()))
     months.sort()
     await ensureRange(months[0] + '-01', months[months.length - 1] + '-01')
-  }, [ensureRange, loadConfig, loadChecks])
+  }, [ensureRange, loadConfig, loadChecks, loadHealth])
 
   useEffect(() => {
     void loadConfig()
     void loadChecks()
-  }, [loadConfig, loadChecks])
+    void loadHealth()
+  }, [loadConfig, loadChecks, loadHealth])
 
   /** Ändert eine Monatsdatei; bei Versionskonflikt (anderes Gerät hat gespeichert) neu laden und nochmal. */
   const mutate = useCallback(
@@ -498,12 +555,14 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
         const st = byId.get(s.id)
         byId.set(s.id, st?.endurance ? { ...st, ...s, endurance: { ...st.endurance, ...s.endurance } } : s)
       }
-    return [...byId.values()].sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
+    return [...byId.values()].map(normalize).sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
   }, [files])
 
   const get = useCallback((id: string) => sessions.find((s) => s.id === id), [sessions])
 
-  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck }
+  const healthDays = useMemo(() => Object.fromEntries(Object.entries(health).map(([d, h]) => [d, h.data])), [health])
+
+  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck, health: healthDays }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
