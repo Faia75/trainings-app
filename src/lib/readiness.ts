@@ -10,6 +10,7 @@ import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from
 export interface DayCheck {
   sleep?: 1 | 2 | 3 // 1 gut, 2 mittel, 3 schlecht
   tired?: 1 | 2 | 3 // 1 frisch, 2 etwas müde, 3 sehr müde
+  tiredAt?: string // Uhrzeit der Angabe zur Müdigkeit, HH:MM
   finger?: number // Schmerz 0–10
   sharp?: boolean // stechender Schmerz im Finger
   knee?: number // Schmerz 0–10
