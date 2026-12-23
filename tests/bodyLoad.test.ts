@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, sessionRegions, setsByRegion, systemValue } from '../src/lib/bodyLoad'
+import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, personalLimits, sessionRegions, setsByRegion, systemValue } from '../src/lib/bodyLoad'
+import { addDays } from '../src/lib/dates'
 import type { FingerResult } from '../src/lib/types'
 import { block, cfg, run, session } from './data'
 
@@ -61,4 +62,48 @@ test('Zeit unter Last nach Intensität, Aufwärmen getrennt', () => {
   const r = (o: Partial<FingerResult>): FingerResult => ({ block: 1, set: 0, rep: 0, hand: 'left', peakKg: 40, avgKg: 36, durationSec: 10, ...o })
   const s = session({ finger: { blocks: [block({ name: 'Aufwärmen 1' }), block()], results: [r({ block: 0, avgKg: 12 }), r({}), r({ avgKg: 30 }), r({ avgKg: 22 }), r({ avgKg: 10, durationSec: 7 }), r({ hand: 'both', avgKg: 72 })] } })
   expect(fingerZoneSec(s, () => 40)).toEqual({ sec: [7, 10, 10, 30], warmup: 10 })
+})
+
+/** Alle `every` Tage dieselbe Einheit, `days` Tage lang bis zum 1.12.2026. */
+const series = (make: (o: object) => ReturnType<typeof session>, days: number, every: number, o: object = {}) =>
+  Array.from({ length: Math.floor(days / every) + 1 }, (_, i) => make({ id: `s${i}`, status: 'done', date: addDays('2026-12-01', -i * every), ...o }))
+const T = '2026-12-01'
+
+test('persönliche Grenze: unter 12 Wochen Daten gilt der Richtwert', () => {
+  expect(personalLimits(series(session, 80, 2), cfg, T).finger).toMatchObject({ full: 100, own: 0 })
+  expect(personalLimits([], cfg, T).legs).toMatchObject({ full: 100, own: 0 })
+})
+
+test('persönliche Grenze: mehr Training hebt sie, eine Pause senkt sie, beides begrenzt', () => {
+  const hard = { intensity: 'hard' }
+  const little = personalLimits(series(run, 300, 7, hard), cfg, T).cardio.full
+  const much = personalLimits(series(run, 300, 2, hard), cfg, T).cardio.full
+  expect(much).toBeGreaterThan(little)
+  expect(personalLimits(series(run, 300, 1, { ...hard, durationMin: 300 }), cfg, T).cardio.full).toBe(160)
+  const paused = series(run, 300, 2, hard)
+  expect(personalLimits(paused, cfg, addDays(T, 28)).cardio.full).toBeLessThan(much)
+  expect(personalLimits(paused, cfg, addDays(T, 365)).cardio.full).toBe(70)
+})
+
+test('persönliche Grenze: Finger steigen langsamer als der Rücken und höchstens auf 130', () => {
+  // Lange wenig, die letzten 6 Wochen viel
+  const old = series(session, 300, 7, { type: 'board' }).filter((s) => s.date < addDays(T, -42))
+  const l = personalLimits([...old, ...series(session, 41, 1, { type: 'board' })], cfg, T)
+  const before = personalLimits(old, cfg, addDays(T, -43))
+  expect(l.finger.full / before.finger.full).toBeLessThan(l.pull.full / before.pull.full)
+  expect(personalLimits(series(session, 300, 1, { type: 'board', durationMin: 240 }), cfg, T).finger.full).toBe(130)
+})
+
+test('persönliche Grenze: importierte Klettereinheiten starten die Frist nicht', () => {
+  const imported = series(session, 300, 7, { type: 'boulder', source: 'strava' })
+  expect(personalLimits([...imported, session({ status: 'done', date: '2026-11-20' })], cfg, T).finger).toMatchObject({ own: 0, since: '2026-11-20' })
+})
+
+test('gleiche Einheit ermüdet bei höherer Grenze weniger', () => {
+  const list = series(run, 300, 1, { intensity: 'hard', durationMin: 120 })
+  const now = endOf(list[0])
+  const limits = personalLimits(list, cfg, T)
+  const f = (l?: typeof limits) => systemValue(fatigueAt(impulses([list[0]], cfg, now, [], l), now), 'legs')
+  expect(limits.legs.full).toBeGreaterThan(100)
+  expect(f(limits)).toBeCloseTo((f() * 100) / limits.legs.full)
 })

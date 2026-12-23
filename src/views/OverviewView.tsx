@@ -3,8 +3,8 @@ import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
 import { ZoneRows } from '../components/Zones'
 import {
-  FINGER_ZONES, FRESH, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, setsByRegion, systemValue, tiredState,
-  type RegionValues, type Tired,
+  FINGER_ZONES, FIXED_DAYS, FRESH, FULL, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, personalLimits, setsByRegion, systemValue, tiredState,
+  type Limits, type RegionValues, type Tired,
 } from '../lib/bodyLoad'
 import { CLIMB_TYPES, ENDURANCE_TYPES, GROUPS, groupColor, groupOf, typeInfo } from '../lib/categories'
 import { entriesOf, levelRows } from '../lib/climbStats'
@@ -123,9 +123,10 @@ export function OverviewView() {
   const { start } = useOverview()
   const done = useMemo(() => sessions.filter((s) => s.status === 'done' && s.date <= t), [sessions, t])
   const b = useMemo(() => buckets(span, t), [span, t])
-  const recent = useMemo(() => impulses(sessions, config, now), [sessions, config, now])
+  const limits = useMemo(() => personalLimits(sessions, config, t), [sessions, config, t])
+  const recent = useMemo(() => impulses(sessions, config, now, [], limits), [sessions, config, now, limits])
   const plan = useMemo(() => openPlanned(sessions, t).filter((s) => s.date <= addDays(t, 14)), [sessions, t])
-  const withPlan = useMemo(() => impulses(sessions, config, now, plan), [sessions, config, now, plan])
+  const withPlan = useMemo(() => impulses(sessions, config, now, plan, limits), [sessions, config, now, plan, limits])
   const tired = useMemo(() => fatigueAt(recent, now), [recent, now])
 
   if (!loadedAt && !sessions.length) return <p className="muted">Trainingsdaten werden geladen …</p>
@@ -140,7 +141,7 @@ export function OverviewView() {
       </div>
       <Weeks {...p} />
       <div className="ov-grid12">
-        <TiredCard {...p} tired={tired} cardio={cardioAt(recent, now)} />
+        <TiredCard {...p} tired={tired} cardio={cardioAt(recent, now)} limits={limits} />
         <MuscleCard {...p} tired={tired} />
         <NextDays {...p} plan={plan} withPlan={withPlan} />
       </div>
@@ -178,7 +179,7 @@ export function OverviewView() {
         <GoalsCard {...p} />
       </div>
       <p className="hint">
-        Ermüdung und Belastung pro Muskel sind ein Rechenmodell aus Dauer, Anstrengung und Sportart, keine Messung. Ohne neues Training bleibt nach 48 Stunden rund ein Viertel übrig. Schmerz, Schlaf und Gefühl gehen immer vor.
+        Ermüdung und Belastung pro Muskel sind ein Rechenmodell aus Dauer, Anstrengung und Sportart, keine Messung. Ohne neues Training bleibt nach 48 Stunden rund ein Viertel übrig. Wie viel du verträgst, passt sich deinem Training an: bei Muskeln und Kreislauf über Wochen, bei den Fingern wegen Sehnen und Ringbändern über Monate und nur in engen Grenzen. Schmerz, Schlaf und Gefühl gehen immer vor.
       </p>
     </div>
   )
@@ -234,7 +235,24 @@ function Weeks({ done, t }: P) {
   )
 }
 
-function TiredCard({ sessions, config, t, now, tired, cardio }: P & { tired: RegionValues; cardio: number }) {
+/** Wie weit die persönliche Grenze vom Richtwert abweicht, und welche Gruppen noch den Richtwert nutzen. */
+function LimitLine({ limits, t }: { limits: Limits; t: string }) {
+  const rows = [...SYSTEMS.map((s) => ({ label: s.short, l: limits[s.key] })), { label: 'Kreislauf', l: limits.cardio }]
+  const own = rows.filter((r) => r.l.own > 0).map((r) => {
+    const d = Math.round((r.l.full / FULL - 1) * 100)
+    return `${r.label} ${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} %`
+  })
+  const fixed = rows.filter((r) => !r.l.own)
+  const until = fixed.map((r) => r.l.since && addDays(r.l.since, FIXED_DAYS)).find((d) => d && d > t)
+  return (
+    <p className="ov-note">
+      {own.length > 0 && <>Was du verträgst, nach deinem Training der letzten Wochen: {own.join(', ')} gegenüber dem Richtwert. </>}
+      {fixed.length > 0 && <>{fixed.map((r) => r.label).join(', ')}: fester Richtwert{until ? ` bis ${shortDate(until)}, dafür braucht es 12 Wochen Daten` : ', bis 12 Wochen Daten da sind'}.</>}
+    </p>
+  )
+}
+
+function TiredCard({ sessions, config, t, now, tired, cardio, limits }: P & { tired: RegionValues; cardio: number; limits: Limits }) {
   const rows = [...SYSTEMS.map((s) => ({ key: s.key as string, label: s.label, v: systemValue(tired, s.key) })), { key: 'cardio', label: 'Herz-Kreislauf', v: cardio }]
   return (
     <Card title="Wie müde bin ich?" sub="Geschätzte Restermüdung und ab wann du wieder frisch bist" span={4}>
@@ -261,6 +279,7 @@ function TiredCard({ sessions, config, t, now, tired, cardio }: P & { tired: Reg
           )
         })}
       </div>
+      <LimitLine limits={limits} t={t} />
       <VitalsLine sessions={sessions} config={config} t={t} />
     </Card>
   )

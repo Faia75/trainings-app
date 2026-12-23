@@ -93,8 +93,8 @@ export function periodLoad(sessions: Session[], cfg: AppConfig, from: string, to
 // ---------- Ermüdung ----------
 /** Zeitkonstante in Stunden: nach 48 h ist rund ein Viertel der Ermüdung übrig. */
 const TAU_H = 36
-/** So viele Punkte gelten als volle Ermüdung, etwa eine harte Fingereinheit von einer Stunde. */
-const FULL = 100
+/** So viele Punkte gelten ohne Anpassung als volle Ermüdung, etwa eine harte Fingereinheit von einer Stunde. */
+export const FULL = 100
 export const FRESH = 0.3
 export const TIRED = 0.7
 export type Tired = 'fresh' | 'some' | 'tired'
@@ -108,6 +108,14 @@ export function endOf(s: Session): number {
   return d.getTime()
 }
 
+const cardioPoints = (s: Session, cfg: AppConfig) => (s.section === 'endurance' && s.type !== 'strength' ? points(s, cfg) : 0)
+
+/** Punkte auf die persönliche Grenze umrechnen: 100 heisst danach wieder voll müde. */
+function scale(v: RegionValues, limits?: Limits): RegionValues {
+  if (!limits) return v
+  return Object.fromEntries((Object.entries(v) as [Region, number][]).map(([r, x]) => [r, (x * FULL) / (limits[SYSTEM_OF.get(r) ?? 'legs'].full)]))
+}
+
 export interface Impulse {
   at: number
   v: RegionValues
@@ -115,11 +123,11 @@ export interface Impulse {
   s: Session
 }
 /** Reize der letzten 30 Tage und, falls mitgegeben, der kommenden Einheiten. */
-export function impulses(sessions: Session[], cfg: AppConfig, now: number, planned: Session[] = []): Impulse[] {
+export function impulses(sessions: Session[], cfg: AppConfig, now: number, planned: Session[] = [], limits?: Limits): Impulse[] {
   const from = addDays(toISO(new Date(now)), -30)
   return [...sessions.filter((s) => s.status === 'done' && s.date >= from), ...planned]
     // Erledigtes ohne Uhrzeit zählt spätestens ab jetzt, Geplantes frühestens
-    .map((s) => ({ at: s.status === 'done' ? Math.min(endOf(s), now) : Math.max(endOf(s), now), v: sessionRegions(s, cfg), cardio: s.section === 'endurance' && s.type !== 'strength' ? points(s, cfg) : 0, s }))
+    .map((s) => ({ at: s.status === 'done' ? Math.min(endOf(s), now) : Math.max(endOf(s), now), v: scale(sessionRegions(s, cfg), limits), cardio: (cardioPoints(s, cfg) * FULL) / (limits?.cardio.full ?? FULL), s }))
     .sort((a, b) => a.at - b.at)
 }
 
@@ -149,6 +157,59 @@ export const systemValue = (v: RegionValues, k: System) => Math.max(0, ...SYSTEM
 
 /** Muskeln, die die Karte zeigt (ohne Gelenke und Nacken). */
 export const MUSCLES: Region[] = [...new Set(SYSTEMS.flatMap((s) => s.regions))]
+
+const SYSTEM_OF = new Map(SYSTEMS.flatMap((s) => s.regions.map((r) => [r, s.key] as const)))
+
+// ---------- Persönliche Grenze ----------
+/** Bei dieser Last pro Tag passt der Richtwert von 100 Punkten: rund zwei harte Einheiten pro Woche. */
+const USUAL_PER_DAY = 28
+/** Muskeln und Kreislauf passen sich in Wochen an, Sehnen und Ringbänder der Finger in Monaten. */
+const ADAPT_DAYS = { muscle: 42, tendon: 90 }
+/** Spielraum der Grenze in Punkten. Finger enger, damit volle Wochen die Sehnen nicht belastbarer aussehen lassen. */
+const RANGE = { muscle: [70, 160], tendon: [80, 130] } as const
+/** So lange gilt der Richtwert, danach wird über LEARN_DAYS schrittweise auf den eigenen Wert umgestellt. */
+export const FIXED_DAYS = 84
+const LEARN_DAYS = 56
+
+export interface Limit {
+  full: number // Punkte, ab denen die Gruppe als voll müde gilt
+  own: number // 0 = noch Richtwert, 1 = ganz aus den eigenen Daten
+  since?: string // erste Einheit, die zählt
+}
+export type Limits = Record<System | 'cardio', Limit>
+
+/**
+ * Wie viel Belastung verträgt eine Gruppe? Aus der durchschnittlichen Last pro Tag, neuere Wochen zählen mehr.
+ * Die Wurzel dämpft: doppelte Last hebt die Grenze um rund 40 %. Finger, Oberkörper und Rumpf rechnen
+ * erst ab der ersten in der App erfassten Klettereinheit, weil vorher das Bouldern fehlt.
+ */
+export function personalLimits(sessions: Session[], cfg: AppConfig, t: string): Limits {
+  const done = sessions.filter((s) => s.status === 'done' && s.date <= t)
+  const first = (f: (s: Session) => boolean) => done.reduce<string | undefined>((a, s) => (f(s) && (!a || s.date < a) ? s.date : a), undefined)
+  const climb = first((s) => s.section === 'climbing' && s.source !== 'strava')
+  const sport = first((s) => cardioPoints(s, cfg) > 0)
+  const days = (d: string) => Math.round((fromISO(t).getTime() - fromISO(d).getTime()) / 86_400_000)
+  const limit = (since: string | undefined, kind: 'muscle' | 'tendon', values: (s: Session) => number[]): Limit => {
+    const n = since ? days(since) + 1 : 0
+    const own = Math.max(0, Math.min(1, (n - FIXED_DAYS) / LEARN_DAYS))
+    if (!own) return { full: FULL, own: 0, since }
+    const tau = ADAPT_DAYS[kind]
+    const sum: number[] = []
+    for (const s of done) if (s.date >= since!) values(s).forEach((v, i) => (sum[i] = (sum[i] ?? 0) + v * Math.exp(-days(s.date) / tau)))
+    // Durch die Summe der Gewichte geteilt, sonst sähe eine kurze Aufzeichnung wie wenig Training aus
+    const weight = (1 - Math.exp(-n / tau)) / (1 - Math.exp(-1 / tau))
+    const perDay = Math.max(0, ...sum) / weight
+    const [lo, hi] = RANGE[kind]
+    const full = Math.max(lo, Math.min(hi, FULL * Math.sqrt(perDay / USUAL_PER_DAY)))
+    return { full: FULL + own * (full - FULL), own, since }
+  }
+  const regions = new Map(done.map((s) => [s, sessionRegions(s, cfg)]))
+  const system = (k: System) => {
+    const list = SYSTEMS.find((s) => s.key === k)!.regions
+    return limit(k === 'legs' ? sport : climb, k === 'finger' ? 'tendon' : 'muscle', (s) => list.map((r) => regions.get(s)![r] ?? 0))
+  }
+  return { finger: system('finger'), pull: system('pull'), push: system('push'), core: system('core'), legs: system('legs'), cardio: limit(sport, 'muscle', (s) => [cardioPoints(s, cfg)]) }
+}
 
 // ---------- Fingerkraft: Zeit unter Last nach Intensität ----------
 export const FINGER_ZONES = [
