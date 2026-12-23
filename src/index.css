@@ -497,7 +497,8 @@ nav button { padding: 4px 8px; position: relative; }
 .sketch .sk-plate { fill: #475569; stroke: #94a3b8; stroke-width: 1.5; }
 .sketch .sk-accent { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
 .sketch .dash { stroke-dasharray: 3 3; }
-.sketch .sk-mat { fill: rgba(148,163,184,.09); stroke: rgba(148,163,184,.28); stroke-width: .8; }
+.sketch .sk-mat { fill: #1d4f91; stroke: #5b9bea; stroke-width: 1; }
+.sketch .sk-mat path { fill: none; stroke-width: .7; opacity: .6; }
 .sketch .sk-label { fill: var(--muted); font-size: 7px; }
 .sketch .sk-missing { fill: var(--muted); font-size: 30px; }
 .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -527,6 +528,7 @@ nav button { padding: 4px 8px; position: relative; }
 .routine-run { justify-content: space-between; gap: 6px; }
 .routine-ex { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .routine-ex .anim-wrap { background: none; border: 0; padding: 0; font: inherit; }
+.routine-view { font-size: .85rem; opacity: .85; }
 .routine-ex .anim-state { color: #fff; opacity: .85; font-size: 1rem; }
 .routine-ex .sketch.big { color: #fff; background: rgba(0,0,0,.18); border-radius: 18px; padding: 6px 10px; }
 .routine-ex .sketch.big .sk-floor { stroke: rgba(255,255,255,.4); }

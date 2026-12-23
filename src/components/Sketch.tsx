@@ -13,7 +13,7 @@ export interface Pose {
   l1?: [P, P] // nahes Bein: Knie, Fuss
   l2?: [P, P] // fernes Bein
   noFloor?: boolean
-  mat?: boolean // Matte als Unterlage: Blick von oben
+  mat?: 'long' | 'cross' // Yogamatte als Unterlage (Blick von oben): längs unter dem Körper oder quer im Bild
   props?: Prop[]
 }
 
@@ -64,7 +64,7 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M52,63 L34,63', dash: true, accent: true }],
   },
   'open-book': {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'cross',
     h: [18, 40], n: [27, 40], p: [52, 40],
     a1: [[27, 51], [27, 62]], a2: [[27, 29], [27, 18]],
     l1: [[54, 26], [68, 26]], l2: [[56, 27], [70, 27]],
@@ -113,7 +113,7 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M68,58 L56,63', accent: true }],
   },
   frog: {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'long',
     h: [50, 14], n: [50, 23], p: [50, 44],
     a1: [[58, 27], [58, 15]], a2: [[42, 27], [42, 15]],
     l1: [[71, 46], [71, 63]], l2: [[29, 46], [29, 63]],
@@ -138,7 +138,7 @@ export const POSES: Record<string, Pose> = {
   // ---------- Vorübungen Frosch & Pancake ----------
   // Ansicht von oben (wie Frosch): ein Knie unter der Hüfte, das andere Bein gestreckt zur Seite, Gesäss schaukelt zurück.
   'adductor-rock': {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'long',
     h: [50, 12], n: [50, 21], p: [50, 42],
     a1: [[58, 25], [58, 14]], a2: [[42, 25], [42, 14]],
     l1: [[70, 43], [90, 44]], l2: [[38, 46], [38, 62]],
@@ -146,7 +146,7 @@ export const POSES: Record<string, Pose> = {
   },
   // Bauchlage von oben: ein Knie seitlich auf Hüfthöhe, anderes Bein lang.
   'half-frog': {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'long',
     h: [50, 10], n: [50, 19], p: [50, 41],
     a1: [[60, 23], [60, 11]], a2: [[40, 23], [40, 11]],
     l1: [[70, 40], [71, 56]], l2: [[48, 53], [47, 64]],
@@ -154,7 +154,7 @@ export const POSES: Record<string, Pose> = {
   },
   // Frosch von oben, Becken schaukelt vor und zurück.
   'frog-rock': {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'long',
     h: [50, 12], n: [50, 21], p: [50, 42],
     a1: [[58, 25], [58, 13]], a2: [[42, 25], [42, 13]],
     l1: [[71, 44], [71, 62]], l2: [[29, 44], [29, 62]],
@@ -462,7 +462,7 @@ export const POSES: Record<string, Pose> = {
   },
   // Bauchlage von oben: Arme bilden Y, T und W.
   ytw: {
-    noFloor: true, mat: true,
+    noFloor: true, mat: 'long',
     h: [50, 14], n: [50, 23], p: [50, 44],
     a1: [[58, 14], [66, 5]], a2: [[42, 14], [34, 5]],
     l1: [[53, 55], [54, 65]], l2: [[47, 55], [46, 65]],
@@ -618,6 +618,16 @@ function PropEl({ pr }: { pr: Prop }) {
   }
 }
 
+/** Schmale Yogamatte von oben, Knie und Arme dürfen darüber hinausragen. */
+function YogaMat({ cross }: { cross: boolean }) {
+  return (
+    <g className="sk-mat" transform={cross ? 'translate(0 40) rotate(-90) translate(0 50)' : 'translate(50 31.5)'}>
+      <rect x={-14} y={-37} width={28} height={74} rx={2} />
+      <path d="M-14,-33 H14 M-14,33 H14" />
+    </g>
+  )
+}
+
 /** Skizze einer Übung. `id` = Skizzen-id aus der Übungsbibliothek, `mirror` spiegelt (z.B. Seitstütz links). */
 export function Sketch({
   id,
@@ -673,7 +683,7 @@ export function Sketch({
           </>
         ) : pose ? (
           <>
-            {pose.mat && <rect x={3} y={-4} width={94} height={71} rx={4} className="sk-mat" />}
+            {pose.mat && <YogaMat cross={pose.mat === 'cross'} />}
             {!pose.noFloor && line([4, 64], [96, 64], 'sk-floor')}
             {pose.props?.filter((p) => p.k === 'rect' || p.k === 'bar').map((pr, i) => <PropEl key={`b${i}`} pr={pr} />)}
             {limb(pose.n, pose.a2, 'sk-limb far')}
