@@ -21,7 +21,7 @@ export const EX_CAT_LABEL: Record<ExCat, string> = {
   stretch: 'Dehnen',
   strength: 'Kraft',
   core: 'Rumpf',
-  knee: 'Knie',
+  knee: 'Knie & Hüfte',
   ankle: 'Sprunggelenk',
 }
 
@@ -29,25 +29,28 @@ export const EXERCISES: ExDef[] = [
   // Mobilität (aktiv, Gelenke durch den Bewegungsumfang)
   { id: 'arm-circles', name: 'Armkreisen', cat: 'mobility', strava: 'ARM_CIRCLES', cue: 'Grosse, langsame Kreise vorwärts und rückwärts.', sec: 60 },
   { id: 'shoulder-cars', name: 'Schulter-CARs', cat: 'mobility', strava: 'ARM_CIRCLES', cue: 'Arm gestreckt, grösstmöglicher Kreis, Rumpf bleibt ruhig.', perSide: true, sec: 30 },
-  { id: 'dislocates', name: 'Band-Durchzüge', cat: 'mobility', strava: 'STRETCH', cue: 'Band breit fassen, gestreckt über den Kopf nach hinten und zurück.', sec: 60 },
+  { id: 'dislocates', name: 'Band-Durchzüge', cat: 'mobility', strava: 'STRETCH', cue: 'Band breit fassen, gestreckt von vorn über den Kopf bis hinter den Rücken und zurück.', sec: 60 },
   { id: 'cat-cow', name: 'Katze-Kuh', cat: 'mobility', strava: 'CAT_COW', cue: 'Im Vierfüssler Rücken rund machen, dann ins Hohlkreuz. Mit dem Atem.', sec: 60 },
   { id: 'thread-needle', name: 'Thread the Needle', cat: 'mobility', strava: 'THREAD_THE_NEEDLE_STRETCH', cue: 'Arm unter dem Körper durchfädeln, Schulter zum Boden, dann weit aufdrehen.', perSide: true, sec: 45 },
   { id: 'open-book', name: 'Brustwirbel-Rotation (Open Book)', cat: 'mobility', strava: 'THORACIC_ROTATION', cue: 'Seitenlage, Knie 90°. Oberen Arm aufdrehen, Blick folgt der Hand.', perSide: true, sec: 45 },
   { id: 'worlds-greatest', name: "World's Greatest Stretch", cat: 'mobility', strava: 'WORLDS_GREATEST_STRETCH', cue: 'Tiefer Ausfallschritt, Ellbogen zum Fuss, dann Arm zur Decke drehen.', perSide: true, sec: 45 },
-  { id: 'ninety-ninety', name: '90/90 Hüfte', cat: 'mobility', strava: 'NINETY_NINETY_HIP_ROLLS', cue: 'Beide Knie 90°, aufrecht. Langsam die Seite wechseln.', sec: 60 },
+  { id: 'ninety-ninety', name: '90/90 Hüfte', cat: 'mobility', strava: 'NINETY_NINETY_HIP_ROLLS', cue: 'Beide Knie 90°, Füsse angezogen, aufrecht. Langsam die Seite wechseln. Bei Druck im Knie erhöht sitzen.', sec: 60 },
   { id: 'deep-squat', name: 'Tiefe Hocke', cat: 'mobility', strava: 'STRETCH', cue: 'Fersen am Boden, Ellbogen drücken Knie nach aussen, Brust hoch.', sec: 60 },
   { id: 'wire-ring-roll', name: 'Drahtring über die Finger rollen', cat: 'mobility', strava: 'STRETCH', cue: 'Federring über jeden Finger einzeln auf und ab rollen, bis der Finger warm und gut durchblutet ist. Daumen bis kleiner Finger.', perSide: true, sec: 30 },
   { id: 'grip-ring', name: 'Ring drücken (Kunststoffring)', cat: 'mobility', strava: 'STRETCH', cue: 'Weichen Ring in einer Hand rhythmisch zusammendrücken und ganz locker lassen, ca. 1× pro Sekunde, nur mittlere Kraft.', perSide: true, sec: 30 },
-  { id: 'tendon-glides', name: 'Finger-Sehnengleiten', cat: 'mobility', strava: 'STRETCH', cue: 'Gestreckt → Haken → Faust, langsam im Wechsel. Gut vor dem Hangboard.', sec: 60 },
-  { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Fingerspitze an der Kante, Finger krümmen und so die Hand hochziehen, langsam wieder strecken. Jeder Finger einzeln 10×.', perSide: true, sec: 60 },
+  { id: 'tendon-glides', name: 'Finger-Sehnengleiten', cat: 'mobility', strava: 'STRETCH', cue: 'Gestreckt → Haken (Mittel- und Endgelenke beugen) → gestreckt → Faust, je 2 s. Gut vor dem Hangboard.', sec: 60 },
+  { id: 'finger-curls-single', name: 'Finger Curls einzeln an der Leiste', cat: 'mobility', strava: 'STRETCH', cue: 'Fingerspitze an der Kante, Finger krümmen und so die Hand hochziehen, langsam wieder strecken. Nachbarfinger locker mitbeugen. Jeder Finger einzeln 5×.', perSide: true, sec: 60 },
+  { id: 'wrist-circles', name: 'Handgelenkkreise', cat: 'mobility', strava: 'STRETCH', cue: 'Unterarme ruhig, Handgelenke langsam kreisen, dann die Hände ganz öffnen und locker schliessen.', sec: 60 },
+  { id: 'blackroll-quad', name: 'Blackroll Oberschenkel', cat: 'mobility', strava: 'STRETCH', cue: 'Unterarmstütz, Rolle unter dem Oberschenkel. Langsam von der Hüfte bis eine Handbreit über dem Knie rollen.', sec: 300 },
   // Dehnen (passiv, halten)
   { id: 'childs-lat', name: 'Kindhaltung mit Lat-Dehnung', cat: 'stretch', strava: 'CHILDS_POSE_LAT_STRETCH', cue: 'Gesäss zu den Fersen, Arme weit vor, Hände zur Seite wandern.', sec: 60 },
-  { id: 'doorway-pec', name: 'Brustdehnung am Türrahmen', cat: 'stretch', strava: 'WALL_CHEST_STRETCH', cue: 'Unterarm am Rahmen, Schulterhöhe, Körper leicht vordrehen.', perSide: true, sec: 45 },
+  { id: 'doorway-pec', name: 'Brustdehnung am Türrahmen', cat: 'stretch', strava: 'WALL_CHEST_STRETCH', cue: 'Unterarm am Rahmen, Schulterhöhe, Brustkorb sanft von der Hand wegdrehen.', perSide: true, sec: 45 },
   { id: 'forearm-flex', name: 'Unterarm-Beuger dehnen', cat: 'stretch', strava: 'STRETCH', cue: 'Handflächen auf den Boden, Finger zu dir, sanft zurücklehnen.', sec: 60 },
   { id: 'forearm-ext', name: 'Unterarm-Strecker dehnen', cat: 'stretch', strava: 'STRETCH', cue: 'Handrücken auf den Boden, Finger zu dir, sanft zurücklehnen.', sec: 45 },
-  { id: 'hip-flexor', name: 'Hüftbeuger kniend', cat: 'stretch', strava: 'KNEELING_HIP_FLEXOR_STRETCH', cue: 'Becken aufrichten, Gesäss anspannen, Hüfte nach vorn schieben.', perSide: true, sec: 45 },
+  { id: 'hip-flexor', name: 'Hüftbeuger kniend', cat: 'stretch', strava: 'KNEELING_HIP_FLEXOR_STRETCH', cue: 'Becken aufrichten, Gesäss anspannen, Hüfte nach vorn schieben. Arm der hinteren Beinseite hoch.', perSide: true, sec: 45 },
   { id: 'frog', name: 'Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Knie weit auseinander, Unterschenkel parallel, Hüfte langsam nach hinten.', sec: 75 },
   { id: 'pigeon', name: 'Taube', cat: 'stretch', strava: 'PIGEON_POSE', cue: 'Vorderes Schienbein quer, hinteres Bein lang. Becken gerade.', perSide: true, sec: 45 },
+  { id: 'figure-four', name: 'Figur 4 in Rückenlage', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Knöchel auf das andere Knie legen, Oberschenkel zu dir ziehen. Knieschonende Alternative zur Taube.', perSide: true, sec: 45 },
   { id: 'pancake', name: 'Pancake (Grätsche)', cat: 'stretch', strava: 'STRETCH', cue: 'Beine weit, Rücken lang aus der Hüfte nach vorn kippen.', sec: 60 },
   { id: 'hamstring', name: 'Beinrückseite', cat: 'stretch', strava: 'STANDING_HAMSTRING_STRETCH', cue: 'Ferse vorn, Bein gestreckt, aus der Hüfte vorbeugen, Rücken gerade.', perSide: true, sec: 45 },
   { id: 'quad-stretch', name: 'Oberschenkel vorne', cat: 'stretch', strava: 'STANDING_QUAD_STRETCH', cue: 'Ferse zum Gesäss, Knie zeigen nach unten, Becken aufrichten.', perSide: true, sec: 45 },
@@ -58,16 +61,15 @@ export const EXERCISES: ExDef[] = [
   { id: 'frog-rock', name: 'Frosch-Schaukeln', cat: 'mobility', strava: 'STRETCH', cue: 'Aus der Froschposition langsam vor und zurück schaukeln, hinten 2–3 s bleiben. Polster unter die Knie.', sec: 60 },
   { id: 'butterfly', name: 'Schmetterling', cat: 'stretch', strava: 'STRETCH', cue: 'Fusssohlen zusammen, Rücken lang. 5 s Knie gegen die Ellbogen drücken, lösen, tiefer sinken.', sec: 60 },
   { id: 'half-frog', name: 'Halber Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, ein Knie seitlich auf Hüfthöhe anwinkeln, Becken flach. Knieschonende Vorstufe zum Frosch.', perSide: true, sec: 45 },
-  { id: 'standing-pancake', name: 'Stehender Pancake', cat: 'stretch', strava: 'STRETCH', cue: 'Breiter Stand, mit langem Rücken aus der Hüfte nach vorn klappen und langsam wieder auf. Später mit leichter Kurzhantel.', sec: 45 },
   { id: 'wall-frog', name: 'Wand-Frosch', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Fusssohlen flach an der Wand, Knie 90°. Knie passiv nach aussen sinken lassen, Füsse bleiben hüftbreit.', sec: 90 },
-  { id: 'straddle-fold-flat', name: 'Stehende Grätsche, Rücken gerade', cat: 'stretch', strava: 'STRETCH', cue: 'Beine so breit wie möglich, Rücken gerade und lang. Aus der Hüfte so weit nach vorn kippen wie es mit geradem Rücken geht, halten und mit jedem Ausatmen etwas tiefer. Nicht rund werden.', sec: 60 },
+  { id: 'straddle-fold-flat', name: 'Stehende Grätsche', cat: 'stretch', strava: 'STRETCH', cue: 'Beine breit, Rücken gerade und lang, aus der Hüfte nach vorn kippen. Gehalten: mit jedem Ausatmen etwas tiefer. Bewegt: langsam vor und wieder auf.', sec: 60 },
   { id: 'wall-straddle', name: 'Wand-Grätsche', cat: 'stretch', strava: 'STRETCH', cue: 'Rückenlage, Gesäss an der Wand, Beine als V passiv nach aussen sinken lassen.', sec: 90 },
   { id: 'cobra', name: 'Kobra', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, Hände unter den Schultern, Brust heben, Becken bleibt unten.', sec: 45 },
   // Kraft
   { id: 'weighted-pullup', name: 'Klimmzug mit Gewicht', cat: 'strength', strava: 'PULL_UP_GENERIC', cue: 'Aktive Schultern, Kinn über die Stange, kontrolliert ablassen.', sets: 4, reps: 5 },
   { id: 'bench', name: 'Bankdrücken', cat: 'strength', strava: 'BARBELL_BENCH_PRESS', cue: 'Schulterblätter zusammen, Stange zur unteren Brust, Füsse fest.', sets: 4, reps: 6 },
   { id: 'deadlift', name: 'Kreuzheben', cat: 'strength', strava: 'BARBELL_DEADLIFT', cue: 'Stange nah am Bein, Rücken neutral, aus Hüfte und Beinen hochdrücken.', sets: 3, reps: 5 },
-  { id: 'squat', name: 'Kniebeuge (Langhantel)', cat: 'strength', strava: 'BARBELL_BACK_SQUAT', cue: 'Knie folgen den Zehen, Brust hoch, mindestens bis parallel.', sets: 4, reps: 6 },
+  { id: 'squat', name: 'Kniebeuge (Langhantel)', cat: 'strength', strava: 'BARBELL_BACK_SQUAT', cue: 'Knie folgen den Zehen, Brust hoch, so tief wie schmerzfrei. Ziel: parallel.', sets: 4, reps: 6 },
   { id: 'belt-squat', name: 'Kniebeuge Maschine (Gurt)', cat: 'strength', strava: 'BELT_SQUAT', cue: 'Gurt an der Hüfte zieht nach unten, Rücken ohne Last. Kontrolliert tief.', sets: 3, reps: 8 },
   { id: 'db-row', name: 'Einarmiges Rudern', cat: 'strength', strava: 'DUMBBELL_ROW', cue: 'Rücken flach, Ellbogen nah am Körper zur Hüfte ziehen.', perSide: true, sets: 3, reps: 10 },
   { id: 'side-er', name: 'Schulter-Aussenrotation Seitenlage', cat: 'strength', strava: 'FORTY_FIVE_DEGREE_CABLE_EXTERNAL_ROTATION', cue: 'Ellbogen 90° an der Seite (Tuch darunter), Unterarm langsam nach oben drehen.', perSide: true, sets: 3, reps: 15 },
@@ -75,9 +77,15 @@ export const EXERCISES: ExDef[] = [
   { id: 'dips', name: 'Dips', cat: 'strength', strava: 'BODY_WEIGHT_DIP', cue: 'Schultern tief halten, bis Oberarm parallel, dann hochdrücken.', sets: 3, reps: 8 },
   { id: 'pushup', name: 'Liegestütz', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Körper als Brett, Ellbogen ca. 45° zum Körper.', sets: 3, reps: 15 },
   { id: 'bss', name: 'Bulgarian Split Squat', cat: 'strength', strava: 'DUMBBELL_BULGARIAN_SPLIT_SQUATS', cue: 'Hinterer Fuss auf der Bank, vorderes Knie stabil über dem Fuss.', perSide: true, sets: 3, reps: 8 },
-  { id: 'reverse-wrist', name: 'Reverse Wrist Curl', cat: 'strength', strava: 'DUMBBELL_REVERSE_WRIST_CURL', cue: 'Handrücken oben, Handgelenk langsam heben und senken (Ausgleich Unterarm).', sets: 3, reps: 15 },
+  { id: 'reverse-wrist', name: 'Reverse Wrist Curl', cat: 'strength', strava: 'DUMBBELL_REVERSE_WRIST_CURL', cue: 'Unterarm auf dem Oberschenkel, Handrücken oben. Nur das Handgelenk langsam heben und senken.', sets: 3, reps: 15 },
+  { id: 'wrist-curl-ecc', name: 'Handgelenkbeuger exzentrisch', cat: 'strength', strava: 'DUMBBELL_WRIST_CURL', cue: 'Unterarm auf dem Oberschenkel, Handfläche oben. Mit der freien Hand hochhelfen, in 3 s allein absenken.', perSide: true, sets: 3, reps: 12 },
+  { id: 'hammer-rotation', name: 'Unterarmdrehung mit Hammer', cat: 'strength', strava: 'DUMBBELL_WRIST_CURL', cue: 'Ellbogen 90°, Unterarm abgelegt. Hammer am Stielende halten und langsam von einer Seite zur anderen drehen.', perSide: true, sets: 3, reps: 10 },
+  { id: 'rdl', name: 'Rumänisches Kreuzheben', cat: 'strength', strava: 'ROMANIAN_DEADLIFTS', cue: 'Knie leicht gebeugt, Gesäss weit nach hinten, Rücken lang. Stange nah am Bein bis unter das Knie.', sets: 3, reps: 8 },
+  { id: 'scap-pullup', name: 'Schulterblatt-Klimmzug', cat: 'strength', strava: 'SCAPULAR_RETRACTION', cue: 'Im Hang mit gestreckten Armen nur die Schulterblätter nach unten ziehen, 1 s halten.', sets: 3, reps: 8 },
+  { id: 'ytw', name: 'Y-T-W in Bauchlage', cat: 'strength', strava: 'FLOOR_Y_RAISE', cue: 'Bauchlage, Daumen zur Decke. Arme nacheinander als Y, T und W anheben, je 2 s halten.', sets: 3, reps: 6 },
+  { id: 'pushup-plus', name: 'Liegestütz Plus', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Hoher Stütz, Arme bleiben gestreckt. Boden wegdrücken, bis die Schulterblätter auseinandergehen, dann langsam sinken lassen.', sets: 3, reps: 12 },
   // Rumpf
-  { id: 'jackknife', name: 'Klappmesser', cat: 'core', strava: 'V_UP', cue: 'Arme und Beine gestreckt gleichzeitig zusammenführen.' },
+  { id: 'jackknife', name: 'Klappmesser', cat: 'core', strava: 'V_UP', cue: 'Arme und Beine gestreckt zusammenführen. Beim Ablassen den unteren Rücken in den Boden drücken.' },
   { id: 'side-plank-r', name: 'Seitstütz rechts', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', cue: 'Auf dem rechten Unterarm, Körper gerade, Hüfte hoch.' },
   { id: 'side-plank-l', name: 'Seitstütz links', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', mirror: true, cue: 'Auf dem linken Unterarm, Körper gerade, Hüfte hoch.' },
   { id: 'l-sit', name: 'L-Sitz hängend', cat: 'core', strava: 'HANGING_LEG_RAISE', cue: 'An der Stange hängen, Schultern aktiv, Beine gestreckt waagrecht halten. Leichter: Knie anwinkeln.' },
@@ -88,20 +96,40 @@ export const EXERCISES: ExDef[] = [
   { id: 'plank', name: 'Unterarmstütz (Plank)', cat: 'core', strava: 'PLANK_GENERIC', cue: 'Ellbogen unter den Schultern, Bauch und Gesäss fest.' },
   // Ersatz ohne Klimmzugstange (Reise)
   { id: 'l-sit-floor', name: 'L-Sitz im Stütz', cat: 'core', strava: 'V_UP', cue: 'Hände neben der Hüfte auf Boden, zwei Stühlen oder Parallettes, Schultern runterdrücken, Beine gestreckt anheben. Leichter: ein Bein oder beide Knie angezogen (Tuck).' },
-  { id: 'reverse-crunch', name: 'Reverse Crunch', cat: 'core', strava: 'REVERSE_CRUNCH', cue: 'Rückenlage, Hände hinter dem Kopf festhalten. Becken einrollen, Knie bzw. Beine Richtung Kopf, langsam absenken. Schwerer: Beine gestreckt oder Dragon-Flag-Negatives.' },
-  { id: 'row-crunch', name: 'Rudern', cat: 'core', strava: 'SIT_UP_GENERIC', cue: 'Sitzend zurückgelehnt, Knie anziehen und strecken, Füsse in der Luft.' },
+  { id: 'reverse-crunch', name: 'Reverse Crunch', cat: 'core', strava: 'REVERSE_CRUNCH', cue: 'Rückenlage, hinter dem Kopf an etwas Festem halten (Bettkante, Hantel). Becken einrollen, Knie Richtung Kopf, langsam absenken. Schwerer: Beine gestreckt oder Dragon-Flag-Negatives.' },
+  { id: 'row-crunch', name: 'Sitzendes Rudern (Rumpf)', cat: 'core', strava: 'SIT_UP_GENERIC', cue: 'Sitzend zurückgelehnt, Knie anziehen und strecken, Füsse in der Luft.' },
   // Knie
-  { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Langsam (3 s) seitlich absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
-  { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6 },
+  { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Seitlich auf der Stufe, freies Bein daneben. Langsam (3 s) absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
+  { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade in 3 bis 4 s nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6 },
+  { id: 'wall-sit', name: 'Wandsitz', cat: 'knee', strava: 'WALL_SIT', cue: 'Rücken an der Wand, Knie höchstens 90°, Fersen belastet. 30 bis 45 s ruhig halten. Mit Band in der Kniekehle: Spanish Squat.', sets: 4, sec: 40 },
+  { id: 'hip-abduction', name: 'Seitliches Beinheben', cat: 'knee', strava: 'ABDUCTOR_SIDE_LEG_RAISE', cue: 'Seitenlage, oberes Bein gestreckt und leicht nach hinten. Ferse führt, langsam heben und senken.', perSide: true, sets: 3, reps: 15 },
+  { id: 'copenhagen', name: 'Copenhagen Plank', cat: 'knee', strava: 'SL_COPENHAGEN_PLANK', cue: 'Seitstütz, oberes Bein auf der Bank. Hüfte heben, 10 bis 20 s halten. Leichter: Knie statt Fuss auflegen.', perSide: true, sets: 3, sec: 20 },
   // Sprunggelenk
-  { id: 'ankle-band-mob', name: 'Band-Mobilisation Sprunggelenk', cat: 'ankle', strava: 'STRETCH', cue: 'Band tief direkt über dem Fussgelenk, zieht nach hinten. Ausfallschritt, hinteres Bein lang. Knie über die Zehen nach vorn schieben, Ferse bleibt am Boden, 2 s halten.', perSide: true, sets: 3, reps: 10 },
-  { id: 'tib-raise', name: 'Tibialis Raises an der Wand', cat: 'ankle', strava: 'CALF_RAISE_GENERIC', cue: 'Rücken an der Wand, Beine gestreckt, Fersen vor der Wand. Fussspitzen hochziehen, abwechselnd Zehen gestreckt und eingezogen.', sets: 3, reps: 20 },
+  { id: 'ankle-band-mob', name: 'Band-Mobilisation Sprunggelenk', cat: 'ankle', strava: 'STRETCH', cue: 'Band vorne in die Beugefalte, unterhalb der Knöchel, zieht nach hinten. Ausfallschritt, hinteres Bein lang. Knie über die Zehen nach vorn schieben, Ferse bleibt am Boden, 2 s halten.', perSide: true, sets: 3, reps: 10 },
+  { id: 'tib-raise', name: 'Tibialis Raises an der Wand', cat: 'ankle', strava: 'TIBIALIS_RAISE', cue: 'Rücken an der Wand, Beine gestreckt, Fersen vor der Wand. Fussspitzen hochziehen, abwechselnd Zehen gestreckt und eingezogen.', sets: 3, reps: 20 },
+  { id: 'calf-raise', name: 'Wadenheben', cat: 'ankle', strava: 'STANDING_CALF_RAISE', cue: 'Ballen auf der Stufe, Knie gestreckt. Hoch auf die Zehen, 1 s halten, in 3 s tief ablassen.', sets: 3, reps: 15 },
+  { id: 'soleus-raise', name: 'Wadenheben sitzend (Soleus)', cat: 'ankle', strava: 'SEATED_CALF_RAISE', cue: 'Sitzend, Knie 90°, Gewicht auf dem Oberschenkel. Fersen hoch, kurz halten, langsam senken.', sets: 3, reps: 15 },
 ]
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
-export const exDef = (id: string) => BY_ID.get(id)
+// Zusammengelegte Übungen: alte Einträge und eigene Routinen finden so weiterhin ihre Übung.
+const MERGED: Record<string, string> = { 'standing-pancake': 'straddle-fold-flat' }
+export const exDef = (id: string) => BY_ID.get(MERGED[id] ?? id)
 
 const ALIASES: [RegExp, string][] = [
+  [/rum[äa]n|romanian|\brdl\b/i, 'rdl'],
+  [/scap|schulterblatt.?klimm/i, 'scap-pullup'],
+  [/wand.?sitz|wall.?sit|spanish/i, 'wall-sit'],
+  [/copenhagen/i, 'copenhagen'],
+  [/bulgar|split.?squat/i, 'bss'],
+  [/push.?up.?plus/i, 'pushup-plus'],
+  [/soleus/i, 'soleus-raise'],
+  [/calf.?raise/i, 'calf-raise'],
+  [/abdukt|hip.?abduct/i, 'hip-abduction'],
+  [/hammer.*(dreh|rotat)|pronation|supination/i, 'hammer-rotation'],
+  [/stehende.*(gr[äa]tsche|pancake)|stehender pancake/i, 'straddle-fold-flat'],
+  [/^pancake\b/i, 'pancake'],
+  [/^rudern$/i, 'row-crunch'],
   [/step.?down/i, 'step-down'],
   [/reverse.?nordic/i, 'reverse-nordic'],
   [/tib(ialis)?.?raise/i, 'tib-raise'],
@@ -123,7 +151,8 @@ const ALIASES: [RegExp, string][] = [
 /** Übung aus der Bibliothek zu einem frei geschriebenen Namen (für Skizze und Strava-Typ). */
 export function matchExercise(name: string): ExDef | undefined {
   const n = name.toLowerCase()
-  const direct = EXERCISES.find((e) => n.includes(e.name.toLowerCase()))
+  // Der längste passende Name gewinnt («Wand-Frosch» vor «Frosch»), und nur ganze Wörter zählen («Waden» nicht in «Wadenrollen»).
+  const direct = EXERCISES.filter((e) => n.includes(e.name.toLowerCase()) && !/\p{L}/u.test(n[n.indexOf(e.name.toLowerCase()) + e.name.length] ?? '')).sort((x, y) => y.name.length - x.name.length)[0]
   if (direct) return direct
   const a = ALIASES.find(([re]) => re.test(name))
   return a ? exDef(a[1]) : undefined
@@ -179,11 +208,11 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
   },
   {
     id: 'warmup-8',
-    name: 'Aufwärmen vor dem Klettern (8 min)',
+    name: 'Aufwärmen vor dem Klettern (7 min)',
     kind: 'mobility',
     note: 'Kurz und aktiv, vor Bouldern, Board oder Hangboard.',
     restSec: 5,
-    items: [it('arm-circles', 45), it('shoulder-cars', 30), it('cat-cow', 45), it('tendon-glides', 60), it('forearm-flex', 40), it('forearm-ext', 30), it('worlds-greatest', 30), it('deep-squat', 45)],
+    items: [it('arm-circles', 45), it('shoulder-cars', 30), it('cat-cow', 45), it('tendon-glides', 60), it('wrist-circles', 60), it('worlds-greatest', 30), it('deep-squat', 45)],
   },
   {
     id: 'warmup-finger',
@@ -197,13 +226,21 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
     id: 'hips-12',
     name: 'Hüfte & Beine (12 min)',
     kind: 'stretch',
-    note: 'Für hohe Tritte, Frosch und Drop-Knee. Schont das Knie: alles ohne Ziehen im Gelenk.',
+    note: 'Für hohe Tritte, Frosch und Drop-Knee. Beugt und dreht die Knie stark: bei gereiztem Knie die knieschonende Routine nehmen.',
     restSec: 5,
     items: [it('hip-flexor', 45), it('ninety-ninety', 60), it('frog', 75), it('pigeon', 60), it('pancake', 60), it('hamstring', 40), it('quad-stretch', 40), it('deep-squat', 60)],
   },
   {
+    id: 'hips-knee-8',
+    name: 'Hüfte knieschonend (8 min)',
+    kind: 'stretch',
+    note: 'Hüfte und Adduktoren im Liegen, ohne Druck und Drehung im Knie. Zieht es innen am Knie, weniger weit gehen.',
+    restSec: 5,
+    items: [it('wall-frog', 90), it('half-frog', 45), it('figure-four', 45), it('wall-straddle', 90), it('hamstring', 40)],
+  },
+  {
     id: 'shoulders-10',
-    name: 'Schultern & Oberkörper (10 min)',
+    name: 'Schultern & Oberkörper (9 min)',
     kind: 'mobility',
     note: 'Ausgleich zur Zugbelastung: Brust öffnen, Brustwirbelsäule drehen, Lat lang machen.',
     restSec: 5,
@@ -211,7 +248,7 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
   },
   {
     id: 'cooldown-10',
-    name: 'Abend-Dehnen nach dem Klettern (10 min)',
+    name: 'Abend-Dehnen nach dem Klettern (9 min)',
     kind: 'stretch',
     note: 'Ruhig halten und atmen, nicht federn.',
     restSec: 5,

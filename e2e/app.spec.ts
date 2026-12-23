@@ -347,6 +347,28 @@ test('Muskelkarte: Bereich antippen hebt ihn hervor und blendet die anderen ab',
   await expect(page.locator('.bodymap .dim')).toHaveCount(0)
 })
 
+test('Routinen-Timer zeigt das Bild, Antippen startet die Animation, die nächste Übung beginnt wieder mit dem Bild', async ({ page }) => {
+  await setup(page)
+  await page.goto('/#/routine/warmup-8')
+  await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  const ex = page.locator('.routine-ex')
+  const picture = () => ex.locator('svg').innerHTML()
+  const still = await picture()
+  await page.waitForTimeout(400)
+  expect(await picture()).toBe(still)
+  await ex.getByRole('button', { name: 'Animation abspielen' }).click()
+  await expect.poll(picture).not.toBe(still)
+  await ex.getByRole('button', { name: 'Animation anhalten' }).click()
+  expect(await picture()).toBe(still)
+  await ex.getByRole('button', { name: 'Animation abspielen' }).click()
+  const name = await ex.locator('b').innerText()
+  await expect(async () => {
+    await page.getByRole('button', { name: /weiter|überspringen|⏭/i }).last().click()
+    expect(await ex.locator('b').innerText()).not.toContain(name.replace(/^Als Nächstes: /, ''))
+  }).toPass()
+  await expect(ex.getByRole('button', { name: 'Animation abspielen' })).toBeVisible()
+})
+
 test.describe('am Laptop', () => {
   test.use({ viewport: { width: 1440, height: 850 } })
   test('öffnet mit der Übersicht, auch über ein Lesezeichen auf Heute; Heute bleibt erreichbar', async ({ page }) => {

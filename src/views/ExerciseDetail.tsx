@@ -1,5 +1,6 @@
 import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf } from '../lib/exercises'
 import { EX_INFO } from '../lib/exerciseInfo'
+import { POSES } from '../components/Sketch'
 import { AnimatedSketch } from '../components/SketchAnim'
 import { ExerciseMap } from '../components/BodyMap'
 import { go } from '../lib/router'
@@ -22,7 +23,9 @@ export function ExerciseDetail({ id }: { id: string }) {
   const i = list.findIndex((x) => x.id === e.id)
   const prev = list[i - 1]
   const next = list[i + 1]
-  const dose = e.sec ? `${e.sec} s${e.perSide ? ' je Seite' : ''}` : e.sets ? `${e.sets} × ${e.reps}${e.perSide ? ' je Seite' : ''}` : e.perSide ? 'je Seite' : ''
+  const amount = e.sets ? `${e.sets} × ${e.reps ?? `${e.sec} s`}` : e.sec ? `${e.sec} s` : ''
+  const dose = [amount, e.perSide ? 'je Seite' : ''].filter(Boolean).join(' ')
+  const levels = info ? ([['Tempo', info.tempo], ['Leichter', info.easier], ['Schwerer', info.harder]] as const).filter(([, v]) => v) : []
 
   return (
     <div className="page ex-detail">
@@ -34,7 +37,7 @@ export function ExerciseDetail({ id }: { id: string }) {
 
       <div className="ex-anim">
         <AnimatedSketch id={sk.id} mirror={sk.mirror} />
-        <span className="muted small">Antippen zum Anhalten</span>
+        <span className="muted small">{POSES[sk.id]?.mat ? 'Blick von oben · ' : ''}Antippen zum Anhalten</span>
       </div>
 
       {info && (
@@ -49,6 +52,20 @@ export function ExerciseDetail({ id }: { id: string }) {
               <li key={s}>{s}</li>
             ))}
           </ol>
+
+          {levels.length > 0 && (
+            <>
+              <h3>Dosierung</h3>
+              <dl className="ex-levels">
+                {levels.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
 
           <h3>Darauf achten</h3>
           <ul className="ex-list ok">

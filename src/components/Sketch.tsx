@@ -13,6 +13,7 @@ export interface Pose {
   l1?: [P, P] // nahes Bein: Knie, Fuss
   l2?: [P, P] // fernes Bein
   noFloor?: boolean
+  mat?: boolean // Matte als Unterlage: Blick von oben
   props?: Prop[]
 }
 
@@ -21,7 +22,7 @@ export type Prop =
   | { k: 'plate'; x: number; y: number; r?: number } // Hantelscheibe (seitlich)
   | { k: 'db'; x: number; y: number; v?: boolean } // Kurzhantel
   | { k: 'rect'; x: number; y: number; w: number; h: number; legs?: boolean } // Bank, Box, Wand
-  | { k: 'line'; d: string; dash?: boolean; accent?: boolean } // freie Linie / Pfeil
+  | { k: 'line'; d: string; dash?: boolean; accent?: boolean; hint?: boolean } // freie Linie / Pfeil (hint: nur in der stehenden Skizze)
   | { k: 'circle'; x: number; y: number; r: number; dash?: boolean; accent?: boolean }
 
 const STAND: Pick<Pose, 'h' | 'n' | 'p' | 'l1' | 'l2'> = {
@@ -36,20 +37,20 @@ export const POSES: Record<string, Pose> = {
   // ---------- Mobilität & Dehnen ----------
   'arm-circles': {
     h: [50, 10], n: [50, 18], p: [50, 39],
-    a1: [[60, 13], [65, 4]], a2: [[40, 13], [35, 4]],
+    a1: [[59.5, 14], [69, 10]], a2: [[40.5, 14], [31, 10]],
     l1: [[54, 51.5], [56, 64]], l2: [[46, 51.5], [44, 64]],
-    props: [{ k: 'circle', x: 63, y: 8, r: 6, dash: true, accent: true }, { k: 'circle', x: 37, y: 8, r: 6, dash: true, accent: true }],
+    props: [{ k: 'circle', x: 69, y: 18, r: 8, dash: true, accent: true }, { k: 'circle', x: 31, y: 18, r: 8, dash: true, accent: true }],
   },
   'shoulder-cars': {
     ...STAND,
     a1: [[51, 8], [52, -2]], a2: [[49, 29], [49, 38]],
     props: [{ k: 'line', d: 'M58,-1 A20,20 0 1,1 58,38', dash: true, accent: true }],
   },
-  dislocates: {
-    h: [50, 10], n: [50, 18], p: [50, 39],
-    a1: [[61, 11], [71, 4]], a2: [[39, 11], [29, 4]],
-    l1: [[54, 51.5], [56, 64]], l2: [[46, 51.5], [44, 64]],
-    props: [{ k: 'line', d: 'M29,4 L71,4', accent: true }, { k: 'line', d: 'M76,10 Q80,22 74,30', dash: true, accent: true }],
+  'dislocates': {
+    // Seitlich: Band vor dem Körper, gestreckt über den Kopf bis hinter den Rücken.
+    ...STAND,
+    a1: [[58, 26], [66, 33]], a2: [[58, 26], [66, 33]],
+    props: [{ k: 'circle', x: 66, y: 33, r: 2.6, accent: true }, { k: 'line', d: 'M70,28 A22,22 0 1,0 31,30 M28,26 L31,30 L35,27', dash: true, accent: true }],
   },
   'cat-cow': {
     h: [75, 41], n: [66, 43], p: [36, 45], t: [51, 30], alt: [51, 52],
@@ -63,7 +64,7 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M52,63 L34,63', dash: true, accent: true }],
   },
   'open-book': {
-    noFloor: true,
+    noFloor: true, mat: true,
     h: [18, 40], n: [27, 40], p: [52, 40],
     a1: [[27, 51], [27, 62]], a2: [[27, 29], [27, 18]],
     l1: [[54, 26], [68, 26]], l2: [[56, 27], [70, 27]],
@@ -77,7 +78,7 @@ export const POSES: Record<string, Pose> = {
   },
   'doorway-pec': {
     h: [56, 12], n: [53, 20], p: [48, 39],
-    a1: [[41, 20], [40, 9]], a2: [[42, 22], [41, 11]],
+    a1: [[41, 20], [40, 9]], a2: [[51, 30], [54, 39]],
     l1: [[57, 51.5], [60, 64]], l2: [[46, 51.5], [42, 64]],
     props: [{ k: 'rect', x: 34, y: -2, w: 4, h: 66 }],
   },
@@ -96,7 +97,7 @@ export const POSES: Record<string, Pose> = {
   'hip-flexor': {
     h: [46, 18], n: [46, 25], p: [44, 45],
     a1: [[47, 14], [48, 4]], a2: [[52, 35], [46, 44]],
-    l1: [[61, 46], [63, 64]], l2: [[34, 63], [20, 64]],
+    l1: [[34, 63], [20, 64]], l2: [[61, 46], [63, 64]],
     props: [{ k: 'line', d: 'M38,40 L32,46', dash: true, accent: true }],
   },
   'worlds-greatest': {
@@ -112,7 +113,7 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M68,58 L56,63', accent: true }],
   },
   frog: {
-    noFloor: true,
+    noFloor: true, mat: true,
     h: [50, 14], n: [50, 23], p: [50, 44],
     a1: [[58, 27], [58, 15]], a2: [[42, 27], [42, 15]],
     l1: [[71, 46], [71, 63]], l2: [[29, 46], [29, 63]],
@@ -137,15 +138,15 @@ export const POSES: Record<string, Pose> = {
   // ---------- Vorübungen Frosch & Pancake ----------
   // Ansicht von oben (wie Frosch): ein Knie unter der Hüfte, das andere Bein gestreckt zur Seite, Gesäss schaukelt zurück.
   'adductor-rock': {
-    noFloor: true,
+    noFloor: true, mat: true,
     h: [50, 12], n: [50, 21], p: [50, 42],
     a1: [[58, 25], [58, 14]], a2: [[42, 25], [42, 14]],
     l1: [[70, 43], [90, 44]], l2: [[38, 46], [38, 62]],
-    props: [{ k: 'line', d: 'M50,50 L50,60 M47,57 L50,60 L53,57', dash: false, accent: true }],
+    props: [{ k: 'line', d: 'M50,50 L50,60 M47,57 L50,60 L53,57', accent: true, hint: true }],
   },
   // Bauchlage von oben: ein Knie seitlich auf Hüfthöhe, anderes Bein lang.
   'half-frog': {
-    noFloor: true,
+    noFloor: true, mat: true,
     h: [50, 10], n: [50, 19], p: [50, 41],
     a1: [[60, 23], [60, 11]], a2: [[40, 23], [40, 11]],
     l1: [[70, 40], [71, 56]], l2: [[48, 53], [47, 64]],
@@ -153,11 +154,11 @@ export const POSES: Record<string, Pose> = {
   },
   // Frosch von oben, Becken schaukelt vor und zurück.
   'frog-rock': {
-    noFloor: true,
+    noFloor: true, mat: true,
     h: [50, 12], n: [50, 21], p: [50, 42],
     a1: [[58, 25], [58, 13]], a2: [[42, 25], [42, 13]],
     l1: [[71, 44], [71, 62]], l2: [[29, 44], [29, 62]],
-    props: [{ k: 'line', d: 'M50,47 L50,61 M47,50 L50,47 L53,50 M47,58 L50,61 L53,58', accent: true }],
+    props: [{ k: 'line', d: 'M50,47 L50,61 M47,50 L50,47 L53,50 M47,58 L50,61 L53,58', accent: true, hint: true }],
   },
   // Sitzend von vorn, Fusssohlen zusammen, Knie sinken nach aussen.
   butterfly: {
@@ -173,19 +174,12 @@ export const POSES: Record<string, Pose> = {
     l1: [[62, 57], [84, 62]], l2: [[24, 46], [27, 64]],
     props: [{ k: 'line', d: 'M84,62 L85,56', accent: true }, { k: 'line', d: 'M46,14 L66,14', dash: true, accent: true }],
   },
-  // Von vorn: breiter Stand, aus der Hüfte nach vorn geklappt, Hände Richtung Boden.
-  'standing-pancake': {
-    h: [50, 50], n: [50, 42], p: [50, 30],
-    a1: [[57, 52], [57, 62]], a2: [[43, 52], [43, 62]],
-    l1: [[64, 47], [77, 64]], l2: [[36, 47], [23, 64]],
-    props: [{ k: 'line', d: 'M64,24 Q70,34 62,40', dash: true, accent: true }],
-  },
-  // Seitlich: breite Grätsche, Rücken gerade, Oberkörper aus der Hüfte so weit wie möglich nach vorn/unten, Arme hängen locker.
+  // Schräg von vorn: breite Grätsche, Rücken gerade, aus der Hüfte nach vorn gekippt.
   'straddle-fold-flat': {
-    h: [70, 50], n: [63, 45], p: [42, 30],
-    a1: [[64, 55], [65, 63]], a2: [[62, 55], [63, 63]],
-    l1: [[44, 47], [46, 64]], l2: [[40, 47], [38, 64]],
-    props: [{ k: 'line', d: 'M72,30 A30,30 0 0,1 78,44', dash: true, accent: true }],
+    h: [79, 40], n: [71, 37], p: [48, 30],
+    a1: [[72, 47], [73, 57]], a2: [[69, 47], [69, 57]],
+    l1: [[59, 47], [71, 64]], l2: [[38, 45], [28, 60]],
+    props: [{ k: 'line', d: 'M74,14 A34,34 0 0,1 85,30', dash: true, accent: true }],
   },
   // Rückenlage, Gesäss an der Wand, Füsse an der Wand, Knie 90° nach aussen sinken lassen (Blick auf die Wand).
   'wall-frog': {
@@ -212,7 +206,7 @@ export const POSES: Record<string, Pose> = {
   calf: {
     h: [64, 17], n: [60, 23], p: [48, 39],
     a1: [[68, 25], [77, 22]], a2: [[67, 27], [76, 24]],
-    l1: [[60, 50], [60, 64]], l2: [[38, 51.5], [28, 64]],
+    l1: [[38, 51.5], [28, 64]], l2: [[60, 50], [60, 64]],
     props: [{ k: 'rect', x: 78, y: -2, w: 4, h: 66 }],
   },
   'quad-stretch': {
@@ -277,34 +271,36 @@ export const POSES: Record<string, Pose> = {
     l1: [[54, 51.5], [55, 64]], l2: [[46, 51.5], [45, 64]],
     props: [{ k: 'db', x: 60, y: 0 }, { k: 'db', x: 40, y: 0 }],
   },
-  dips: {
-    h: [53, 11], n: [52, 18], p: [50, 38],
-    a1: [[54, 29], [55, 40]], a2: [[53, 29], [54, 40]],
-    l1: [[47, 50], [37, 53]], l2: [[48, 51], [38, 55]],
-    props: [{ k: 'rect', x: 40, y: 40, w: 30, h: 2.5 }, { k: 'rect', x: 65, y: 42, w: 2.5, h: 22 }],
+  'dips': {
+    h: [60, 16], n: [57, 23], p: [50, 43],
+    a1: [[42, 27], [53, 40]], a2: [[41, 27], [52, 40]],
+    l1: [[46, 55], [35, 58]], l2: [[47, 56], [36, 60]],
+    props: [{ k: 'rect', x: 44, y: 40, w: 26, h: 2.5 }, { k: 'rect', x: 65, y: 42, w: 2.5, h: 22 }],
   },
   pushup: {
     h: [77, 43], n: [70, 47], p: [44, 53],
     a1: [[70, 56], [70, 64]], a2: [[72, 56], [72, 64]],
     l1: [[31, 58], [17, 63]], l2: [[31, 59], [17, 64]],
   },
-  bss: {
-    h: [47, 15], n: [47, 22], p: [46, 42],
-    a1: [[48, 32], [48, 42]], a2: [[46, 32], [46, 42]],
-    l1: [[60, 47], [60, 64]], l2: [[38, 58], [24, 47]],
-    props: [{ k: 'rect', x: 12, y: 48, w: 20, h: 4, legs: true }, { k: 'db', x: 48, y: 44, v: true }],
+  'bss': {
+    h: [47, 25], n: [47, 32], p: [45, 52],
+    a1: [[48, 42], [48, 52]], a2: [[46, 42], [46, 52]],
+    l1: [[60, 52], [60, 64]], l2: [[36, 62], [24, 47]],
+    props: [{ k: 'rect', x: 12, y: 48, w: 20, h: 4, legs: true }, { k: 'db', x: 48, y: 54, v: true }],
   },
   'reverse-wrist': {
-    ...STAND,
-    a1: [[52, 30], [63, 30]], a2: [[50, 30], [61, 31]],
-    props: [{ k: 'db', x: 65, y: 30, v: true }, { k: 'line', d: 'M70,32 A6,6 0 0,0 69,24', dash: true, accent: true }],
+    // Sitzend, Unterarm liegt auf dem Oberschenkel, nur das Handgelenk bewegt sich.
+    h: [42, 14], n: [40, 22], p: [36, 44],
+    a1: [[47, 37], [60, 41]], a2: [[46, 38], [59, 42]],
+    l1: [[57, 45], [57, 64]], l2: [[56, 46], [55, 64]],
+    props: [{ k: 'rect', x: 24, y: 46, w: 18, h: 4, legs: true }, { k: 'line', d: 'M60,41 L66,36', accent: true }, { k: 'plate', x: 67, y: 34, r: 4 }, { k: 'line', d: 'M74,44 A10,10 0 0,0 74,32', dash: true, accent: true }],
   },
-  // Tiefste Position: Standbein auf der Box gebeugt, Knie über dem Fuss, Ferse des freien Beins tippt Richtung Boden.
+  // Von vorn, tiefste Position: Standbein auf der Box, freies Bein seitlich daneben, Ferse tippt den Boden, Becken bleibt waagrecht.
   'step-down': {
-    h: [47, 11], n: [45, 19], p: [39, 37],
-    a1: [[53, 23], [61, 22]], a2: [[52, 24], [60, 23]],
-    l1: [[51, 42], [45, 50]], l2: [[48, 49], [56, 59]],
-    props: [{ k: 'rect', x: 30, y: 50, w: 24, h: 14 }],
+    h: [47, 13], n: [47, 21], p: [46, 40],
+    a1: [[57, 30], [50, 39]], a2: [[37, 30], [42, 39]],
+    l1: [[43, 48], [42, 54]], l2: [[54, 51], [57, 63]],
+    props: [{ k: 'rect', x: 30, y: 54, w: 20, h: 10 }, { k: 'line', d: 'M38,40 L54,40', accent: true }, { k: 'line', d: 'M64,42 L64,54 M61,51 L64,54 L67,51', dash: true, accent: true }],
   },
   'reverse-nordic': {
     h: [34, 19], n: [37, 26], p: [44, 45],
@@ -384,16 +380,99 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'rect', x: 50, y: 50, w: 9, h: 14, legs: true }],
   },
   'reverse-crunch': {
-    h: [80, 61], n: [72, 61], p: [48, 56],
-    a1: [[80, 56], [86, 60]], a2: [[81, 57], [87, 61]],
-    l1: [[47, 41], [58, 33]], l2: [[48, 42], [59, 34]],
-    props: [{ k: 'line', d: 'M38,46 Q40,36 50,32', dash: true, accent: true }],
+    // Hände halten sich an etwas Festem, Becken rollt ein.
+    h: [80, 61], n: [72, 61], p: [50, 50], t: [58, 63],
+    a1: [[80, 54], [89, 57]], a2: [[81, 55], [89, 59]],
+    l1: [[64, 42], [58, 31]], l2: [[65, 43], [59, 32]],
+    props: [{ k: 'rect', x: 89, y: 46, w: 5, h: 18 }, { k: 'line', d: 'M34,48 Q36,34 48,28', dash: true, accent: true }],
   },
   'row-crunch': {
     h: [32, 35], n: [36, 42], p: [47, 60],
     a1: [[47, 42], [57, 41]], a2: [[46, 43], [56, 42]],
-    l1: [[56, 47], [67, 55]], l2: [[57, 48], [68, 56]],
-    props: [{ k: 'line', d: 'M64,44 L74,44', dash: true, accent: true }, { k: 'line', d: 'M71,41 L74,44 L71,47', accent: true }],
+    l1: [[59, 50], [73, 47]], l2: [[60, 51], [74, 48]],
+    props: [{ k: 'line', d: 'M64,38 L74,38', dash: true, accent: true }, { k: 'line', d: 'M71,35 L74,38 L71,41', accent: true, hint: true }],
+  },
+  // ---------- Ergänzungen Kraft, Hüfte, Ellbogen, Schulterblatt ----------
+  'wrist-circles': {
+    ...STAND,
+    a1: [[55, 29], [66, 26]], a2: [[53, 30], [63, 28]],
+    props: [{ k: 'line', d: 'M66,26 L73,21', accent: true }, { k: 'circle', x: 73, y: 26, r: 6, dash: true, accent: true }],
+  },
+  'blackroll-quad': {
+    h: [80, 45], n: [73, 50], p: [48, 53],
+    a1: [[73, 63], [84, 63]], a2: [[74, 63.5], [85, 64]],
+    l1: [[33, 55], [16, 57]], l2: [[33, 56], [16, 58]],
+    props: [{ k: 'circle', x: 39, y: 59.5, r: 4 }, { k: 'line', d: 'M28,46 L46,46', dash: true, accent: true }],
+  },
+  'figure-four': {
+    h: [16, 60], n: [25, 61], p: [50, 61],
+    a1: [[40, 53], [55, 49]], a2: [[41, 54], [56, 50]],
+    l1: [[67, 54], [59, 44]], l2: [[58, 43], [74, 43]],
+    props: [{ k: 'line', d: 'M66,36 L56,34 M59,31 L56,34 L59,37', dash: true, accent: true }],
+  },
+  // Fuss als Linie: Ballen auf der Stufe, Ferse hoch.
+  'calf-raise': {
+    h: [48, -1], n: [48, 7], p: [47, 26],
+    a1: [[57, 14], [67, 12]], a2: [[56, 15], [67, 14]],
+    l1: [[47, 37], [46, 48]], l2: [[46, 37], [45, 48]],
+    props: [{ k: 'rect', x: 48, y: 58, w: 20, h: 6 }, { k: 'rect', x: 68, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M46,48 L54,57', accent: true }, { k: 'line', d: 'M36,58 L36,48 M33,51 L36,48 L39,51', dash: true, accent: true }],
+  },
+  'soleus-raise': {
+    h: [36, 14], n: [35, 22], p: [34, 44],
+    a1: [[42, 32], [50, 36]], a2: [[41, 33], [49, 37]],
+    l1: [[54, 40], [53, 55]], l2: [[53, 41], [52, 56]],
+    props: [{ k: 'rect', x: 22, y: 46, w: 18, h: 4, legs: true }, { k: 'plate', x: 53, y: 34, r: 5 }, { k: 'line', d: 'M53,55 L61,63', accent: true }, { k: 'line', d: 'M70,58 L70,48 M67,51 L70,48 L73,51', dash: true, accent: true }],
+  },
+  'wall-sit': {
+    h: [38, 17], n: [37, 25], p: [37, 45],
+    a1: [[43, 35], [50, 43]], a2: [[42, 36], [49, 43]],
+    l1: [[56, 45], [56, 64]], l2: [[55, 46], [55, 64]],
+    props: [{ k: 'rect', x: 30, y: -2, w: 4, h: 66 }],
+  },
+  'hip-abduction': {
+    h: [18, 55], n: [27, 58], p: [54, 59],
+    a1: [[37, 53], [41, 63]], a2: [[19, 64], [12, 60]],
+    l1: [[71, 50], [87, 41]], l2: [[72, 61], [90, 63]],
+    props: [{ k: 'line', d: 'M94,56 A26,26 0 0,0 91,42', dash: true, accent: true }],
+  },
+  copenhagen: {
+    h: [74, 35], n: [67, 40], p: [44, 45],
+    a1: [[68, 51], [69, 63]], a2: [[67, 30], [67, 19]],
+    l1: [[31, 46], [17, 47]], l2: [[31, 51], [18, 55]],
+    props: [{ k: 'rect', x: 8, y: 49, w: 20, h: 3, legs: true }, { k: 'line', d: 'M69,63 L80,63' }],
+  },
+  rdl: {
+    h: [69, 27], n: [62, 31], p: [38, 37],
+    a1: [[62, 41], [61, 50]], a2: [[61, 41], [60, 50]],
+    l1: [[46, 50], [46, 64]], l2: [[45, 50], [45, 64]],
+    props: [{ k: 'plate', x: 61, y: 52, r: 7 }, { k: 'line', d: 'M34,30 L24,30 M27,27 L24,30 L27,33', dash: true, accent: true }],
+  },
+  'wrist-curl-ecc': {
+    h: [42, 14], n: [40, 22], p: [36, 44],
+    a1: [[47, 37], [60, 41]], a2: [[46, 38], [59, 42]],
+    l1: [[57, 45], [57, 64]], l2: [[56, 46], [55, 64]],
+    props: [{ k: 'rect', x: 24, y: 46, w: 18, h: 4, legs: true }, { k: 'line', d: 'M60,41 L66,36', accent: true }, { k: 'plate', x: 66, y: 32, r: 4 }, { k: 'line', d: 'M75,32 A10,10 0 0,1 75,46', dash: true, accent: true }],
+  },
+  'scap-pullup': {
+    noFloor: true,
+    h: [50, 11], n: [50, 20], p: [50, 41],
+    a1: [[56, 12], [61, 4]], a2: [[44, 12], [39, 4]],
+    l1: [[53, 53], [49, 62]], l2: [[47, 53], [51, 62]],
+    props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M72,30 L72,18 M69,21 L72,18 L75,21', dash: true, accent: true }],
+  },
+  // Bauchlage von oben: Arme bilden Y, T und W.
+  ytw: {
+    noFloor: true, mat: true,
+    h: [50, 14], n: [50, 23], p: [50, 44],
+    a1: [[58, 14], [66, 5]], a2: [[42, 14], [34, 5]],
+    l1: [[53, 55], [54, 65]], l2: [[47, 55], [46, 65]],
+    props: [{ k: 'line', d: 'M50,23 L72,23 M50,23 L28,23', dash: true, accent: true }],
+  },
+  'pushup-plus': {
+    h: [77, 41], n: [70, 45], p: [44, 53], t: [57, 44],
+    a1: [[70, 54], [70, 64]], a2: [[72, 54], [72, 64]],
+    l1: [[31, 58], [17, 63]], l2: [[31, 59], [17, 64]],
+    props: [{ k: 'line', d: 'M58,38 L58,28 M55,31 L58,28 L61,31', dash: true, accent: true }],
   },
 }
 
@@ -428,6 +507,18 @@ export const fingerCurl = (t: number, hint = false) => {
     </g>
   )
 }
+
+/** Unterarmdrehung mit Hammer, Blick auf die Faust (t 0 = Stiel nach links, 1 = nach rechts). */
+export const hammerTurn = (t: number, hint = false) => (
+  <g>
+    <g transform={`rotate(${-80 + 160 * t} 50 46)`}>
+      <line x1={50} y1={52} x2={50} y2={14} className="sk-prop thick" />
+      <rect x={42} y={8} width={16} height={7} rx={1.5} className="sk-prop-fill" />
+    </g>
+    <circle cx={50} cy={46} r={7} className="sk-body" />
+    {hint && <path d="M16,34 A36,36 0 0,1 84,34" className="sk-accent dash" />}
+  </g>
+)
 
 /** Kunststoffring in der Hand drücken (t 0 = offen, 1 = gedrückt). */
 export const ringSqueeze = (t: number, hint = false) => {
@@ -546,7 +637,7 @@ export function Sketch({
   children?: React.ReactNode // Ersatzinhalt statt Pose (z.B. animierte Hand)
 }) {
   const base = override ?? POSES[id]
-  const pose = base && hideHints ? { ...base, alt: undefined, props: base.props?.filter((p) => !('dash' in p && p.dash && p.accent)) } : base
+  const pose = base && hideHints ? { ...base, alt: undefined, props: base.props?.filter((p) => !('dash' in p && p.dash && p.accent) && !('hint' in p && p.hint)) } : base
   return (
     <svg className={`sketch ${className}`} viewBox="0 -6 100 74" width={size} height={(size * 74) / 100} role="img" aria-hidden="true">
       <g transform={mirror ? 'translate(100,0) scale(-1,1)' : undefined}>
@@ -559,6 +650,11 @@ export function Sketch({
           <>
             {line([4, 64], [96, 64], 'sk-floor')}
             {fingerCurl(0.35, !hideHints)}
+          </>
+        ) : id === 'hammer-rotation' ? (
+          <>
+            {line([4, 64], [96, 64], 'sk-floor')}
+            {hammerTurn(0.3, !hideHints)}
           </>
         ) : id === 'grip-ring' ? (
           <>
@@ -577,6 +673,7 @@ export function Sketch({
           </>
         ) : pose ? (
           <>
+            {pose.mat && <rect x={3} y={-4} width={94} height={71} rx={4} className="sk-mat" />}
             {!pose.noFloor && line([4, 64], [96, 64], 'sk-floor')}
             {pose.props?.filter((p) => p.k === 'rect' || p.k === 'bar').map((pr, i) => <PropEl key={`b${i}`} pr={pr} />)}
             {limb(pose.n, pose.a2, 'sk-limb far')}
@@ -599,4 +696,4 @@ export function Sketch({
   )
 }
 
-export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides', 'finger-curls-single', 'grip-ring', 'wire-ring-roll']
+export const SKETCH_IDS = [...Object.keys(POSES), 'tendon-glides', 'finger-curls-single', 'grip-ring', 'wire-ring-roll', 'hammer-rotation']
