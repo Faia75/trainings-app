@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { Sketch } from '../components/Sketch'
+import { AnimatedSketch } from '../components/SketchAnim'
 import { markWarm } from './FingerTrainer'
 import { fmtDuration, today } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
@@ -263,7 +264,8 @@ function Runner({ r, onEnd, init, onState }: { r: TimedRoutine; onEnd: (doneItem
       <div className="hang-phase">{step.kind === 'work' ? (r.kind === 'core' ? 'Los' : 'Halten / bewegen') : ph.label}</div>
       {item && (
         <div className="routine-ex">
-          {def && <Sketch {...sketchOf(def)} mirror={step.side === 'L' || nextSide === 'L' ? !sketchOf(def).mirror : sketchOf(def).mirror} size={220} className="big" />}
+          {/* key: bei der nächsten Übung wieder mit dem Bild beginnen */}
+          {def && <AnimatedSketch key={step.item} still {...sketchOf(def)} mirror={step.side === 'L' || nextSide === 'L' ? !sketchOf(def).mirror : sketchOf(def).mirror} size={220} className="big" />}
           <b>
             {step.kind !== 'work' && 'Als Nächstes: '}
             {itemName(item)}

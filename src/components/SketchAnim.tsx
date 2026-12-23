@@ -403,9 +403,10 @@ export function poseAt(id: string, sec: number): Pose {
 }
 
 /** Strichmännchen in Bewegung. Antippen hält an bzw. spielt weiter. */
-export function AnimatedSketch({ id, mirror, size = 260, speed = 1 }: { id: string; mirror?: boolean; size?: number; speed?: number }) {
+/** Mit `still` steht zuerst nur das Bild da: Antippen startet die Animation, nochmals Antippen zeigt wieder das Bild. */
+export function AnimatedSketch({ id, mirror, size = 260, speed = 1, still, className = '' }: { id: string; mirror?: boolean; size?: number; speed?: number; still?: boolean; className?: string }) {
   const [sec, setSec] = useState(0)
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(!still)
   const last = useRef<number | null>(null)
   useEffect(() => {
     if (!playing) return
@@ -422,12 +423,14 @@ export function AnimatedSketch({ id, mirror, size = 260, speed = 1 }: { id: stri
     }
   }, [playing, speed])
 
+  const cls = `anim ${className}`
   let content
-  if (id === 'tendon-glides') {
+  if (still && !playing) content = <Sketch id={id} mirror={mirror} size={size} className={cls} />
+  else if (id === 'tendon-glides') {
     const steps = [['flat', 'gestreckt'], ['hook', 'Haken'], ['flat', 'gestreckt'], ['fist', 'Faust']] as const
     const [kind, label] = steps[Math.floor(sec / 2) % steps.length]
     content = (
-      <Sketch id={id} size={size} className="anim">
+      <Sketch id={id} size={size} className={cls}>
         {glideHand(50, kind)}
         <text x={50} y={6} textAnchor="middle" className="sk-label">
           {label}
@@ -436,20 +439,28 @@ export function AnimatedSketch({ id, mirror, size = 260, speed = 1 }: { id: stri
     )
   } else if (id === 'finger-curls-single') {
     const c = (sec % 3) / 3
-    content = <Sketch id={id} size={size} className="anim">{fingerCurl(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
+    content = <Sketch id={id} size={size} className={cls}>{fingerCurl(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
   } else if (id === 'hammer-rotation') {
-    content = <Sketch id={id} mirror={mirror} size={size} className="anim">{hammerTurn((1 - Math.cos((sec / 5) * 2 * Math.PI)) / 2)}</Sketch>
+    content = <Sketch id={id} mirror={mirror} size={size} className={cls}>{hammerTurn((1 - Math.cos((sec / 5) * 2 * Math.PI)) / 2)}</Sketch>
   } else if (id === 'grip-ring') {
     const c = (sec % 1.1) / 1.1
-    content = <Sketch id={id} size={size} className="anim">{ringSqueeze(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
+    content = <Sketch id={id} size={size} className={cls}>{ringSqueeze(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
   } else if (id === 'wire-ring-roll') {
     const c = (sec % 1.4) / 1.4
-    content = <Sketch id={id} size={size} className="anim">{wireRing(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
-  } else if (ANIMS[id]) content = <Sketch id={id} mirror={mirror} size={size} className="anim" pose={poseAt(id, sec)} hideHints />
-  else content = <Sketch id={id} mirror={mirror} size={size} className="anim" />
+    content = <Sketch id={id} size={size} className={cls}>{wireRing(c < 0.5 ? c * 2 : 2 - c * 2)}</Sketch>
+  } else if (ANIMS[id]) content = <Sketch id={id} mirror={mirror} size={size} className={cls} pose={poseAt(id, sec)} hideHints />
+  else content = <Sketch id={id} mirror={mirror} size={size} className={cls} />
 
   return (
-    <button className="anim-wrap" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Animation anhalten' : 'Animation abspielen'}>
+    <button
+      type="button"
+      className="anim-wrap"
+      onClick={() => {
+        if (still) setSec(0)
+        setPlaying((p) => !p)
+      }}
+      aria-label={playing ? 'Animation anhalten' : 'Animation abspielen'}
+    >
       {content}
       <span className="anim-state">{playing ? '❚❚' : '▶'}</span>
     </button>
