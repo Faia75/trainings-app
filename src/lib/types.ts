@@ -21,7 +21,7 @@ export type HealthType =
   | 'stretch' // Dehnen
   | 'prevention' // Verletzungsprävention
   | 'physio' // Physiotherapie
-  | 'rehab' // Knie-Rehab: Physio-Übungen, Blackroll
+  | 'rehab' // Reha: Physio-Übungen für eine Verletzung, Blackroll
 
 export type EnduranceType =
   | 'ride' // Rennrad / Velo
@@ -231,6 +231,46 @@ export interface Pain {
   knee?: number
   knee1h?: number
   kneeNext?: number
+  parts?: Partial<Record<BodyPart, Reaction>> // alle anderen Stellen und bei Finger/Ellbogen die Zeit danach
+}
+export interface Reaction {
+  during?: number
+  h1?: number // eine Stunde danach
+  next?: number // am nächsten Morgen
+}
+
+export type BodyPart = 'finger' | 'wrist' | 'elbow' | 'shoulder' | 'back' | 'hip' | 'knee' | 'ankle' | 'other'
+
+/** Verletzung oder Schwachstelle mit eigenen Übungen und Fragen (Bereich "Verletzungen & Reha"). */
+export interface Injury {
+  id: string
+  name: string // z.B. "Knie links"
+  part: BodyPart
+  since: string // YYYY-MM-DD
+  healed?: string // verheilt am; dann fragt die App nicht mehr
+  note?: string // Diagnose, Absprachen mit der Physio
+  exercises: RehabExercise[]
+  questions: InjuryQuestion[]
+}
+export interface RehabExercise {
+  id: string
+  name: string
+  code?: string // id aus der Übungsbibliothek
+  sets?: number
+  reps?: number
+  sec?: number
+  kg?: number
+  each?: boolean // je Seite
+  note?: string
+  days: number[] // Wochentage, 0 = Montag bis 6 = Sonntag
+}
+/** Antworten stehen im Tages-Check unter answers. better: -1 schlechter, 0 gleich, 1 besser; yesno: 1 ja, 0 nein. */
+export interface InjuryQuestion {
+  id: string
+  text: string
+  kind: 'better' | 'scale' | 'yesno' | 'number' | 'text'
+  every: 'day' | 'week' | 'twoweeks'
+  unit?: string // nur number
 }
 
 export interface Session {
@@ -257,6 +297,8 @@ export interface Session {
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)
+  injuryId?: string // Reha: gehört zu dieser Verletzung (config.json injuries)
+  part?: BodyPart // Reha: Körperstelle; ohne Angabe gilt das Knie
   habit?: boolean // tägliche Gewohnheit (Haken statt Einheit); ohne Angabe gilt das für reine Blackroll-Einheiten
   steps?: WorkoutStep[] // Ausdauer: geplanter Ablauf, geht mit Zugang zu intervals.icu als Workout auf die Uhr
   interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt
@@ -277,6 +319,7 @@ export interface AppConfig {
   hrZones?: HrZones // Grenzen für mittel/hart und eigene Werte fürs Velo; ohne Eintrag geschätzt
   bodyKg?: number // Körpergewicht, für Fingerkraft in % davon
   readiness?: Partial<ReadinessLimits> // Grenzen der Vorschläge auf der Seite "Heute"
+  injuries?: Injury[] // Verletzungen mit Übungen und Fragen
   projects?: Project[] // Boulder-Projekte
   colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
   groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht

@@ -264,18 +264,49 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await expect(page.getByText('weicht deutlich ab')).toBeVisible()
 })
 
-test('Knie: Nachfrage nach langem Langlauf, die Auswertung zeigt ab wann es reagiert', async ({ page }) => {
+test('Knie: Nachfrage nach langem Langlauf, Auswertung zeigt ab wann es reagiert', async ({ page }) => {
   const gh = await setup(page)
   const ski = (id: string, date: string, durationMin: number, o = {}) => ({ id, date, section: 'endurance', type: 'xcski', status: 'done', title: 'Langlauf', durationMin, ...o })
   gh.set(MONTH, [...plan, ski('kurz1', '2026-03-09', 40), ski('lang', '2026-03-09', 150), ski('ok', '2026-03-05', 80, { pain: { knee1h: 0 } })])
   await page.goto('/#/heute')
-  const card = page.locator('section', { hasText: 'Wie hat das Knie reagiert?' })
+  const card = page.locator('section', { hasText: 'Reaktion nach der Einheit: Knie' })
   await expect(card.locator('.card')).toHaveCount(1)
   await card.getByRole('group', { name: 'Knie, 1 h danach' }).getByRole('button', { name: '4', exact: true }).click()
   await card.getByRole('button', { name: 'Speichern' }).click()
   await expect.poll(() => (saved(gh, 'lang') as { pain?: object } | undefined)?.pain).toEqual({ knee1h: 4 })
   await page.goto('/#/mobilitaet/knie')
   await expect(page.getByRole('row', { name: /Langlauf/ })).toContainText('1 h 202 h 304/10')
+})
+
+test('Verletzung anlegen, Übung abhaken, Frage beantworten, als verheilt markieren', async ({ page }) => {
+  const gh = await setup(page)
+  await page.goto('/#/mobilitaet/reha')
+  await page.getByRole('button', { name: '+ Verletzung' }).click()
+  await page.getByLabel('Körperstelle').selectOption({ label: 'Schulter' })
+  await page.getByLabel('Name', { exact: true }).fill('Schulter rechts')
+  await page.getByRole('button', { name: '+ Schulter-Aussenrotation Seitenlage' }).click()
+  // DAY ist ein Dienstag
+  await page.getByRole('group', { name: 'Wochentage' }).getByRole('button', { name: 'Di' }).click()
+  await page.getByRole('button', { name: '+ Auf der Seite schlafen schmerzfrei?' }).click()
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Schulter rechts/ })).toBeVisible()
+  await expect.poll(() => gh.get<{ injuries?: { part: string; questions: object[] }[] }>('config.json').injuries?.[0]).toMatchObject({ part: 'shoulder', questions: [{}, { kind: 'yesno' }] })
+
+  await page.goto('/#/heute')
+  const reha = page.locator('.rehab-card')
+  await expect(page.getByRole('group', { name: 'Schulter', exact: true })).toBeVisible() // im Tages-Check
+  await reha.getByRole('group', { name: 'Auf der Seite schlafen schmerzfrei?' }).getByRole('button', { name: 'Ja' }).click()
+  await reha.getByRole('button', { name: 'Erledigt', exact: true }).click()
+  await expect.poll(() => (gh.get<S[]>(MONTH) ?? []).find((s) => s.title === 'Reha Schulter rechts')?.status).toBe('done')
+  await expect(reha.getByRole('button', { name: 'Erledigt', exact: true })).toBeHidden()
+
+  await reha.getByRole('button', { name: /Schulter rechts/ }).click()
+  await expect(page.locator('.rehab-n')).toHaveText('1/4')
+  await expect(page.locator('.answers')).toContainText('Ja')
+  await page.getByRole('button', { name: 'Verheilt' }).click()
+  await page.goto('/#/heute')
+  await expect(page.getByRole('heading', { name: 'Heute geplant' })).toBeVisible()
+  await expect(reha).toBeHidden()
 })
 
 test('Woche als frei markieren und Intervalle planen', async ({ page }) => {

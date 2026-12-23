@@ -144,7 +144,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   const checksRef = useRef(checks)
   /** Zuletzt geladene Versionen von config.json und Tages-Check. */
   const configSha = useRef<string | undefined>(undefined)
-  const checksSha = useRef<string | undefined>(undefined)
+  const checksSha = useRef<Record<string, string | undefined>>({})
   const [health, setHealth] = useState(boot.health)
   const healthRef = useRef(health)
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -246,15 +246,17 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
 
   const loadChecks = useCallback(async () => {
     try {
-      const path = checkFile(today())
       const tree = await versions()
-      const sha = tree?.get(path)
-      if (tree && sha === checksSha.current) return // unverändert, oder es gibt noch keine Datei
-      const r = await backend.read<Record<string, DayCheck>>(path)
-      checksSha.current = r?.sha
-      const mine = outboxRef.current.filter((o): o is FileOp => isFileOp(o) && o.file === path)
-      checksRef.current = Object.assign({ ...checksRef.current, ...r?.data }, ...mine.map((o) => o.set))
-      setChecks(checksRef.current)
+      // Im Januar auch das Vorjahr, damit Verlauf und wöchentliche Fragen nicht abreissen
+      for (const path of new Set([checkFile(addDays(today(), -90)), checkFile(today())])) {
+        const sha = tree?.get(path)
+        if (tree && sha === checksSha.current[path]) continue // unverändert, oder es gibt noch keine Datei
+        const r = await backend.read<Record<string, DayCheck>>(path)
+        checksSha.current[path] = r?.sha
+        const mine = outboxRef.current.filter((o): o is FileOp => isFileOp(o) && o.file === path)
+        checksRef.current = Object.assign({ ...checksRef.current, ...r?.data }, ...mine.map((o) => o.set))
+        setChecks(checksRef.current)
+      }
       void kvSet(CHECKS_KEY, checksRef.current).catch(() => {})
     } catch (e) {
       report(e)

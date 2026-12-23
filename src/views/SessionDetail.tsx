@@ -11,8 +11,7 @@ const WORKOUT_HINT: Record<WorkoutKind, string> = {
   sets: 'Sätze abhaken mit Pausen-Timer',
 }
 import { useEffect, useState } from 'react'
-import { PAIN_LABEL, PainInput, painAreas } from '../components/PainInput'
-import { loadsKnee } from '../lib/knee'
+import { PAIN_LABEL, PainInput, loadsKnee, painAreas, type PainKey } from '../components/PainInput'
 import { curveKey } from '../lib/outbox'
 import { CfChart, ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
@@ -233,7 +232,7 @@ export const blockSummary = (b: FingerBlock) =>
 function PainSection({ s, busy, onSave }: { s: Session; busy: boolean; onSave: (p: Pain | undefined) => void }) {
   const [open, setOpen] = useState(false)
   const [p, setP] = useState<Pain>(s.pain ?? {})
-  const given = (Object.keys(PAIN_LABEL) as (keyof Pain)[]).filter((k) => s.pain?.[k] !== undefined)
+  const given = (Object.keys(PAIN_LABEL) as PainKey[]).filter((k) => s.pain?.[k] !== undefined)
   const areas = [...new Set([...painAreas(s), ...(loadsKnee(s) ? (['knee1h', 'kneeNext'] as const) : []), ...given])]
   if (!areas.length) return null
   return (

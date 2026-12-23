@@ -1,13 +1,14 @@
 import { useEffect, useMemo } from 'react'
-import { DateLines, StackedBars } from '../components/Charts'
+import { StackedBars } from '../components/Charts'
 import { ExerciseProgress } from '../components/ExerciseProgress'
 import { HabitWeek } from '../components/Habits'
 import { isHabit } from '../lib/habits'
-import { kneeRows } from '../lib/knee'
-import { limitsOf } from '../lib/readiness'
+import { activeInjuries, trackedParts } from '../lib/injuries'
+import { PartCharts } from '../components/PartCharts'
+import { InjuryList } from './InjuryView'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
-import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
+import { addDays, fmtDuration, today, weekStart } from '../lib/dates'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod } from '../lib/period'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
@@ -15,27 +16,32 @@ import { TypeList } from './ClimbingView'
 import { SessionCard } from '../components/SessionCard'
 import { CategoryToggles, useHidden } from '../lib/hidden'
 
-// Bereich "Mobilität & Physio": Mobilität, Dehnen, Verletzungsprävention, Physio, Knie-Rehab.
+// Bereich "Mobilität & Physio": Mobilität, Dehnen, Verletzungsprävention, Physio, Verletzungen & Reha.
 export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
-  const { sessions, ensureRange } = useStore()
+  const { sessions, ensureRange, config } = useStore()
   const [period, setPeriod] = usePeriod()
   useEffect(() => {
     const h = historyStart(period)
     ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
   }, [ensureRange, period])
   const list = useMemo(() => sessions.filter((s) => s.section === 'health'), [sessions])
-  const cur = HEALTH_TABS.find((t) => t.key === tab) ?? HEALTH_TABS[0]
+  // Stellen, die die App verfolgt, für die es aber noch keinen eigenen Eintrag gibt
+  const loose = trackedParts(config).filter((p) => !activeInjuries(config).some((i) => i.part === p))
+  const cur = HEALTH_TABS.find((t) => t.key === (tab === 'knie' ? 'reha' : tab)) ?? HEALTH_TABS[0]
 
   return (
     <div className="page">
       <SectionNav section="health" tab={cur.key} />
       <PeriodSwitch value={period} onChange={setPeriod} />
+      {cur.type === 'rehab' && <InjuryList />}
       {cur.type ? (
         <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type && !isHabit(s))}>
           {cur.type === 'rehab' && (
             <>
-              <ExerciseProgress sessions={sessions.filter((s) => s.section === 'health')} title="Knie-Übungen" />
-              <KneeCharts />
+              {loose.map((p) => (
+                <PartCharts key={p} part={p} />
+              ))}
+              {loose.length > 0 && <ExerciseProgress sessions={sessions.filter((s) => s.section === 'health')} title="Übungen" />}
             </>
           )}
         </TypeList>
@@ -105,74 +111,6 @@ function Overview({ list: all, period }: { list: import('../lib/types').Session[
         </section>
       )}
       </div>
-    </>
-  )
-}
-
-/** Knieschmerz über die Zeit neben den Laufkilometern pro Woche. */
-function KneeCharts() {
-  const { sessions, checks, config } = useStore()
-  const from = addDays(today(), -84)
-  const list = sessions.filter((s) => s.status === 'done' && s.date >= from && s.pain)
-  const pts = (k: 'knee' | 'knee1h' | 'kneeNext') => list.filter((s) => s.pain![k] !== undefined).map((s) => ({ date: s.date, value: s.pain![k]! }))
-  const series = [
-    { key: 'check', label: 'Tages-Check', color: '#94a3b8', points: Object.entries(checks).filter(([d, c]) => d >= from && c.knee !== undefined).map(([date, c]) => ({ date, value: c.knee! })).sort((a, b) => a.date.localeCompare(b.date)) },
-    { key: 'knee', label: 'während', color: '#f59e0b', points: pts('knee') },
-    { key: 'knee1h', label: '1 h danach', color: '#f472b6', points: pts('knee1h') },
-    { key: 'kneeNext', label: 'nächster Morgen', color: '#60a5fa', points: pts('kneeNext') },
-  ]
-  const limit = limitsOf(config).kneeNoRun
-  const rows = kneeRows(sessions, checks, limit, addDays(today(), -182))
-  const w0 = weekStart(today())
-  const weeks = Array.from({ length: 12 }, (_, i) => addDays(w0, -7 * (11 - i)))
-  const km = weeks.map((w) => sessions.filter((s) => s.type === 'run' && s.status === 'done' && weekStart(s.date) === w).reduce((a, s) => a + (s.endurance?.distanceKm ?? 0), 0))
-  return (
-    <>
-      <section>
-        <h3>Knieschmerz (0–10)</h3>
-        {series.some((s) => s.points.length) ? (
-          <DateLines series={series} unit="/10" min={0} max={10} digits={0} />
-        ) : (
-          <p className="muted">Noch keine Angaben. Die App fragt auf der Seite „Heute“ nach Läufen, Ski- und Bergtagen sowie nach Rad und Langlauf ab 1 h.</p>
-        )}
-        <p className="hint">Startwert zum Steuern: bis 2/10 während der Einheit und eine Stunde danach wieder wie vorher. Gleiche das mit deiner Physio ab.</p>
-      </section>
-      <section>
-        <h3>Knie nach Ausdauer, letztes halbes Jahr</h3>
-        {rows.length ? (
-          <table className="results levels">
-            <thead>
-              <tr>
-                <th>Sport</th>
-                <th>Ruhig bis</th>
-                <th>Reaktion ab</th>
-                <th>Höchster</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.type}>
-                  <td>
-                    {typeInfo(r.type).icon} {typeInfo(r.type).label} <span className="muted">{r.n}×</span>
-                  </td>
-                  <td>{fmtDuration(r.calmMax) || '–'}</td>
-                  <td>{fmtDuration(r.reactMin) || '–'}</td>
-                  <td>{r.worst}/10</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted">Noch keine Angaben zu Ausdauereinheiten.</p>
-        )}
-        <p className="hint">
-          Reaktion = ab {limit}/10 während der Einheit, danach oder am nächsten Morgen. Der Tages-Check vom Folgetag zählt mit. Ab etwa fünf Einheiten pro Sport siehst du ein Muster.
-        </p>
-      </section>
-      <section>
-        <h3>Laufkilometer pro Woche</h3>
-        <StackedBars unit="n" yLabel="km" rows={weeks.map((w, i) => ({ label: shortDate(w), values: { run: km[i] } }))} series={[{ key: 'run', label: 'Laufen', color: typeInfo('run').color }]} legend={false} />
-      </section>
     </>
   )
 }

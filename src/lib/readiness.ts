@@ -2,7 +2,7 @@
 // Die strengste zutreffende Regel gilt. Die Grenzen sind Startwerte und in den Einstellungen änderbar.
 import { addDays } from './dates'
 import { blocksMin, isWarmup } from './fingerSteps'
-import { kneeHint } from './knee'
+import { limitFor, loadHint, trackedParts } from './injuries'
 import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
 import { isBlackrollOnly } from './strava'
 import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from './types'
@@ -18,6 +18,11 @@ export interface DayCheck {
   elbow?: number
   shoulder?: number
   back?: number
+  wrist?: number
+  hip?: number
+  ankle?: number
+  other?: number
+  answers?: Record<string, number | string> // Antworten auf eigene Fragen, Schlüssel = id der Frage
   // Von Hand eingetragen, falls die Uhr nichts liefert
   sleepMin?: number
   restHr?: number
@@ -46,10 +51,16 @@ export const intensityOf = (s: Session): Intensity | undefined => s.intensity ??
 const PARTS = [
   { key: 'elbow', label: 'Ellbogen' },
   { key: 'shoulder', label: 'Schulter' },
+  { key: 'wrist', label: 'Handgelenk' },
   { key: 'back', label: 'Rücken' },
 ] as const
+const LEGS = [
+  { key: 'knee', label: 'Knie' },
+  { key: 'hip', label: 'Hüfte' },
+  { key: 'ankle', label: 'Fuss' },
+] as const
 
-/** Ellbogen, Schulter und Rücken: gleiche Grenzen wie bei den Fingern. */
+/** Ellbogen, Schulter, Handgelenk und Rücken: gleiche Grenzen wie bei den Fingern. */
 function upperBody(s: Session, check: DayCheck, lim: ReadinessLimits): Advice[] {
   const out: Advice[] = []
   for (const { key, label } of PARTS) {
@@ -88,7 +99,6 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
 
   if (check) {
     const f = check.finger ?? 0
-    const k = check.knee ?? 0
     const fWhy = check.sharp ? 'Stechender Schmerz im Finger' : `Finger ${f}/10`
     if (f >= lim.fingerStop || check.sharp) {
       if (onFingers) out.push({ action: 'skip', text: 'Heute kein Fingertraining', why: fWhy })
@@ -101,15 +111,18 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
       else if (s.type === 'boulder' || s.type === 'rope') out.push({ text: 'Keine kleinen Leisten, unter dem Limit bleiben', why: fWhy })
     }
     out.push(...upperBody(s, check, lim))
-    if (legs) {
-      if (k >= lim.kneeStop || check.swollen)
-        out.push({ action: 'skip', text: 'Beine heute pausieren und mit der Physio besprechen', why: check.swollen ? 'Knie geschwollen' : `Knie ${k}/10` })
-      else if (k >= lim.kneeNoRun) {
-        if (s.type === 'run') out.push({ action: 'skip', text: 'Heute nicht laufen, Rad oder flacher Langlauf geht eher', why: `Knie ${k}/10` })
-        else if (isLegStrength(s)) out.push({ action: 'lighterLegs', text: 'Weniger Tiefe und ein Drittel weniger Sätze', why: `Knie ${k}/10` })
-        else if (FEET.has(s.type)) out.push({ text: 'Kurz halten, lange Abstiege meiden', why: `Knie ${k}/10` })
+    if (legs)
+      for (const { key, label } of LEGS) {
+        const k = check[key] ?? 0
+        const swollen = key === 'knee' && check.swollen
+        if (k >= lim.kneeStop || swollen)
+          out.push({ action: 'skip', text: 'Beine heute pausieren und mit der Physio besprechen', why: swollen ? 'Knie geschwollen' : `${label} ${k}/10` })
+        else if (k >= lim.kneeNoRun) {
+          if (s.type === 'run') out.push({ action: 'skip', text: 'Heute nicht laufen, Rad oder flacher Langlauf geht eher', why: `${label} ${k}/10` })
+          else if (isLegStrength(s)) out.push({ action: 'lighterLegs', text: 'Weniger Tiefe und ein Drittel weniger Sätze', why: `${label} ${k}/10` })
+          else if (FEET.has(s.type)) out.push({ text: 'Kurz halten, lange Abstiege meiden', why: `${label} ${k}/10` })
+        }
       }
-    }
     const poor = check.sleep === 3
     const tired = check.tired === 3
     if (poor || tired) {
@@ -121,8 +134,10 @@ export function advise(s: Session, check: DayCheck | undefined, all: Session[], 
       }
     }
   }
-  const knee = kneeHint(s, all, checks, lim.kneeNoRun)
-  if (knee) out.push(knee)
+  for (const part of trackedParts(cfg)) {
+    const hint = loadHint(s, all, checks, part, limitFor(part, lim))
+    if (hint) out.push(hint)
+  }
   if (hardFinger(s)) {
     const y = addDays(s.date, -1)
     const prev = all.find((x) => x.id !== s.id && x.date === y && x.status === 'done' && hardFinger(x))

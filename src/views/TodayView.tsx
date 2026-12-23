@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { HabitTicks } from '../components/Habits'
-import { PAIN_LABEL, PainScale } from '../components/PainInput'
+import { PainScale } from '../components/PainInput'
+import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, typeInfo } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
 import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
-import { loadsKnee } from '../lib/knee'
+import { loadsPart, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -15,7 +16,7 @@ import { planWarnings } from '../lib/recovery'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { startWorkout, workoutKind } from '../lib/workout'
-import type { Pain, Session } from '../lib/types'
+import type { BodyPart, Reaction, Session } from '../lib/types'
 import { ResumeCard } from './SessionTracker'
 
 /** Startseite: kurzer Check, was heute ansteht (mit Vorschlag), was gemacht ist und was morgen kommt. */
@@ -84,7 +85,7 @@ export function TodayView() {
       )}
       <div className="cols">
         <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} />
-        <FollowUps sessions={sessions} kneeToday={check.knee} />
+        <FollowUps sessions={sessions} check={check} />
         <section>
           <h3>Heute geplant</h3>
           {open.length ? (
@@ -108,6 +109,7 @@ export function TodayView() {
             + Einheit
           </button>
         </section>
+        <RehabToday check={check} onCheck={setCheck} />
         <HabitTicks sessions={sessions} />
         {done.length > 0 && (
           <section>
@@ -182,16 +184,17 @@ function Choice<T extends number>({ label, value, options, onChange }: { label: 
   )
 }
 
-const EXTRA = [
-  { key: 'elbow', label: 'Ellbogen' },
-  { key: 'shoulder', label: 'Schulter' },
-  { key: 'back', label: 'Rücken' },
-] as const
+/** Finger und Knie fragt der Check immer, andere Stellen bei Bedarf oder solange dort eine Verletzung aktiv ist. */
+const EXTRA = PARTS.filter((p) => p.key !== 'finger' && p.key !== 'knee')
 
 function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
-  const complete = check.sleep !== undefined && check.tired !== undefined && check.finger !== undefined && check.knee !== undefined
+  const { config } = useStore()
+  const tracked = trackedParts(config)
+  const watched = EXTRA.filter((x) => tracked.includes(x.key))
+  const optional = EXTRA.filter((x) => !tracked.includes(x.key))
+  const complete = watched.every((x) => check[x.key] !== undefined) && check.sleep !== undefined && check.tired !== undefined && check.finger !== undefined && check.knee !== undefined
   const [edit, setEdit] = useState(!complete)
-  const extras = EXTRA.filter((x) => check[x.key])
+  const extras = optional.filter((x) => check[x.key])
   const [more, setMore] = useState(false)
   const [parts, setParts] = useState<string[]>(() => extras.map((x) => x.key))
   const set = (p: Partial<DayCheck>) => onChange({ ...check, ...p })
@@ -211,7 +214,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
           Schlaf {['', 'gut', 'mittel', 'schlecht'][check.sleep!]} · {['', 'frisch', 'etwas müde', 'sehr müde'][check.tired!]} · Finger {check.finger}
           {check.sharp ? ' (stechend)' : ''} · Knie {check.knee}
           {check.swollen ? ' (geschwollen)' : ''}
-          {extras.map((x) => ` · ${x.label} ${check[x.key]}`)}
+          {[...watched, ...extras].map((x) => ` · ${x.label} ${check[x.key]}`)}
           {body}
         </span>
         <span className="muted">ändern</span>
@@ -235,13 +238,16 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
         </label>
       )}
+      {watched.map((x) => (
+        <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+      ))}
       <button className="goal-toggle" aria-expanded={more || extras.length > 0} onClick={() => setMore(!more)}>
         {more || extras.length ? '▾' : '▸'} Sonst etwas?
       </button>
       {(more || extras.length > 0) && (
         <>
           <div className="trk-chips wrap" role="group" aria-label="Schmerz an anderer Stelle">
-            {EXTRA.map((x) => {
+            {optional.map((x) => {
               const on = parts.includes(x.key)
               return (
                 <button key={x.key} className={on ? 'on' : ''} aria-pressed={on} onClick={() => (setParts(on ? parts.filter((k) => k !== x.key) : [...parts, x.key]), on && set({ [x.key]: undefined }))}>
@@ -250,7 +256,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
               )
             })}
           </div>
-          {EXTRA.filter((x) => parts.includes(x.key)).map((x) => (
+          {optional.filter((x) => parts.includes(x.key)).map((x) => (
             <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
           ))}
           <div className="grid3">
@@ -344,45 +350,58 @@ function PlannedCard({
   )
 }
 
-/** Nachfragen zum Knie nach Ausdauer: während, eine Stunde danach und am nächsten Morgen. Knie-Kraft fragt nur beim Abschluss. */
-function FollowUps({ sessions, kneeToday }: { sessions: Session[]; kneeToday?: number }) {
-  const { save } = useStore()
+/** Nachfragen nach Einheiten, die eine verfolgte Stelle belasten: während, eine Stunde danach und am nächsten Morgen. */
+function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }) {
+  const { save, config } = useStore()
   const t = today()
-  const [drafts, setDrafts] = useState<Record<string, Pain>>({})
+  const [drafts, setDrafts] = useState<Record<string, Reaction>>({})
   const now = Date.now()
-  const list = sessions
-    .filter((s) => s.status === 'done' && (s.date === t || s.date === addDays(t, -1)) && s.section === 'endurance' && loadsKnee(s))
-    .map((s) => {
-      const end = s.time ? new Date(`${s.date}T${s.time}`).getTime() + (s.durationMin ?? 0) * 60_000 : 0
-      const ask: (keyof Pain)[] = []
-      if (s.pain?.knee === undefined) ask.push('knee')
-      if (s.pain?.knee1h === undefined && now - end > 3_600_000) ask.push('knee1h')
-      if (s.pain?.kneeNext === undefined && s.date < t) ask.push('kneeNext')
-      return { s, ask }
-    })
-    .filter((x) => x.ask.length)
-  if (!list.length) return null
+  const recent = sessions.filter((s) => s.status === 'done' && s.section !== 'health' && (s.date === t || s.date === addDays(t, -1)))
+  const groups = trackedParts(config)
+    .map((part) => ({
+      part,
+      list: recent
+        .filter((s) => loadsPart(part, s))
+        .map((s) => {
+          const end = s.time ? new Date(`${s.date}T${s.time}`).getTime() + (s.durationMin ?? 0) * 60_000 : 0
+          const r = reactionOf(s.pain, part)
+          const ask: (keyof Reaction)[] = []
+          if (r.during === undefined) ask.push('during')
+          if (r.h1 === undefined && now - end > 3_600_000) ask.push('h1')
+          if (r.next === undefined && s.date < t) ask.push('next')
+          return { s, ask }
+        })
+        .filter((x) => x.ask.length),
+    }))
+    .filter((g) => g.list.length)
+  if (!groups.length) return null
+  const card = (part: BodyPart, s: Session, ask: (keyof Reaction)[]) => {
+    const key = `${part}:${s.id}`
+    // Der Wert aus dem heutigen Check ist zugleich der Wert am Morgen danach
+    const d: Reaction = { ...(ask.includes('next') && check[part] !== undefined ? { next: check[part] } : {}), ...drafts[key] }
+    return (
+      <div key={key} className="card">
+        <b>
+          {typeInfo(s.type).icon} {s.title}
+        </b>
+        <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
+        {ask.map((k) => (
+          <PainScale key={k} label={`${partLabel(part)}, ${REACTION_LABEL[k]}`} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
+        ))}
+        <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: withReaction(s.pain, part, d) }, s)}>
+          Speichern
+        </button>
+      </div>
+    )
+  }
   return (
-    <section>
-      <h3>Wie hat das Knie reagiert?</h3>
-      {list.map(({ s, ask }) => {
-        // Der Knie-Wert aus dem heutigen Check ist zugleich der Wert am Morgen danach
-        const d: Pain = { ...(ask.includes('kneeNext') && kneeToday !== undefined ? { kneeNext: kneeToday } : {}), ...drafts[s.id] }
-        return (
-          <div key={s.id} className="card">
-            <b>
-              {typeInfo(s.type).icon} {s.title}
-            </b>
-            <span className="sub">{dayLabel(s.date)}</span>
-            {ask.map((k) => (
-              <PainScale key={k} label={PAIN_LABEL[k]} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [s.id]: { ...d, [k]: v } })} />
-            ))}
-            <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: { ...s.pain, ...d } }, s)}>
-              Speichern
-            </button>
-          </div>
-        )
-      })}
-    </section>
+    <>
+      {groups.map(({ part, list }) => (
+        <section key={part}>
+          <h3>Reaktion nach der Einheit: {partLabel(part)}</h3>
+          {list.map(({ s, ask }) => card(part, s, ask))}
+        </section>
+      ))}
+    </>
   )
 }

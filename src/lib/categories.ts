@@ -20,7 +20,7 @@ export const TYPES: Record<SessionType, TypeInfo> = {
   stretch: { label: 'Dehnen', color: '#e879f9', section: 'health', icon: '🤸' },
   prevention: { label: 'Prävention', color: '#fbbf24', section: 'health', icon: '🛡️' },
   physio: { label: 'Physio', color: '#7dd3fc', section: 'health', icon: '🩺' },
-  rehab: { label: 'Knie-Rehab', color: '#ec4899', section: 'health', icon: '🦵' },
+  rehab: { label: 'Reha', color: '#ec4899', section: 'health', icon: '🩹' },
   ride: { label: 'Rennrad', color: '#06b6d4', section: 'endurance', icon: '🚴' },
   run: { label: 'Laufen', color: '#84cc16', section: 'endurance', icon: '🏃' },
   xcski: { label: 'Langlauf', color: '#6366f1', section: 'endurance', icon: '⛷️' },

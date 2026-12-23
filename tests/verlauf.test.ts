@@ -5,7 +5,6 @@ import { forecastDays, formLabel, type FormDay } from '../src/lib/form'
 import { habitRows, isHabit } from '../src/lib/habits'
 import { healthNotes, sleepGrade } from '../src/lib/health'
 import { stepsMin, stepText } from '../src/lib/steps'
-import { kneeAfter, kneeRows, loadsKnee } from '../src/lib/knee'
 import { normalize } from '../src/lib/categories'
 import type { Pain, Problem, Session } from '../src/lib/types'
 import { cfg, run, session } from './data'
@@ -31,13 +30,6 @@ test('Knie-Übung: mehr Wiederholungen erst, wenn das Knie zweimal ruhig blieb',
   expect(exerciseSteps(plan, two, { '2026-03-02': { knee: 0 }, '2026-03-04': { knee: 3 } })[0]).toMatchObject({ change: 'same' })
   const s = step(knee('2026-03-01', 6, calm), knee('2026-03-03', 6, calm))
   expect(applyExStep(plan[0].exercises![0], new Map<string, ExStep>([[s.key, s]]))).toMatchObject({ sets: 3, reps: 7 })
-})
-test('Knie nach Ausdauer: ruhig bis, Reaktion ab, Tages-Check vom Folgetag zählt', () => {
-  const ski = (date: string, durationMin: number, pain?: Pain) => run({ id: date, type: 'xcski', date, status: 'done', durationMin, pain })
-  const l = [ski('2026-03-01', 70, { knee1h: 0 }), ski('2026-03-03', 150, { knee: 0, knee1h: 4 }), ski('2026-03-05', 120), ski('2026-03-07', 200)]
-  expect(kneeAfter(l[2], { '2026-03-06': { knee: 1 } })).toBe(1)
-  expect(kneeRows(l, { '2026-03-06': { knee: 1 } }, 3, '2026-01-01')).toMatchObject([{ type: 'xcski', n: 3, calmMax: 120, reactMin: 150, worst: 4 }])
-  expect([ski('2026-03-01', 35), ski('2026-03-01', 70)].map(loadsKnee)).toEqual([false, true])
 })
 test('Übungsverlauf: schwächere Seite zählt, Dehnungen nicht', () => {
   const h = exerciseHistory([

@@ -1,3 +1,5 @@
+import { activeInjuries } from '../lib/injuries'
+import { InjuryList } from './InjuryView'
 import { useEffect, useRef, useState } from 'react'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
@@ -89,6 +91,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
       },
       { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
       { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health }) => (Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
+      { key: 'verletzungen', label: 'Verletzungen & Reha', icon: '🩹', bg: '#ec4899', value: ({ config }) => (activeInjuries(config).length ? `${activeInjuries(config).length} aktiv` : ''), view: () => <InjuryList /> },
       { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
     ],
   },

@@ -22,6 +22,7 @@ import { ExerciseGallery, RoutineView } from './views/RoutineView'
 import { ExerciseDetail } from './views/ExerciseDetail'
 import { RoutineTimer } from './views/RoutineTimer'
 import { StrengthLog } from './views/StrengthLog'
+import { InjuryView } from './views/InjuryView'
 import { MobilityLog } from './views/MobilityLog'
 import type { SessionType } from './lib/types'
 
@@ -30,7 +31,7 @@ const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet'] },
+  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'reha'] },
 ]
 const TOP = ['heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
@@ -75,6 +76,9 @@ export default function App() {
       break
     case 'mobilitaet':
       view = <HealthView tab={a} />
+      break
+    case 'reha':
+      view = <InjuryView key={`${a}/${parts[2] ?? ''}`} id={a} edit={parts[2] === 'bearbeiten'} />
       break
     case 'ausdauer':
       view = <EnduranceView sport={a} />
