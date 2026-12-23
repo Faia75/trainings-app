@@ -1,8 +1,9 @@
 // Schmerzabfrage 0–10 für Finger, Ellbogen und Knie (Abschluss einer Einheit, Nachfrage auf "Heute").
-import { isBlackrollOnly } from '../lib/strava'
+import { loadsPart } from '../lib/injuries'
+import { isLegStrength } from '../lib/recovery'
 import type { Pain, Session } from '../lib/types'
 
-export const PAIN_LABEL: Record<keyof Pain, string> = {
+export const PAIN_LABEL: Record<PainKey, string> = {
   finger: 'Finger',
   elbow: 'Ellbogen',
   knee: 'Knie, während',
@@ -10,11 +11,12 @@ export const PAIN_LABEL: Record<keyof Pain, string> = {
   kneeNext: 'Knie, nächster Morgen',
 }
 
-/** Einheiten, nach denen das Knie abgefragt wird: Knie-Kraft, Laufen, Skitour, Berg. */
-export const loadsKnee = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>) =>
-  s.type === 'run' || s.type === 'skitour' || s.type === 'hike' || (s.type === 'rehab' && !isBlackrollOnly(s as Session))
+/** Nur die einfachen Felder, ohne weitere Stellen. */
+export type PainKey = Exclude<keyof Pain, 'parts'>
+export const loadsKnee = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises' | 'durationMin' | 'part'>) => loadsPart('knee', s) || isLegStrength(s)
+
 /** Welche Stellen bei dieser Einheit zählen. */
-export const painAreas = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises'>): (keyof Pain)[] =>
+export const painAreas = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises' | 'durationMin' | 'part'>): PainKey[] =>
   ['boulder', 'board', 'finger', 'campus', 'rope'].includes(s.type) ? ['finger', 'elbow'] : s.type === 'strength' ? ['elbow', 'knee'] : loadsKnee(s) ? ['knee'] : []
 
 const tone = (n: number) => (n <= 2 ? 'ok' : n <= 4 ? 'mid' : 'bad')
@@ -23,10 +25,13 @@ export function PainScale({ label, value, onChange }: { label: string; value?: n
   return (
     <div className="pain">
       <div className="trk-label">
-        {label} <span>0 = nichts, 10 = maximal</span>
+        {label} <span>1 = kaum spürbar, 10 = maximal</span>
       </div>
-      <div className="trk-rpe" role="group" aria-label={label}>
-        {Array.from({ length: 11 }, (_, n) => (
+      <div className="pain-grid" role="group" aria-label={label}>
+        <button type="button" aria-pressed={value === 0} className={`none ${value === 0 ? 'on ok' : ''}`} onClick={() => onChange(value === 0 ? undefined : 0)}>
+          Keine Schmerzen
+        </button>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
           <button key={n} type="button" aria-pressed={value === n} className={value === n ? `on ${tone(n)}` : ''} onClick={() => onChange(value === n ? undefined : n)}>
             {n}
           </button>
@@ -36,7 +41,7 @@ export function PainScale({ label, value, onChange }: { label: string; value?: n
   )
 }
 
-export function PainInput({ areas, value, onChange }: { areas: (keyof Pain)[]; value: Pain; onChange: (p: Pain) => void }) {
+export function PainInput({ areas, value, onChange }: { areas: PainKey[]; value: Pain; onChange: (p: Pain) => void }) {
   return (
     <>
       {areas.map((a) => (
@@ -46,7 +51,7 @@ export function PainInput({ areas, value, onChange }: { areas: (keyof Pain)[]; v
   )
 }
 
-const withPain = (p: Pain, a: keyof Pain, v: number | undefined): Pain => {
+const withPain = (p: Pain, a: PainKey, v: number | undefined): Pain => {
   const next = { ...p }
   if (v === undefined) delete next[a]
   else next[a] = v

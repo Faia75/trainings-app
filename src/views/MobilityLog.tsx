@@ -1,3 +1,4 @@
+import { RpeInput } from '../components/Rating'
 import { safeSet } from '../lib/idb'
 import { useEffect, useRef, useState } from 'react'
 import { StravaChoice } from '../components/StravaChoice'
@@ -330,7 +331,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
     .filter((x) => x.sets.length > 0)
   const nStretch = done.filter((x) => x.d?.cat === 'stretch').length
   const [type, setType] = useState<'mobility' | 'stretch'>(nStretch > done.length / 2 ? 'stretch' : 'mobility')
-  const [rpe, setRpe] = useState(3)
+  const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -413,14 +414,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
           </button>
         ))}
       </div>
-      <div className="trk-label">Wie anstrengend? (RPE)</div>
-      <div className="trk-rpe">
-        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <RpeInput value={rpe} onChange={setRpe} from={1} />
       <label>
         Notiz (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

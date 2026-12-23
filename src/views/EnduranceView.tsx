@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { BarChart, StackedBars } from '../components/Charts'
 import { BestTable, EfficiencyChart } from '../components/Progress'
 import { ZoneCard } from '../components/Zones'
-import { SessionCard } from '../components/SessionCard'
+import { SessionCard, SessionList } from '../components/SessionCard'
 import { ENDURANCE_TYPES, typeInfo } from '../lib/categories'
 import { addDays, addMonths, dayLabel, fmtDuration, fmtSec, monthKey, monthLabel, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
@@ -37,7 +37,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
   const mountain = sport === 'skitour' || sport === 'hike'
 
   const pr = planRange(period)
-  const week = all.filter((s) => s.date >= pr.from && s.date <= pr.to)
+  const week = list.filter((s) => s.date >= pr.from && s.date <= pr.to)
   const sports = ENDURANCE_TYPES.filter((t) => week.some((s) => s.type === t))
   const used = ENDURANCE_TYPES.filter((t) => section.some((s) => s.type === t))
 
@@ -130,13 +130,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
 
       <section>
         <h3>Aktivitäten</h3>
-        {list
-          .filter((s) => s.status === 'done')
-          .reverse()
-          .slice(0, 50)
-          .map((s) => (
-            <SessionCard key={s.id} s={s} showDate />
-          ))}
+        <SessionList key={sport} list={list.filter((s) => s.status === 'done').reverse()} />
         {!list.some((s) => s.status === 'done') && (
           <p className="muted">Noch keine Aktivitäten. Sobald der Strava-Sync eingerichtet ist, erscheinen sie hier automatisch.</p>
         )}

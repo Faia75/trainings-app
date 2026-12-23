@@ -15,15 +15,16 @@ export const CLIMB_TABS: { key: string; label: string; type?: ClimbType }[] = [
   { key: 'bouldern', label: 'Bouldern', type: 'boulder' },
   { key: 'seil', label: 'Seil', type: 'rope' },
   { key: 'technik', label: 'Technik', type: 'technique' },
+  { key: 'kraft', label: 'Kraft', type: 'strength' },
 ]
 
 export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = [
   { key: 'uebersicht', label: 'Übersicht' },
+  { key: 'reha', label: 'Verletzungen & Reha', type: 'rehab' },
   { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
   { key: 'dehnen', label: 'Dehnen', type: 'stretch' },
   { key: 'praevention', label: 'Prävention', type: 'prevention' },
   { key: 'physio', label: 'Physio', type: 'physio' },
-  { key: 'knie', label: 'Knie-Rehab', type: 'rehab' },
 ]
 
 /** Kopf der Auswertungen: Alle / Klettern / Ausdauer / Mobilität, darunter die Unteransichten. */

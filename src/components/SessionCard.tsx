@@ -1,8 +1,29 @@
+import { useState } from 'react'
 import { STATUS_LABEL, isInterval, sessionColor, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration } from '../lib/dates'
 import { go } from '../lib/router'
 import { Bolt } from './Bolt'
 import type { Section, Session } from '../lib/types'
+
+const SHORT = 5
+
+/** Liste von Einheiten: zuerst die neusten 5, der Rest auf Wunsch. */
+export function SessionList({ list, max = 100 }: { list: Session[]; max?: number }) {
+  const [all, setAll] = useState(false)
+  const shown = list.slice(0, all ? max : SHORT)
+  return (
+    <>
+      {shown.map((s) => (
+        <SessionCard key={s.id} s={s} showDate />
+      ))}
+      {list.length > SHORT && (
+        <button className="btn small" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Weniger zeigen' : list.length > max ? `Die letzten ${max} zeigen` : `Alle ${list.length} zeigen`}
+        </button>
+      )}
+    </>
+  )
+}
 
 export function SessionCard({ s, showDate, mode, details }: { s: Session; showDate?: boolean; mode?: 'all' | Section; details?: string[] }) {
   const t = typeInfo(s.type)

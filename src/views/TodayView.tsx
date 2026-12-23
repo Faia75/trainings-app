@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { PAIN_LABEL, PainScale, loadsKnee } from '../components/PainInput'
+import { HabitTicks } from '../components/Habits'
+import { PainScale } from '../components/PainInput'
+import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, typeInfo } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
+import { isHabit } from '../lib/habits'
+import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
+import { loadsPart, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -11,12 +16,12 @@ import { planWarnings } from '../lib/recovery'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { startWorkout, workoutKind } from '../lib/workout'
-import type { Pain, Session } from '../lib/types'
+import type { BodyPart, Reaction, Session } from '../lib/types'
 import { ResumeCard } from './SessionTracker'
 
 /** Startseite: kurzer Check, was heute ansteht (mit Vorschlag), was gemacht ist und was morgen kommt. */
 export function TodayView() {
-  const { sessions, ensureRange, config, checks, saveCheck, save } = useStore()
+  const { sessions, ensureRange, config, checks, saveCheck, save, health } = useStore()
   const t = today()
   useEffect(() => {
     ensureRange(addDays(t, -7), addDays(t, 14))
@@ -24,15 +29,22 @@ export function TodayView() {
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
 
-  const [check, setCheck] = useDraftCheck(t, checks[t], saveCheck)
+  const [stored, setCheck] = useDraftCheck(t, checks[t], saveCheck)
+  // Werte der Uhr, von Hand Eingetragenes hat Vorrang
+  const vitals = useMemo(() => {
+    const days = new Set([...Object.keys(health), ...Object.keys(checks), t])
+    return Object.fromEntries([...days].map((d) => [d, { ...cleanHealth(health[d]), ...cleanHealth(d === t ? stored : checks[d]) }]))
+  }, [health, checks, stored, t])
+  const slept = vitals[t].sleepMin
+  const check: DayCheck = stored.sleep === undefined && slept ? { ...stored, sleep: sleepGrade(slept) } : stored
   const [undo, setUndo] = useState<{ before: Session; after: Session } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const items = matchItems(sessions.filter((s) => s.date === t))
+  const items = matchItems(sessions.filter((s) => s.date === t && !isHabit(s)))
   const open = items.filter((i) => i.state === 'planned').map((i) => i.s)
   const done = items.filter((i) => i.done).map((i) => i.done!)
   const skipped = items.filter((i) => i.s.status === 'skipped').map((i) => i.s)
-  const tomorrow = sessions.filter((s) => s.date === addDays(t, 1) && s.status === 'planned')
+  const tomorrow = sessions.filter((s) => s.date === addDays(t, 1) && s.status === 'planned' && !isHabit(s))
   const warnings = useMemo(() => planWarnings(sessions.filter((s) => s.date >= addDays(t, -3) && s.date <= addDays(t, 2)), config), [sessions, config, t])
 
   const accept = async (s: Session, a: Advice) => {
@@ -72,8 +84,8 @@ export function TodayView() {
         </div>
       )}
       <div className="cols">
-        <CheckCard check={check} onChange={setCheck} />
-        <FollowUps sessions={sessions} kneeToday={check.knee} />
+        <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} />
+        <FollowUps sessions={sessions} check={check} />
         <section>
           <h3>Heute geplant</h3>
           {open.length ? (
@@ -81,7 +93,7 @@ export function TodayView() {
               <PlannedCard
                 key={s.id}
                 s={s}
-                advice={check.keep?.includes(s.id) ? null : advise(s, check, sessions, config)}
+                advice={check.keep?.includes(s.id) ? null : advise(s, check, sessions, config, checks)}
                 warnings={warnings.get(s.id) ?? []}
                 moveTo={nextFreeDay(s, sessions, config)}
                 busy={busy}
@@ -97,6 +109,8 @@ export function TodayView() {
             + Einheit
           </button>
         </section>
+        <RehabToday check={check} onCheck={setCheck} />
+        <HabitTicks sessions={sessions} />
         {done.length > 0 && (
           <section>
             <h3>Erledigt</h3>
@@ -170,10 +184,28 @@ function Choice<T extends number>({ label, value, options, onChange }: { label: 
   )
 }
 
-function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayCheck) => void }) {
-  const complete = check.sleep !== undefined && check.tired !== undefined && check.finger !== undefined && check.knee !== undefined
+/** Finger und Knie fragt der Check immer, andere Stellen bei Bedarf oder solange dort eine Verletzung aktiv ist. */
+const EXTRA = PARTS.filter((p) => p.key !== 'finger' && p.key !== 'knee')
+
+function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
+  const { config } = useStore()
+  const tracked = trackedParts(config)
+  const watched = EXTRA.filter((x) => tracked.includes(x.key))
+  const optional = EXTRA.filter((x) => !tracked.includes(x.key))
+  const complete = watched.every((x) => check[x.key] !== undefined) && check.sleep !== undefined && check.tired !== undefined && check.finger !== undefined && check.knee !== undefined
   const [edit, setEdit] = useState(!complete)
+  const extras = optional.filter((x) => check[x.key])
+  const [more, setMore] = useState(false)
+  const [parts, setParts] = useState<string[]>(() => extras.map((x) => x.key))
   const set = (p: Partial<DayCheck>) => onChange({ ...check, ...p })
+  const slept = vitals[day].sleepMin
+  const notes = healthNotes(day, vitals)
+  const body = notes.length > 0 && (
+    <span className={`sub ${notes.some((n) => n.warn) ? 'warn' : ''}`}>
+      {notes.map((n) => n.text).join(' · ')}
+      {notes.some((n) => n.warn) && '. Das weicht deutlich ab: Fühlst du dich auch müde, mach heute weniger.'}
+    </span>
+  )
   if (complete && !edit)
     return (
       <button className="card check-sum" onClick={() => setEdit(true)}>
@@ -182,6 +214,8 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
           Schlaf {['', 'gut', 'mittel', 'schlecht'][check.sleep!]} · {['', 'frisch', 'etwas müde', 'sehr müde'][check.tired!]} · Finger {check.finger}
           {check.sharp ? ' (stechend)' : ''} · Knie {check.knee}
           {check.swollen ? ' (geschwollen)' : ''}
+          {[...watched, ...extras].map((x) => ` · ${x.label} ${check[x.key]}`)}
+          {body}
         </span>
         <span className="muted">ändern</span>
       </button>
@@ -189,7 +223,8 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
   return (
     <div className="card day-check">
       <b>Wie geht's dir heute?</b>
-      <Choice label="Schlaf" value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      {body}
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired })} />
       <PainScale label="Finger" value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
       {!!check.finger && (
@@ -202,6 +237,43 @@ function CheckCard({ check, onChange }: { check: DayCheck; onChange: (c: DayChec
         <label className="check">
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
         </label>
+      )}
+      {watched.map((x) => (
+        <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+      ))}
+      <button className="goal-toggle" aria-expanded={more || extras.length > 0} onClick={() => setMore(!more)}>
+        {more || extras.length ? '▾' : '▸'} Sonst etwas?
+      </button>
+      {(more || extras.length > 0) && (
+        <>
+          <div className="trk-chips wrap" role="group" aria-label="Schmerz an anderer Stelle">
+            {optional.map((x) => {
+              const on = parts.includes(x.key)
+              return (
+                <button key={x.key} className={on ? 'on' : ''} aria-pressed={on} onClick={() => (setParts(on ? parts.filter((k) => k !== x.key) : [...parts, x.key]), on && set({ [x.key]: undefined }))}>
+                  {x.label}
+                </button>
+              )
+            })}
+          </div>
+          {optional.filter((x) => parts.includes(x.key)).map((x) => (
+            <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+          ))}
+          <div className="grid3">
+            <label>
+              Schlaf (h)
+              <input type="number" inputMode="decimal" step="0.25" min={0} max={16} defaultValue={check.sleepMin ? check.sleepMin / 60 : ''} onBlur={(e) => set({ sleepMin: e.target.value ? Math.round(Number(e.target.value) * 60) : undefined })} />
+            </label>
+            <label>
+              Ruhepuls
+              <input type="number" inputMode="numeric" defaultValue={check.restHr ?? ''} onBlur={(e) => set({ restHr: Number(e.target.value) || undefined })} />
+            </label>
+            <label>
+              HRV (ms)
+              <input type="number" inputMode="numeric" defaultValue={check.hrv ?? ''} onBlur={(e) => set({ hrv: Number(e.target.value) || undefined })} />
+            </label>
+          </div>
+        </>
       )}
       {complete && (
         <button className="btn small" onClick={() => setEdit(false)}>
@@ -278,45 +350,58 @@ function PlannedCard({
   )
 }
 
-/** Nachfragen zum Knie: während, eine Stunde danach und am nächsten Morgen. */
-function FollowUps({ sessions, kneeToday }: { sessions: Session[]; kneeToday?: number }) {
-  const { save } = useStore()
+/** Nachfragen nach Einheiten, die eine verfolgte Stelle belasten: während, eine Stunde danach und am nächsten Morgen. */
+function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }) {
+  const { save, config } = useStore()
   const t = today()
-  const [drafts, setDrafts] = useState<Record<string, Pain>>({})
+  const [drafts, setDrafts] = useState<Record<string, Reaction>>({})
   const now = Date.now()
-  const list = sessions
-    .filter((s) => s.status === 'done' && (s.date === t || s.date === addDays(t, -1)) && loadsKnee(s))
-    .map((s) => {
-      const end = s.time ? new Date(`${s.date}T${s.time}`).getTime() + (s.durationMin ?? 0) * 60_000 : 0
-      const ask: (keyof Pain)[] = []
-      if (s.pain?.knee === undefined) ask.push('knee')
-      if (s.pain?.knee1h === undefined && now - end > 3_600_000) ask.push('knee1h')
-      if (s.pain?.kneeNext === undefined && s.date < t) ask.push('kneeNext')
-      return { s, ask }
-    })
-    .filter((x) => x.ask.length)
-  if (!list.length) return null
+  const recent = sessions.filter((s) => s.status === 'done' && s.section !== 'health' && (s.date === t || s.date === addDays(t, -1)))
+  const groups = trackedParts(config)
+    .map((part) => ({
+      part,
+      list: recent
+        .filter((s) => loadsPart(part, s))
+        .map((s) => {
+          const end = s.time ? new Date(`${s.date}T${s.time}`).getTime() + (s.durationMin ?? 0) * 60_000 : 0
+          const r = reactionOf(s.pain, part)
+          const ask: (keyof Reaction)[] = []
+          if (r.during === undefined) ask.push('during')
+          if (r.h1 === undefined && now - end > 3_600_000) ask.push('h1')
+          if (r.next === undefined && s.date < t) ask.push('next')
+          return { s, ask }
+        })
+        .filter((x) => x.ask.length),
+    }))
+    .filter((g) => g.list.length)
+  if (!groups.length) return null
+  const card = (part: BodyPart, s: Session, ask: (keyof Reaction)[]) => {
+    const key = `${part}:${s.id}`
+    // Der Wert aus dem heutigen Check ist zugleich der Wert am Morgen danach
+    const d: Reaction = { ...(ask.includes('next') && check[part] !== undefined ? { next: check[part] } : {}), ...drafts[key] }
+    return (
+      <div key={key} className="card">
+        <b>
+          {typeInfo(s.type).icon} {s.title}
+        </b>
+        <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
+        {ask.map((k) => (
+          <PainScale key={k} label={`${partLabel(part)}, ${REACTION_LABEL[k]}`} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
+        ))}
+        <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: withReaction(s.pain, part, d) }, s)}>
+          Speichern
+        </button>
+      </div>
+    )
+  }
   return (
-    <section>
-      <h3>Wie hat das Knie reagiert?</h3>
-      {list.map(({ s, ask }) => {
-        // Der Knie-Wert aus dem heutigen Check ist zugleich der Wert am Morgen danach
-        const d: Pain = { ...(ask.includes('kneeNext') && kneeToday !== undefined ? { kneeNext: kneeToday } : {}), ...drafts[s.id] }
-        return (
-          <div key={s.id} className="card">
-            <b>
-              {typeInfo(s.type).icon} {s.title}
-            </b>
-            <span className="sub">{dayLabel(s.date)}</span>
-            {ask.map((k) => (
-              <PainScale key={k} label={PAIN_LABEL[k]} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [s.id]: { ...d, [k]: v } })} />
-            ))}
-            <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: { ...s.pain, ...d } }, s)}>
-              Speichern
-            </button>
-          </div>
-        )
-      })}
-    </section>
+    <>
+      {groups.map(({ part, list }) => (
+        <section key={part}>
+          <h3>Reaktion nach der Einheit: {partLabel(part)}</h3>
+          {list.map(({ s, ask }) => card(part, s, ask))}
+        </section>
+      ))}
+    </>
   )
 }

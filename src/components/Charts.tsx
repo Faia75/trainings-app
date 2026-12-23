@@ -9,6 +9,13 @@ export interface Series {
 }
 
 /** Gestapelte Säulen (z.B. Stunden pro Woche und Sportart). values in Minuten. Antippen zeigt die Aufteilung. */
+/** Höchstens 5 Beschriftungen, vom letzten Balken aus gezählt. Neben dem gewählten Balken bleibt Platz. */
+function labelled(i: number, n: number, sel: number | null) {
+  if (i === sel) return true
+  const step = Math.ceil(n / 5)
+  return (n - 1 - i) % step === 0 && (sel === null || Math.abs(i - sel) >= step)
+}
+
 export function StackedBars({
   rows,
   series,
@@ -29,7 +36,7 @@ export function StackedBars({
   const H = 170
   const conv = (v: number) => (unit === 'h' ? v / 60 : v)
   const max = Math.max(1, ...rows.map((r) => conv(Object.values(r.values).reduce((a, b) => a + b, 0))))
-  const pad = { l: max >= 1000 ? 46 : 34, r: 6, t: 10, b: 32 }
+  const pad = { l: max >= 1000 ? 54 : 44, r: 6, t: 10, b: 32 }
   const niceMax = Math.ceil(max)
   const bw = (W - pad.l - pad.r) / rows.length
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / niceMax)
@@ -65,7 +72,7 @@ export function StackedBars({
                 acc += v
                 return <rect key={s.key} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - 1)} rx={2} fill={s.color} />
               })}
-              {(i % Math.ceil(rows.length / 6) === 0 || i === rows.length - 1 || i === sel) && (
+              {labelled(i, rows.length, sel) && (
                 <text x={x + bw * 0.35} y={H - pad.b + 12} className={`axis ${i === sel ? 'on' : ''}`} textAnchor="middle">
                   {r.label}
                 </text>
@@ -133,7 +140,7 @@ export function BarChart({
   if (!vals.length) return <p className="muted">Keine Daten in diesem Zeitraum.</p>
   const W = 340
   const H = 180
-  const pad = { l: 44, r: 6, t: 10, b: 32 }
+  const pad = { l: 52, r: 6, t: 10, b: 32 }
   // Höhe: bei invert (Pace) über den Kehrwert, damit schneller = höher
   const h = (v: number) => (invert ? 1 / v : v)
   const hs = vals.map(h)
@@ -144,7 +151,6 @@ export function BarChart({
   const tickH = [lo + (hi - lo) * 0.1, lo + (hi - lo) * 0.5, lo + (hi - lo) * 0.9]
   const ticks = tickH.map((t) => (invert ? 1 / t : t))
   const bw = (W - pad.l - pad.r) / bars.length
-  const step = Math.ceil(bars.length / 6)
   const i0 = sel !== null && sel < bars.length ? sel : null
   return (
     <div className="chart">
@@ -167,7 +173,7 @@ export function BarChart({
             <g key={b.key} className="bar-hit" opacity={i0 !== null && i0 !== i ? 0.35 : 1} onClick={() => setSel(i0 === i ? null : i)}>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
               {b.value ? <rect x={x} y={top} width={Math.max(2, bw * 0.7)} height={H - pad.b - top} rx={2} fill={b.color} /> : null}
-              {(i % step === 0 || i === bars.length - 1 || i === i0) && (
+              {labelled(i, bars.length, i0) && (
                 <text x={x + bw * 0.35} y={H - pad.b + 12} className={`axis ${i === i0 ? 'on' : ''}`} textAnchor="middle">
                   {b.x}
                 </text>
@@ -231,7 +237,7 @@ export function DateLines({ series, unit, min, max, digits = 1 }: { series: Line
   const shown = series.filter((s) => s.points.length)
   // Werte am Linienende beschriften, ohne dass sie sich überdecken
   const ends = shown.map((s) => ({ s, v: s.points[s.points.length - 1], y: y(s.points[s.points.length - 1].value) })).sort((a, b) => a.y - b.y)
-  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 10)
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13)
   return (
     <div className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={shown.map((s) => `${s.label}: zuletzt ${s.points[s.points.length - 1].value} ${unit}`).join(', ')}>

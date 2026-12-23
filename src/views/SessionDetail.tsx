@@ -11,7 +11,7 @@ const WORKOUT_HINT: Record<WorkoutKind, string> = {
   sets: 'Sätze abhaken mit Pausen-Timer',
 }
 import { useEffect, useState } from 'react'
-import { PAIN_LABEL, PainInput, painAreas, loadsKnee } from '../components/PainInput'
+import { PAIN_LABEL, PainInput, loadsKnee, painAreas, type PainKey } from '../components/PainInput'
 import { curveKey } from '../lib/outbox'
 import { CfChart, ForceCurve } from '../components/Charts'
 import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
@@ -22,12 +22,14 @@ import { withBlocks } from '../lib/climbing'
 import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
 import { applyTests, evaluateTests, refKey, refLabel, refName, resolveBlocks } from '../lib/fingerProfile'
+import { isWarmup } from '../lib/fingerSteps'
+import { stepsMin, stepText } from '../lib/steps'
 import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
 import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
 import { SessionZones } from '../components/Zones'
-import { zoneTimes } from '../lib/zones'
+import { ZONES, zoneTimes } from '../lib/zones'
 import { CampusRow } from './CampusView'
 import { Bolt } from '../components/Bolt'
 
@@ -96,6 +98,19 @@ export function SessionDetail({ id }: { id: string }) {
       {s.adjusted && <p className="today-adj">Angepasst: {s.adjusted}</p>}
       {s.notes && <p className="notes">{s.notes}</p>}
 
+      {s.steps && s.steps.length > 0 && (
+        <section>
+          <h3>Ablauf{stepsMin(s.steps) ? ` (${fmtDuration(stepsMin(s.steps)!)})` : ''}</h3>
+          <ol className="wsteps">
+            {s.steps.map((x, i) => (
+              <li key={i}>
+                <i style={{ background: ZONES[x.zone - 1]?.color }} />
+                {stepText(x)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {s.finger && <FingerDetail s={s} />}
       {s.problems && s.problems.length > 0 && <ProblemsDetail s={s} />}
       {s.campus && s.campus.entries.length > 0 && (
@@ -217,7 +232,7 @@ export const blockSummary = (b: FingerBlock) =>
 function PainSection({ s, busy, onSave }: { s: Session; busy: boolean; onSave: (p: Pain | undefined) => void }) {
   const [open, setOpen] = useState(false)
   const [p, setP] = useState<Pain>(s.pain ?? {})
-  const given = (Object.keys(PAIN_LABEL) as (keyof Pain)[]).filter((k) => s.pain?.[k] !== undefined)
+  const given = (Object.keys(PAIN_LABEL) as PainKey[]).filter((k) => s.pain?.[k] !== undefined)
   const areas = [...new Set([...painAreas(s), ...(loadsKnee(s) ? (['knee1h', 'kneeNext'] as const) : []), ...given])]
   if (!areas.length) return null
   return (
@@ -274,6 +289,41 @@ function FingerDetail({ s }: { s: Session }) {
   const blocks = s.status === 'done' ? f.blocks : resolveBlocks(f.blocks, config.finger)
   const tests = s.status === 'done' ? evaluateTests(f.blocks, f.results ?? [], s.date, s.id) : []
   const taken = (config.finger?.history ?? []).some((h) => h.sessionId === s.id)
+  // Arbeitssätze zuerst, Aufwärmen eingeklappt
+  const numbered = blocks.map((b, i) => ({ b, i }))
+  const main = numbered.filter((x) => !isWarmup(x.b))
+  const warm = numbered.filter((x) => isWarmup(x.b))
+  const card = (b: FingerBlock, i: number) => {
+    const res = (f.results ?? []).filter((r) => r.block === i)
+    const peak = res.length ? Math.max(...res.map((r) => r.peakKg)) : 0
+    const avg = res.length ? res.reduce((a, r) => a + r.avgKg, 0) / res.length : 0
+    return (
+      <div key={i} className="card block">
+        <strong>{b.name}</strong>
+        <span className="sub">{blockSummary(b)}</span>
+        <GripSketch device={b.device} hold={b.hold} grip={b.grip} height={90} />
+        {b.notes && <span className="sub">{b.notes}</span>}
+        {res.length > 0 && (
+          <>
+            <span className="sub">
+              Peak {peak.toFixed(1)} kg · Ø {avg.toFixed(1)} kg über {res.length} Wdh.
+            </span>
+            <div className="reps">
+              {res.map((r, j) => (
+                <div key={j} className="rep">
+                  {r.curve && <ForceCurve curve={r.curve} target={b.targetKg} height={40} />}
+                  <span>
+                    S{r.set + 1}/W{r.rep + 1}
+                    {r.hand && r.hand !== 'both' ? (r.hand === 'left' ? ' L' : ' R') : ''}: {r.peakKg.toFixed(1)} kg
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    )
+      }
   return (
     <section>
       <h3>Fingerkraft-Blöcke</h3>
@@ -321,37 +371,15 @@ function FingerDetail({ s }: { s: Session }) {
           )}
         </div>
       )}
-      {blocks.map((b, i) => {
-        const res = (f.results ?? []).filter((r) => r.block === i)
-        const peak = res.length ? Math.max(...res.map((r) => r.peakKg)) : 0
-        const avg = res.length ? res.reduce((a, r) => a + r.avgKg, 0) / res.length : 0
-        return (
-          <div key={i} className="card block">
-            <strong>{b.name}</strong>
-            <span className="sub">{blockSummary(b)}</span>
-            <GripSketch device={b.device} hold={b.hold} grip={b.grip} height={90} />
-            {b.notes && <span className="sub">{b.notes}</span>}
-            {res.length > 0 && (
-              <>
-                <span className="sub">
-                  Peak {peak.toFixed(1)} kg · Ø {avg.toFixed(1)} kg über {res.length} Wdh.
-                </span>
-                <div className="reps">
-                  {res.map((r, j) => (
-                    <div key={j} className="rep">
-                      {r.curve && <ForceCurve curve={r.curve} target={b.targetKg} height={40} />}
-                      <span>
-                        S{r.set + 1}/W{r.rep + 1}
-                        {r.hand && r.hand !== 'both' ? (r.hand === 'left' ? ' L' : ' R') : ''}: {r.peakKg.toFixed(1)} kg
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )
-      })}
+      {main.map((x) => card(x.b, x.i))}
+      {warm.length > 0 && (
+        <details className="warm">
+          <summary>
+            Aufwärmen ({warm.length} {warm.length === 1 ? 'Block' : 'Blöcke'})
+          </summary>
+          {warm.map((x) => card(x.b, x.i))}
+        </details>
+      )}
     </section>
   )
 }

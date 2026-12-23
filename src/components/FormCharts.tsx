@@ -1,23 +1,29 @@
 import { useMemo, useState } from 'react'
 import { addDays, dayLabel, shortDate, today } from '../lib/dates'
-import { formCurve, formState, weekLoads, type FormState } from '../lib/form'
+import { forecastDays, formCurve, formLabel, weekLoads, type FormLabel } from '../lib/form'
 import type { AppConfig, Session } from '../lib/types'
 
 const FIT = '#60a5fa'
 const FAT = '#f472b6'
 const BAR = '#38bdf8'
-const STATE: Record<FormState, { label: string; text: string }> = {
+const STATE: Record<FormLabel, { label: string; text: string }> = {
   fresh: { label: 'Frisch', text: 'Gut für einen Test, ein Projekt oder einen grossen Tag.' },
   even: { label: 'Ausgeglichen', text: 'Du hältst dein Niveau.' },
   load: { label: 'Im Aufbau', text: 'Du trainierst mehr, als du gewohnt bist. Das ist der normale Trainingsreiz.' },
+  back: { label: 'Wieder mehr', text: 'Du trainierst mehr als zuletzt, die Fitness liegt aber noch unter dem Stand vor 4 Wochen. Steigere langsam.' },
+  low: { label: 'Tiefes Niveau', text: 'Bei so wenig Last sagt das Verhältnis zur Ermüdung wenig aus. Regelmässig und locker aufbauen.' },
+  restart: { label: 'Wiedereinstieg', text: 'Die Fitness liegt deutlich unter dem Stand vor 12 Wochen. Zuerst Umfang langsam steigern, dann Intensität.' },
   deep: { label: 'Stark ermüdet', text: 'Plane 1 bis 3 lockere Tage ein, bevor du wieder hart trainierst.' },
 }
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`
 
 /** Fitness und Ermüdung als Linien, rechts von heute die Vorschau aus dem Plan. */
-export function FormSection({ sessions, config, days, ahead = 14 }: { sessions: Session[]; config: AppConfig; days: number; ahead?: number }) {
+export function FormSection({ sessions, config, days, ahead: want = 14, free }: { sessions: Session[]; config: AppConfig; days: number; ahead?: number; free?: string[] }) {
   const t = today()
-  const rows = useMemo(() => formCurve(sessions, config, addDays(t, -days), t, ahead), [sessions, config, days, t, ahead])
+  const ahead = forecastDays(t, want, free)
+  // 12 Wochen mehr rechnen als gezeigt: so lässt sich jeder Tag mit früher vergleichen
+  const all = useMemo(() => formCurve(sessions, config, addDays(t, -days - 84), t, ahead), [sessions, config, days, t, ahead])
+  const rows = useMemo(() => all.filter((r) => r.date >= addDays(t, -days)), [all, t, days])
   const [sel, setSel] = useState<number | null>(null)
   if (rows.length < 14) return <p className="muted">Noch zu wenig Einheiten für einen Verlauf.</p>
   const W = 340
@@ -30,8 +36,8 @@ export function FormSection({ sessions, config, days, ahead = 14 }: { sessions: 
   const path = (k: 'fitness' | 'fatigue', a: number, b: number) => rows.slice(a, b + 1).map((r, i) => `${i ? 'L' : 'M'}${x(a + i).toFixed(1)},${y(r[k]).toFixed(1)}`).join(' ')
   const i0 = sel !== null && sel < rows.length ? sel : now
   const r = rows[i0]
-  const st = STATE[formState(r)]
-  const before = rows[Math.max(0, now - 28)]
+  const { label, d28, d84 } = formLabel(all, all.length - rows.length + i0)
+  const st = STATE[label]
   const pick = (e: React.PointerEvent<SVGSVGElement>) => {
     const b = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - b.left) / b.width) * W
@@ -59,7 +65,7 @@ export function FormSection({ sessions, config, days, ahead = 14 }: { sessions: 
           {i0 === now ? 'Heute' : dayLabel(r.date)}: {st.label}.
         </b>{' '}
         {st.text}
-        {i0 === now && ` Fitness ${signed(r.fitness - before.fitness)} in 4 Wochen.`}
+        {d28 !== undefined && ` Fitness ${signed(d28)} in 4 Wochen${d84 !== undefined ? `, ${signed(d84)} in 12 Wochen` : ''}.`}
       </p>
       <div className="chart">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Fitness ${Math.round(rows[now].fitness)}, Ermüdung ${Math.round(rows[now].fatigue)}`} className="scrub" onPointerDown={pick} onPointerMove={(e) => (e.buttons || e.pointerType === 'mouse') && pick(e)} onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}>
@@ -84,10 +90,10 @@ export function FormSection({ sessions, config, days, ahead = 14 }: { sessions: 
           <text x={pad.l} y={H - 6} className="axis">
             {shortDate(rows[0].date)}
           </text>
-          <text x={x(now)} y={H - 6} className="axis on" textAnchor="middle">
+          <text x={x(now)} y={H - 6} className="axis on" textAnchor={ahead > 1 ? 'middle' : 'end'}>
             heute
           </text>
-          {ahead > 0 && days < 200 && (
+          {ahead > 3 && days < 200 && (
             <text x={W - pad.r} y={H - 6} className="axis" textAnchor="end">
               {shortDate(rows[rows.length - 1].date)}
             </text>
@@ -102,16 +108,17 @@ export function FormSection({ sessions, config, days, ahead = 14 }: { sessions: 
             <i style={{ background: FAT }} />
             Ermüdung (7 Tage)
           </span>
-          <span>gestrichelt: {plannedLoad ? 'so geht es mit deinem Plan weiter' : 'ohne Training, noch nichts geplant'}</span>
+          {ahead > 0 && <span>gestrichelt: {plannedLoad ? 'so geht es mit deinem Plan weiter' : 'ohne Training, noch nichts geplant'}</span>}
         </div>
       </div>
+      {ahead < want && <p className="hint">Freie Woche: Keine Vorschau, die App wertet nur aus, was von der Uhr kommt.</p>}
       <p className="hint">Form = Fitness minus Ermüdung. 100 Punkte entsprechen etwa einer Stunde an der Schwelle. Das ist ein Rechenmodell: Schlaf, Schmerz und Gefühl gehen vor.</p>
     </>
   )
 }
 
 /** Last pro Woche: gemacht, noch geplant und der übliche Bereich. */
-export function WeekLoadSection({ sessions, config, back = 8, ahead = 2 }: { sessions: Session[]; config: AppConfig; back?: number; ahead?: number }) {
+export function WeekLoadSection({ sessions, config, back = 8, ahead = 2, free = [] }: { sessions: Session[]; config: AppConfig; back?: number; ahead?: number; free?: string[] }) {
   const t = today()
   const rows = useMemo(() => weekLoads(sessions, config, t, back, ahead), [sessions, config, t, back, ahead])
   const [sel, setSel] = useState<number | null>(null)
@@ -126,8 +133,10 @@ export function WeekLoadSection({ sessions, config, back = 8, ahead = 2 }: { ses
   const total = r.done + r.planned
   const diff = r.usual > 0 ? Math.round((total / r.usual - 1) * 100) : null
   const name = i0 === back ? (r.planned ? 'Diese Woche mit Plan' : 'Diese Woche bisher') : i0 === back + 1 ? 'Nächste Woche' : `Woche ab ${shortDate(r.week)}`
-  const note =
-    diff === null || !total ? '' : diff > 30 ? 'Deutlich mehr als gewohnt: Verteile die Last oder streich eine harte Einheit.' : diff > 10 ? 'Etwas mehr als gewohnt, passt für eine Aufbauwoche.' : diff >= -20 ? 'Im gewohnten Bereich.' : i0 >= back ? '' : 'Weniger als gewohnt, gut als Entlastung.'
+  const isFree = free.includes(r.week) && i0 >= back
+  const note = isFree
+    ? 'Freie Woche: Es zählt, was von der Uhr kommt.'
+    : diff === null || !total ? '' : diff > 30 ? 'Deutlich mehr als gewohnt: Verteile die Last oder streich eine harte Einheit.' : diff > 10 ? 'Etwas mehr als gewohnt, passt für eine Aufbauwoche.' : diff >= -20 ? 'Im gewohnten Bereich.' : i0 >= back ? '' : 'Weniger als gewohnt, gut als Entlastung.'
   return (
     <>
       <div className="chart">
@@ -183,7 +192,7 @@ export function WeekLoadSection({ sessions, config, back = 8, ahead = 2 }: { ses
       </div>
       <p className="form-state">
         <b>
-          {name}: {total ? `${Math.round(total)} Punkte${diff !== null ? ` (${signed(diff)} %)` : ''}` : 'nichts erfasst oder geplant'}.
+          {name}: {total ? `${Math.round(total)} Punkte${diff !== null ? ` (${signed(diff)} %)` : ''}` : isFree ? 'noch nichts erfasst' : 'nichts erfasst oder geplant'}.
         </b>{' '}
         {r.done > 0 && r.planned > 0 && `${Math.round(r.done)} gemacht, ${Math.round(r.planned)} noch geplant. `}
         {note}

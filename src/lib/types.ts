@@ -21,13 +21,14 @@ export type HealthType =
   | 'stretch' // Dehnen
   | 'prevention' // Verletzungsprävention
   | 'physio' // Physiotherapie
-  | 'rehab' // Knie-Rehab: Physio-Übungen, Blackroll
+  | 'rehab' // Reha: Physio-Übungen für eine Verletzung, Blackroll
 
 export type EnduranceType =
   | 'ride' // Rennrad / Velo
   | 'run' // Laufen
   | 'xcski' // Langlauf
   | 'skitour' // Skitour / Skihochtour
+  | 'piste' // Skifahren auf der Piste
   | 'hike' // Wandern / Hochtour
   | 'other'
 
@@ -146,7 +147,9 @@ export interface FingerResult {
   hand?: 'left' | 'right' | 'both'
   peakKg: number
   avgKg: number
-  durationSec: number
+  durationSec: number // Sekunden, in denen gezogen wurde (bis 22.12.2026: Länge des Zeitfensters)
+  holdSec?: number // Sekunden im Zielbereich, ohne Anziehen
+  holdKg?: number // Schnitt in der Haltephase
   curve?: number[] // auf 10 Hz verdichtete Kraftkurve in kg
 }
 
@@ -178,6 +181,16 @@ export interface EnduranceData {
   bestRun?: Record<string, number> // Strecke in m -> schnellste Sekunden
   bestClimb?: Record<string, number> // Dauer in s -> grösster Höhengewinn in m
   drift?: number // Entkopplung in %, 2. gegen 1. Hälfte
+}
+
+/** Baustein einer geplanten Ausdauereinheit, z.B. 4 × 8 min Z4 mit 3 min locker dazwischen. */
+export interface WorkoutStep {
+  kind: 'warmup' | 'work' | 'cooldown'
+  reps?: number // Wiederholungen, ohne Angabe 1
+  min?: number // Dauer in Minuten …
+  km?: number // … oder Strecke in km
+  zone: number // Pulszone 1–5
+  restMin?: number // lockere Pause (Z1) nach jeder Wiederholung
 }
 
 export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
@@ -218,6 +231,46 @@ export interface Pain {
   knee?: number
   knee1h?: number
   kneeNext?: number
+  parts?: Partial<Record<BodyPart, Reaction>> // alle anderen Stellen und bei Finger/Ellbogen die Zeit danach
+}
+export interface Reaction {
+  during?: number
+  h1?: number // eine Stunde danach
+  next?: number // am nächsten Morgen
+}
+
+export type BodyPart = 'finger' | 'wrist' | 'elbow' | 'shoulder' | 'back' | 'hip' | 'knee' | 'ankle' | 'other'
+
+/** Verletzung oder Schwachstelle mit eigenen Übungen und Fragen (Bereich "Verletzungen & Reha"). */
+export interface Injury {
+  id: string
+  name: string // z.B. "Knie links"
+  part: BodyPart
+  since: string // YYYY-MM-DD
+  healed?: string // verheilt am; dann fragt die App nicht mehr
+  note?: string // Diagnose, Absprachen mit der Physio
+  exercises: RehabExercise[]
+  questions: InjuryQuestion[]
+}
+export interface RehabExercise {
+  id: string
+  name: string
+  code?: string // id aus der Übungsbibliothek
+  sets?: number
+  reps?: number
+  sec?: number
+  kg?: number
+  each?: boolean // je Seite
+  note?: string
+  days: number[] // Wochentage, 0 = Montag bis 6 = Sonntag
+}
+/** Antworten stehen im Tages-Check unter answers. better: -1 schlechter, 0 gleich, 1 besser; yesno: 1 ja, 0 nein. */
+export interface InjuryQuestion {
+  id: string
+  text: string
+  kind: 'better' | 'scale' | 'yesno' | 'number' | 'text'
+  every: 'day' | 'week' | 'twoweeks'
+  unit?: string // nur number
 }
 
 export interface Session {
@@ -244,6 +297,10 @@ export interface Session {
   quality?: number // Ausführung 1–5 (5 = sehr sauber)
   problems?: Problem[] // board / boulder
   campus?: { entries: CampusEntry[]; routine?: string; routineId?: string } // routineId: geplante Routine (config.json campusRoutines)
+  injuryId?: string // Reha: gehört zu dieser Verletzung (config.json injuries)
+  part?: BodyPart // Reha: Körperstelle; ohne Angabe gilt das Knie
+  habit?: boolean // tägliche Gewohnheit (Haken statt Einheit); ohne Angabe gilt das für reine Blackroll-Einheiten
+  steps?: WorkoutStep[] // Ausdauer: geplanter Ablauf, geht mit Zugang zu intervals.icu als Workout auf die Uhr
   interval?: boolean // Intervall-Einheit (Ausdauer); ohne Angabe automatisch erkannt
   board?: { name: string; angle?: number }
   exercises?: Exercise[] // technique / mobility / strength
@@ -262,6 +319,7 @@ export interface AppConfig {
   hrZones?: HrZones // Grenzen für mittel/hart und eigene Werte fürs Velo; ohne Eintrag geschätzt
   bodyKg?: number // Körpergewicht, für Fingerkraft in % davon
   readiness?: Partial<ReadinessLimits> // Grenzen der Vorschläge auf der Seite "Heute"
+  injuries?: Injury[] // Verletzungen mit Übungen und Fragen
   projects?: Project[] // Boulder-Projekte
   colors?: Partial<Record<SessionType, string>> // eigene Farben je Kategorie
   groupColors?: Partial<Record<Group, string>> // Farben der Gruppen in der Alle-Ansicht
@@ -269,6 +327,8 @@ export interface AppConfig {
   hangRoutines?: HangRoutine[]
   crimpRoutines?: HangRoutine[] // Crimpblock-Routinen (gleiches Format)
   planBlocks?: PlanBlock[]
+  freeWeeks?: string[] // Montage von Wochen ohne Ausdauerplan: keine Vorschau, nur Auswertung der Aufzeichnungen
+  phases?: YearPhase[] // Jahresübersicht mit groben Phasen
   gyms?: Gym[] // Boulderhallen mit Farbcode
   goals?: Goal[]
   mobilityRoutines?: TimedRoutine[] // eigene Mobilitäts-/Dehnroutinen
@@ -331,6 +391,15 @@ export type GoalMetric =
   | { kind: 'board'; grade: string; angle?: number } // höchster geschaffter Grad am Board
   | { kind: 'ride' | 'run'; km: number } // längste Ausfahrt bzw. längster schmerzarmer Lauf
   | { kind: 'pullup' } // einarmiger Klimmzug: Entlastung in kg bis 0
+
+/** Grobe Phase im Jahr, z.B. Winter: Grundlage und Finger. */
+export interface YearPhase {
+  id: string
+  name: string
+  from: number // erster Monat 1–12
+  to: number // letzter Monat, kleiner als from = über den Jahreswechsel
+  focus: string
+}
 
 /** 4-Wochen-Block: 3 Wochen Aufbau, dann Deload. Einheiten liegen in sessions/ mit planId. */
 export interface PlanBlock {

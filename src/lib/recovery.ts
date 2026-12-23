@@ -18,8 +18,9 @@ export function hardFinger(s: Session): boolean {
   return !work.length || work.some((b) => b.test || b.pctOf === 'cf' || !b.pct || b.pct > 50)
 }
 
-/** Knie-Kraft und andere Bein-Reha (ohne Blackroll). */
-export const isLegStrength = (s: Session) => s.type === 'rehab' && !isBlackrollOnly(s)
+/** Knie-Kraft und andere Bein-Reha (ohne Blackroll). Reha ohne Stelle ist Knie-Kraft. */
+export const isLegStrength = (s: Pick<Session, 'type' | 'id' | 'title' | 'exercises' | 'part' | 'habit'>) =>
+  s.type === 'rehab' && !s.habit && ['knee', 'hip', 'ankle'].includes(s.part ?? 'knee') && !isBlackrollOnly(s as Session)
 
 /** Harte Belastung für die Beine: Intervalle, harte Einheiten, lange Läufe und Bergtage. */
 export function hardLegs(s: Session, cfg: AppConfig): boolean {

@@ -1,3 +1,4 @@
+import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain, Project } from '../lib/types'
 import { syncProjects } from '../lib/goals'
@@ -341,6 +342,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     setEdit(null)
   }
   const tops = live.problems.filter((p) => p.sent).length
+  const more = showMore || !!d.name || !!d.style || !!d.tags?.length
 
   return (
     <div className="page tracker">
@@ -459,20 +461,22 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
         <button onClick={() => setDraft({ attempts: (d.attempts ?? 1) + 1, ...(d.result === 'flash' || d.result === 'onsight' ? { result: live.type === 'rope' ? 'redpoint' : 'top' } : {}) })}>+</button>
       </div>
 
-      <div className="trk-chips wrap">
-        {STYLE_TAGS.map((t) => {
-          const on = d.tags?.includes(t)
-          return (
-            <button key={t} className={on ? 'on' : ''} onClick={() => setDraft({ tags: on ? d.tags!.filter((x) => x !== t) : [...(d.tags ?? []), t] })}>
-              {t}
-            </button>
-          )
-        })}
-        <button className={showMore || d.name || d.style ? 'on' : ''} onClick={() => setShowMore(!showMore)}>
-          + Name / Notiz
-        </button>
-      </div>
-      {(showMore || d.name || d.style) && (
+      <button className="goal-toggle trk-more" aria-expanded={more} onClick={() => setShowMore(!showMore)}>
+        {more ? '▾' : '▸'} Stil, Name, Notiz
+      </button>
+      {more && (
+        <div className="trk-chips wrap">
+          {STYLE_TAGS.map((t) => {
+            const on = d.tags?.includes(t)
+            return (
+              <button key={t} className={on ? 'on' : ''} onClick={() => setDraft({ tags: on ? d.tags!.filter((x) => x !== t) : [...(d.tags ?? []), t] })}>
+                {t}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {more && (
         <div className="row2">
           <input placeholder={live.type === 'board' ? 'Name (Board)' : 'Name'} value={d.name ?? ''} onChange={(e) => setDraft({ name: e.target.value })} />
           <input placeholder="Notiz" value={d.style ?? ''} onChange={(e) => setDraft({ style: e.target.value })} />
@@ -550,7 +554,7 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
   const { save, config, saveConfig } = useStore()
   const [pain, setPain] = useState<Pain>({})
-  const [rpe, setRpe] = useState(7)
+  const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -617,14 +621,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
           <span>{live.type === 'rope' ? 'Onsight/Flash' : 'Flash'}</span>
         </div>
       </div>
-      <div className="trk-label">Wie hart war's? (RPE 1–10)</div>
-      <div className="trk-rpe">
-        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas({ id: '', title: '', type: live.type })} value={pain} onChange={setPain} />
       <SessionSummary problems={ps} />
       <label>

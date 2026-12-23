@@ -3,13 +3,16 @@ import { Progressor } from '@hangtime/grip-connect'
 
 // Verbindung zum Tindeq Progressor über Web Bluetooth (Chrome/Edge, auf iOS: Bluefy-Browser).
 
-export type DeviceStatus = 'idle' | 'connecting' | 'connected' | 'error'
+export type DeviceStatus = 'idle' | 'lost' | 'connecting' | 'connected' | 'error'
 export interface Sample {
   t: number // ms (performance.now)
   kg: number
 }
 
 export const bluetoothAvailable = () => typeof navigator !== 'undefined' && 'bluetooth' in navigator
+
+/** So lange ohne Messwert gilt die Verbindung als verloren (der Progressor sendet auch unbelastet ständig). */
+const LOST_MS = 2000
 
 export function useProgressor() {
   const dev = useRef<Progressor | null>(null)
@@ -22,10 +25,20 @@ export function useProgressor() {
 
   const connect = useCallback(async () => {
     setError(null)
+    // Nach einem Abriss: alte Verbindung aufräumen, bevor neu gekoppelt wird
+    if (demo.current) clearInterval(demo.current)
+    demo.current = null
+    try {
+      dev.current?.disconnect()
+    } catch {
+      /* war schon getrennt */
+    }
+    dev.current = null
     // Demo ohne Gerät (zum Testen der Ansicht): localStorage ta-demo-force = "1"
     if (localStorage.getItem('ta-demo-force') === '1') {
       const t0 = performance.now()
       demo.current = setInterval(() => {
+        if (localStorage.getItem('ta-demo-force') !== '1') return // Demo: Abriss der Verbindung nachstellen
         const t = performance.now()
         const c = ((t - t0) / 1000) % 10
         const kg = c < 7 ? Math.min(1, c * 2) * (26 + 2 * Math.sin(c * 3)) + Math.random() : Math.random() * 0.4
@@ -88,6 +101,28 @@ export function useProgressor() {
     setStatus('idle')
   }, [])
 
+  // Kommen keine Messwerte mehr, ist die Verbindung weg, auch wenn der Browser nichts meldet.
+  // Im Hintergrund stehen Timer und Messwerte still: nach dem Zurückkehren zählt die Zeit neu.
+  useEffect(() => {
+    if (status !== 'connected' && status !== 'lost') return
+    let since = performance.now()
+    const back = () => {
+      since = performance.now()
+    }
+    document.addEventListener('visibilitychange', back)
+    const t = setInterval(() => {
+      const now = performance.now()
+      if (now - last.current.t < LOST_MS) return setStatus('connected') // Messwerte kommen (wieder)
+      if (document.visibilityState !== 'visible' || now - since < LOST_MS) return
+      last.current = { ...last.current, kg: 0 }
+      setStatus('lost')
+    }, 500)
+    return () => {
+      document.removeEventListener('visibilitychange', back)
+      clearInterval(t)
+    }
+  }, [status])
+
   /** Nullpunkt setzen (Gerät muss streamen und unbelastet hängen). */
   const tare = useCallback(() => {
     dev.current?.tare()
@@ -133,13 +168,27 @@ export function beep(freq = 880, ms = 120) {
   }
 }
 
-/** Bildschirm während des Trainings anlassen. */
+/** Bildschirm während des Trainings anlassen. Das Gerät hebt die Sperre beim Wechsel in eine andere App auf, darum danach neu anfordern. */
 export function useWakeLock(active: boolean) {
   useEffect(() => {
     if (!active || !('wakeLock' in navigator)) return
     let lock: WakeLockSentinel | null = null
-    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {})
+    let on = true
+    const request = () => {
+      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return
+      navigator.wakeLock.request('screen').then(
+        (l) => {
+          if (on) lock = l
+          else void l.release().catch(() => {})
+        },
+        () => {},
+      )
+    }
+    request()
+    document.addEventListener('visibilitychange', request)
     return () => {
+      on = false
+      document.removeEventListener('visibilitychange', request)
       lock?.release().catch(() => {})
     }
   }, [active])

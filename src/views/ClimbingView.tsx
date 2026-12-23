@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DateLines, StackedBars } from '../components/Charts'
-import { SessionCard } from '../components/SessionCard'
+import { SessionCard, SessionList } from '../components/SessionCard'
 import { CLIMB_TYPES, typeInfo } from '../lib/categories'
 import { LoadCard } from '../components/LoadCard'
 import { refName } from '../lib/fingerProfile'
@@ -12,6 +12,8 @@ import { acwr, gradeValue, tindeqWork } from '../lib/stats'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod, type Period } from '../lib/period'
 import { useStore } from '../lib/store'
 import { colorRank, gymOf } from '../lib/climbing'
+import { ExerciseProgress } from '../components/ExerciseProgress'
+import { ClimbProgress } from '../components/ClimbProgress'
 import { SessionSummary } from './SessionTracker'
 import type { ClimbType, Session, SessionType } from '../lib/types'
 import { CLIMB_TABS, SectionNav } from '../components/SectionNav'
@@ -34,6 +36,11 @@ export function ClimbingView({ tab = 'uebersicht' }: { tab?: string }) {
       {cur.key === 'uebersicht' && <Overview list={climb} period={period} />}
       {cur.type === 'finger' && <FingerTab list={climb.filter((s) => s.type === 'finger' || s.finger)} />}
       {(cur.type === 'board' || cur.type === 'boulder' || cur.type === 'rope') && <ProblemTab period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
+      {cur.type === 'strength' && (
+        <TypeList period={period} type={cur.type} list={sessions.filter((s) => s.type === 'strength')}>
+          <ExerciseProgress sessions={sessions.filter((s) => s.section !== 'health')} title="Kraftübungen" />
+        </TypeList>
+      )}
       {cur.type === 'technique' && <TypeList period={period} type={cur.type} list={climb.filter((s) => s.type === cur.type)} />}
     </div>
   )
@@ -120,14 +127,12 @@ function ListSplit({ list }: { list: Session[] }) {
       {planned.length > 0 && (
         <section>
           <h3>Geplant</h3>
-          {planned.map((s) => (
-            <SessionCard key={s.id} s={s} showDate />
-          ))}
+          <SessionList list={planned} />
         </section>
       )}
       <section>
         <h3>Verlauf</h3>
-        {past.length ? past.slice(0, 40).map((s) => <SessionCard key={s.id} s={s} showDate />) : <p className="muted">Noch nichts eingetragen.</p>}
+        {past.length ? <SessionList list={past} /> : <p className="muted">Noch nichts eingetragen.</p>}
       </section>
     </>
   )
@@ -312,6 +317,7 @@ function ProblemTab({ type, list, period }: { type: ClimbType; list: Session[]; 
           <p className="muted">Noch keine Boulder/Routen erfasst. Starte eine Session mit ⏺.</p>
         )}
       </section>
+      <ClimbProgress list={list} period={period} type={type} />
       <ListSplit list={list} />
       </div>
     </>

@@ -1,7 +1,8 @@
 // Ziele messbar machen: Messgrösse aus dem Text erkennen und den Stand aus den Einheiten lesen.
-import { shortDate } from './dates'
+import { addDays, shortDate } from './dates'
+import { isHabit } from './habits'
 import { gradeValue } from './stats'
-import type { AppConfig, Goal, GoalMetric, Problem, Project, Session } from './types'
+import type { AppConfig, Goal, GoalMetric, Problem, Project, Session, YearPhase } from './types'
 
 const num = (s: string) => Number(s.replace(',', '.'))
 
@@ -65,6 +66,48 @@ export function goalState(g: Goal, sessions: Session[]): GoalState | undefined {
   const km = best.endurance!.distanceKm!
   return { now: `${km.toFixed(1)} km (${shortDate(best.date)})`, goal: `${m.km} km`, pct: Math.min(100, Math.round((km / m.km) * 100)) }
 }
+
+export interface GoalWork {
+  label: string
+  last: number // Einheiten der letzten 4 Wochen
+  next: number // geplant in den nächsten 4 Wochen
+}
+
+const PULL = /klimmz|pull.?up|rudern|\brow\b|latzug/i
+/** Was auf ein Ziel einzahlt: zuerst die Einheiten selbst, dann die Zubringer. */
+const WORK: Record<GoalMetric['kind'], { label: string; match: (s: Session) => boolean }[]> = {
+  board: [
+    { label: 'Board', match: (s) => s.type === 'board' },
+    { label: 'Finger und Campus', match: (s) => s.type === 'finger' || s.type === 'campus' },
+  ],
+  pullup: [{ label: 'Zugkraft', match: (s) => s.type === 'campus' || !!s.exercises?.some((e) => PULL.test(e.name)) }],
+  ride: [{ label: 'Rennrad', match: (s) => s.type === 'ride' }],
+  run: [
+    { label: 'Laufen', match: (s) => s.type === 'run' },
+    { label: 'Knie-Kraft', match: (s) => s.type === 'rehab' && !isHabit(s) },
+  ],
+}
+
+/** Wie viele Einheiten der letzten und nächsten vier Wochen zum Ziel passen. */
+export function goalWork(g: Goal, sessions: Session[], t: string): GoalWork[] {
+  const m = metricOf(g)
+  if (!m) return []
+  return WORK[m.kind].map(({ label, match }) => ({
+    label,
+    last: sessions.filter((s) => s.status === 'done' && s.date > addDays(t, -28) && s.date <= t && match(s)).length,
+    next: sessions.filter((s) => s.status === 'planned' && s.date >= t && s.date < addDays(t, 28) && match(s)).length,
+  }))
+}
+
+// ---------- Jahresübersicht ----------
+/** Vorschlag, solange nichts eigenes eingetragen ist: grobe Schwerpunkte, kein Trainingsplan. */
+export const DEFAULT_PHASES: YearPhase[] = [
+  { id: 'winter', name: 'Winter', from: 12, to: 2, focus: 'Ausdauer-Grundlage auf Ski, Fingerkraft aufbauen' },
+  { id: 'fruehling', name: 'Frühling', from: 3, to: 5, focus: 'Board und Projekte, Rad langsam steigern' },
+  { id: 'sommer', name: 'Sommer', from: 6, to: 9, focus: 'Rennrad und Hochtouren, Fingerkraft erhalten' },
+  { id: 'herbst', name: 'Herbst', from: 10, to: 11, focus: 'Erholen, dann Kraft und Zugkraft aufbauen' },
+]
+export const inPhase = (p: YearPhase, month: number) => (p.from <= p.to ? month >= p.from && month <= p.to : month >= p.from || month <= p.to)
 
 // ---------- Boulder-Projekte ----------
 export interface ProjectState {

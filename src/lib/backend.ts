@@ -6,6 +6,8 @@ export interface Backend {
   read<T>(path: string): Promise<{ data: T; sha?: string } | null>
   /** Schreibt eine JSON-Datei. sha = Version, die überschrieben wird (Konflikterkennung). */
   write(path: string, data: unknown, message: string, sha?: string): Promise<string | undefined>
+  /** Versionsnummern (sha) aller Dateien in einer Abfrage. null, wenn der Speicher das nicht kann. */
+  versions(): Promise<Map<string, string> | null>
   /** Dateinamen in einem Ordner. */
   list(dir: string): Promise<string[]>
 }
@@ -96,6 +98,15 @@ export class GithubBackend implements Backend {
     return j.content?.sha as string
   }
 
+  async versions() {
+    const ref = encodeURIComponent(this.s.branch ?? 'HEAD')
+    const r = await fetch(`https://api.github.com/repos/${this.s.owner}/${this.s.repo}/git/trees/${ref}?recursive=1`, { headers: this.headers(), cache: 'no-store' })
+    if (r.status === 401 || r.status === 403) await fail(r)
+    if (!r.ok) return null
+    const j = (await r.json()) as { truncated?: boolean; tree: { path: string; type: string; sha: string }[] }
+    return j.truncated ? null : new Map(j.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]))
+  }
+
   async list(dir: string) {
     const r = await fetch(this.url(dir) + this.ref(), { headers: this.headers(), cache: 'no-store' })
     if (r.status === 404) return []
@@ -124,6 +135,9 @@ export class LocalBackend implements Backend {
   async write(path: string, data: unknown) {
     localStorage.setItem(LS_PREFIX + path, JSON.stringify(data))
     return undefined
+  }
+  async versions() {
+    return null
   }
   async list(dir: string) {
     const out: string[] = []

@@ -1,3 +1,4 @@
+import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { safeSet } from '../lib/idb'
@@ -498,7 +499,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
   const { save, config, saveConfig, get } = useStore()
   const plan = live.planId ? get(live.planId) : undefined
   const [pain, setPain] = useState<Pain>({})
-  const [rpe, setRpe] = useState(8)
+  const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [asRoutine, setAsRoutine] = useState(false)
   const [rName, setRName] = useState('Meine Campus-Routine')
@@ -569,14 +570,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
           <span>Wdh.</span>
         </div>
       </div>
-      <div className="trk-label">Wie hart war's? (RPE)</div>
-      <div className="trk-rpe">
-        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-          <button key={n} className={rpe === n ? 'on' : ''} onClick={() => setRpe(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas({ id: '', title: '', type: 'campus' })} value={pain} onChange={setPain} />
       <label>
         Notiz (optional)
