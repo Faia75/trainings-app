@@ -13,6 +13,21 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   return [ref, w]
 }
 
+/** Mit dem Finger bleibt der gewählte Wert stehen, bis man woanders hintippt. */
+function useClearOutside(ref: React.RefObject<HTMLDivElement | null>, clear: () => void) {
+  const fn = useRef(clear)
+  useEffect(() => {
+    fn.current = clear
+  })
+  useEffect(() => {
+    const on = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) fn.current()
+    }
+    document.addEventListener('pointerdown', on)
+    return () => document.removeEventListener('pointerdown', on)
+  }, [ref])
+}
+
 /** Runde Achsenschritte: höchstens n Linien über null. */
 function ticks(max: number, n = 4): number[] {
   const raw = max / n || 1
@@ -65,6 +80,7 @@ export function Key({ parts, children }: { parts: Part[]; children?: ReactNode }
 export function Stacks({ rows, parts, unit, height = 190, fmt = (v) => `${num(v)} ${unit}`, name }: { rows: { key: string; label: string; title: string; values: number[]; note?: string }[]; parts: Part[]; unit: string; height?: number; fmt?: (v: number) => string; name: string }) {
   const [ref, W] = useWidth()
   const [sel, setSel] = useState<number | null>(null)
+  useClearOutside(ref, () => setSel(null))
   const sums = rows.map((r) => r.values.reduce((a, b) => a + b, 0))
   const t = ticks(Math.max(1, ...sums))
   const max = t[t.length - 1]
@@ -77,7 +93,7 @@ export function Stacks({ rows, parts, unit, height = 190, fmt = (v) => `${num(v)
   return (
     <div className="ov-chart" ref={ref}>
       {W > 0 && (
-        <svg width={W} height={height} role="img" aria-label={`${name}: ${rows.map((r, i) => `${r.label} ${fmt(sums[i])}`).join(', ')}`} onPointerLeave={() => setSel(null)}>
+        <svg width={W} height={height} role="img" aria-label={`${name}: ${rows.map((r, i) => `${r.label} ${fmt(sums[i])}`).join(', ')}`} onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}>
           {t.map((v) => (
             <g key={v}>
               <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className="ov-grid" />
@@ -148,6 +164,7 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
 }) {
   const [ref, W] = useWidth()
   const [sel, setSel] = useState<number | null>(null)
+  useClearOutside(ref, () => setSel(null))
   const n = lines[0].values.length
   const all = lines.flatMap((l) => l.values).filter((v): v is number => v !== null)
   const t = low ? Array.from({ length: 4 }, (_, i) => low + ((top! - low) * i) / 3) : ticks(top ?? Math.max(1, ...all))
@@ -161,6 +178,10 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
     return d
   }
   const cut = now ?? n - 1
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    const px = e.clientX - e.currentTarget.getBoundingClientRect().left
+    setSel(Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1)))))
+  }
   return (
     <div className="ov-chart" ref={ref}>
       {W > 0 && (
@@ -169,11 +190,9 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
           height={height}
           role="img"
           aria-label={name}
-          onPointerMove={(e) => {
-            const px = e.clientX - e.currentTarget.getBoundingClientRect().left
-            setSel(Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1)))))
-          }}
-          onPointerLeave={() => setSel(null)}
+          onPointerDown={pick}
+          onPointerMove={pick}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}
         >
           {t.map((v) => (
             <g key={v}>

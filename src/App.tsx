@@ -24,7 +24,7 @@ import { RoutineTimer } from './views/RoutineTimer'
 import { StrengthLog } from './views/StrengthLog'
 import { InjuryView } from './views/InjuryView'
 import { OverviewView } from './views/OverviewView'
-import { useWide } from './lib/landscape'
+import { useOverview } from './lib/landscape'
 import { MobilityLog } from './views/MobilityLog'
 import type { SessionType } from './lib/types'
 
@@ -47,19 +47,19 @@ export default function App() {
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
 
-  const wide = useWide()
-  const nav = wide ? [OVERVIEW, ...NAV] : NAV
+  const { tab, start } = useOverview()
+  const nav = tab ? [OVERVIEW, ...NAV] : NAV
 
   // Startseite: auf grossen Bildschirmen die Übersicht, sonst "Heute"
   useEffect(() => {
-    if (!page) go(wide ? 'uebersicht' : 'heute')
-  }, [page, wide])
+    if (!page) go(start ? 'uebersicht' : 'heute')
+  }, [page, start])
   const first = useRef(true)
   useEffect(() => {
     // Lesezeichen und Verlauf zeigen meist auf #/heute: beim Öffnen am Laptop trotzdem mit der Übersicht beginnen
-    if (first.current && wide && page === 'heute') location.replace('#/uebersicht')
+    if (first.current && start && page === 'heute') location.replace('#/uebersicht')
     first.current = false
-  }, [wide, page])
+  }, [start, page])
 
   let view
   switch (page) {

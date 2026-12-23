@@ -9,13 +9,14 @@ import {
 import { CLIMB_TYPES, ENDURANCE_TYPES, GROUPS, groupColor, groupOf, typeInfo } from '../lib/categories'
 import { entriesOf, levelRows } from '../lib/climbStats'
 import { colorInfo, gymOf, gymsOf } from '../lib/climbing'
-import { MONTHS_SHORT, addDays, addMonths, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, shortDate, toISO, weekStart } from '../lib/dates'
+import { MONTHS_SHORT, addDays, addMonths, clockOf, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, shortDate, toISO, weekStart } from '../lib/dates'
 import { refKey, refVals, refValue } from '../lib/fingerProfile'
 import { forecastDays, formCurve, formLabel, openPlanned, type FormLabel } from '../lib/form'
 import { goalState } from '../lib/goals'
 import { isHabit } from '../lib/habits'
 import { activeInjuries, partLabel, reactionOf } from '../lib/injuries'
 import { efficiency } from '../lib/perf'
+import { useOverview } from '../lib/landscape'
 import { hardFinger, isLegStrength, planWarnings } from '../lib/recovery'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
@@ -77,9 +78,9 @@ function buckets(span: Span, t: string): Bucket[] {
 const inside = (list: Session[], b: { from: string; to: string }) => list.filter((s) => s.date >= b.from && s.date <= b.to)
 const hours = (list: Session[]) => list.reduce((a, s) => a + (s.durationMin ?? 0), 0) / 60
 
-function Card({ title, sub, span, to, children, right }: { title: string; sub?: ReactNode; span: number; to?: string; children: ReactNode; right?: ReactNode }) {
+function Card({ title, sub, span, full, to, children, right }: { title: string; sub?: ReactNode; span: number; full?: boolean; to?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className="ov-card" style={{ '--span': span } as React.CSSProperties}>
+    <section className={full ? 'ov-card full' : 'ov-card'} style={{ '--span': span } as React.CSSProperties}>
       <header>
         <h4>{title}</h4>
         {right}
@@ -119,6 +120,7 @@ export function OverviewView() {
     ensureRange(addDays(t, -450), addDays(t, 28))
   }, [t, ensureRange])
   const [span, setSpan] = useState<Span>('12w')
+  const { start } = useOverview()
   const done = useMemo(() => sessions.filter((s) => s.status === 'done' && s.date <= t), [sessions, t])
   const b = useMemo(() => buckets(span, t), [span, t])
   const recent = useMemo(() => impulses(sessions, config, now), [sessions, config, now])
@@ -129,7 +131,7 @@ export function OverviewView() {
   if (!loadedAt && !sessions.length) return <p className="muted">Trainingsdaten werden geladen …</p>
   const p = { sessions, done, config, now, t }
   return (
-    <div className="ov">
+    <div className={start ? 'ov' : 'ov two'}>
       <div className="ov-head">
         <div>
           <h2>{dayLabel(t)}</h2>
@@ -284,33 +286,44 @@ function VitalsLine({ config, t }: Pick<P, 'sessions' | 'config' | 't'>) {
   return <p className="ov-note">Heute angegeben: {items.join(' · ')}</p>
 }
 
-type MapMode = 'w1' | 'w4' | 'gym' | 'tired'
+type MapMode = 'all' | 'gym' | 'tired'
 const MODES: { key: MapMode; label: string }[] = [
-  { key: 'w1', label: '7 Tage' },
-  { key: 'w4', label: '28 Tage' },
+  { key: 'all', label: 'Belastung' },
   { key: 'gym', label: 'Nur Kraft' },
   { key: 'tired', label: 'Ermüdung' },
 ]
-function MuscleCard({ done, config, t, tired }: P & { tired: RegionValues }) {
-  const [mode, setMode] = useState<MapMode>('w1')
+const MAP_DAYS: { key: '7' | '28'; label: string }[] = [
+  { key: '7', label: '7 Tage' },
+  { key: '28', label: '28 Tage' },
+]
+function MuscleCard({ done, config, now, t, tired }: P & { tired: RegionValues }) {
+  const [mode, setMode] = useState<MapMode>('all')
+  const [days, setDays] = useState<'7' | '28'>('7')
   const [sel, setSel] = useState<Region | null>(null)
   const { load, unknown } = useMemo(
-    () => (mode === 'tired' ? { load: tired, unknown: 0 } : periodLoad(done, config, addDays(t, mode === 'w1' ? -6 : -27), t, mode === 'gym')),
-    [mode, tired, done, config, t],
+    () => (mode === 'tired' ? { load: tired, unknown: 0 } : periodLoad(done, config, addDays(t, 1 - Number(days)), t, mode === 'gym')),
+    [mode, days, tired, done, config, t],
   )
   const max = mode === 'tired' ? 1 : Math.max(0.001, ...MUSCLES.map((r) => load[r] ?? 0))
   const v = (r: Region) => (load[r] ?? 0) / max
   const rows = MUSCLES.map((r) => ({ r, v: v(r) })).sort((a, b) => b.v - a.v)
   const hue = mode === 'tired' ? 'tired' : 'load'
   const text = (r: Region) => (mode === 'tired' ? pct(Math.min(1, v(r))) : mode === 'gym' ? `${dec(load[r] ?? 0, (load[r] ?? 0) % 1 ? 1 : 0)} Sätze` : pct(v(r)))
-  const least = rows.filter((x) => x.v < 0.15).map((x) => REGION_LABEL[x.r])
+  const top = rows.filter((x) => x.v > 0).slice(0, 7)
+  // Finger trainiert man nicht in Kraftsätzen, dort fehlt also nichts
+  const least = rows.filter((x) => (mode === 'gym' ? !x.v && x.r !== 'fingers' && x.r !== 'forearm-flex' : x.v < 0.15)).map((x) => REGION_LABEL[x.r])
   const empty = !rows[0].v
   const pick = sel && MUSCLES.includes(sel) ? sel : null
-  const sub = { w1: 'Belastung aus allen Sportarten, 100 % = am stärksten belasteter Muskel', w4: 'Belastung aus allen Sportarten, 100 % = am stärksten belasteter Muskel', gym: 'Sätze aus Kraft- und Reha-Übungen, letzte 28 Tage', tired: 'Geschätzte Restermüdung jetzt' }[mode]
+  const sub = {
+    all: `Alle Sportarten, letzte ${days} Tage. 100 % = am stärksten belasteter Muskel`,
+    gym: `Sätze aus Kraft- und Reha-Übungen, letzte ${days} Tage`,
+    tired: `Geschätzter Stand jetzt, ${clockOf(now)} Uhr. Alle Sportarten zählen, nach 2 Tagen noch rund zu einem Viertel, nach 5 Tagen fast nicht mehr`,
+  }[mode]
   return (
     <Card title="Muskelkarte" sub={sub} span={5} right={<Seg label="Muskelkarte zeigt" value={mode} options={MODES} onChange={setMode} />}>
+      {mode !== 'tired' && <Seg label="Zeitraum der Muskelkarte" value={days} options={MAP_DAYS} onChange={setDays} />}
       <div className="ov-muscle">
-        <div className="map" onPointerLeave={() => setSel(null)}>
+        <div className="map" onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}>
           <BodyMap fill={(r) => (MUSCLES.includes(r) && v(r) >= 0.04 ? heat(v(r), hue) : undefined)} sel={pick ?? undefined} onPick={(r) => setSel(r)} />
           <div className="ov-scale">
             wenig <i style={{ background: `linear-gradient(90deg, ${heat(0.05, hue)}, ${heat(0.5, hue)}, ${heat(1, hue)})` }} /> viel
@@ -320,20 +333,20 @@ function MuscleCard({ done, config, t, tired }: P & { tired: RegionValues }) {
           {empty ? (
             <p className="muted">In diesem Zeitraum sind keine Übungen mit Muskelzuordnung erfasst.</p>
           ) : (
-            rows.slice(0, 7).map((x) => (
-              <button key={x.r} className={pick === x.r ? 'on' : ''} onPointerEnter={() => setSel(x.r)} onPointerLeave={() => setSel(null)} onFocus={() => setSel(x.r)}>
+            top.map((x) => (
+              <button key={x.r} className={pick === x.r ? 'on' : ''} onPointerEnter={() => setSel(x.r)} onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)} onFocus={() => setSel(x.r)}>
                 <span>{REGION_LABEL[x.r]}</span>
                 <b>{text(x.r)}</b>
                 <i style={{ width: wide(x.v), background: heat(x.v, hue) }} />
               </button>
             ))
           )}
-          {pick && !rows.slice(0, 7).some((x) => x.r === pick) ? (
+          {pick && !top.some((x) => x.r === pick) ? (
             <p className="ov-note">
               <b>{REGION_LABEL[pick]}:</b> {text(pick)}
             </p>
           ) : (
-            !empty && mode !== 'tired' && least.length > 0 && <p className="ov-note">Kaum belastet: {least.slice(0, 5).join(', ')}</p>
+            !empty && mode !== 'tired' && least.length > 0 && <p className="ov-note">{mode === 'gym' ? 'Ohne Sätze' : 'Kaum belastet'}: {least.slice(0, 5).join(', ')}{least.length > 5 ? ' und weitere' : ''}</p>
           )}
           {unknown > 0 && (
             <p className="ov-note">
@@ -350,7 +363,7 @@ function NextDays({ sessions, config, t, plan, withPlan }: P & { plan: Session[]
   const warn = useMemo(() => planWarnings(sessions.filter((s) => s.date >= addDays(t, -3) && s.date <= addDays(t, 5)), config), [sessions, config, t])
   const days = Array.from({ length: 5 }, (_, i) => addDays(t, i))
   return (
-    <Card title="Nächste 5 Tage" sub="Geplant, mit Ermüdung zu Beginn der Einheit" span={3} to="planung">
+    <Card title="Nächste 5 Tage" sub="Geplant, mit Ermüdung zu Beginn der Einheit" span={3} full to="planung">
       <div className="ov-days">
         {days.map((d) => {
           const list = plan.filter((s) => s.date === d && !isHabit(s))
@@ -414,7 +427,7 @@ function FingerCurve({ config, now, t, withPlan }: P & { withPlan: ReturnType<ty
     ? 'In den nächsten 10 Tagen ist keine harte Fingereinheit geplant.'
     : `${hard.length} harte Fingereinheit${hard.length > 1 ? 'en' : ''} in den nächsten 10 Tagen. ${early.length ? `Vor ${early.length === hard.length ? 'allen' : early.length} sind die Finger noch nicht ganz frisch (${early.map((x) => shortDate(x.s.date)).join(', ')}).` : 'Vor jeder sind die Finger wieder frisch.'}`
   return (
-    <Card title="Ermüdung der Finger, mit Plan" sub={text} span={6} to="klettern/finger">
+    <Card title="Ermüdung der Finger, mit Plan" sub={text} span={6} full to="klettern/finger">
       <Lines
         name="Ermüdung der Finger der letzten 14 Tage und Vorschau 10 Tage"
         unit="%"
@@ -748,7 +761,7 @@ function RehabCard({ done, sessions, config, t }: P) {
 function GoalsCard({ sessions, config }: P) {
   const goals = (config.goals ?? []).filter((g) => !g.achieved)
   return (
-    <Card title="Ziele" span={3} to="planung">
+    <Card title="Ziele" span={3} full to="planung">
       {!goals.length && <p className="muted">Noch keine Ziele eingetragen.</p>}
       <div className="ov-goals">
         {goals.map((g) => {
