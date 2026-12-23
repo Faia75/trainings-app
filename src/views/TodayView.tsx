@@ -4,7 +4,7 @@ import { PainScale } from '../components/PainInput'
 import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, typeInfo } from '../lib/categories'
-import { addDays, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
+import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
 import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
@@ -225,7 +225,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
       <b>Wie geht's dir heute?</b>
       <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
       {body}
-      <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired })} />
+      <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired, tiredAt: day === today() ? clockOf(Date.now()) : undefined })} />
       <PainScale label="Finger" value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
       {!!check.finger && (
         <label className="check">

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, personalLimits, sessionRegions, setsByRegion, systemValue } from '../src/lib/bodyLoad'
+import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, sessionRegions, setsByRegion, systemValue, withFeel } from '../src/lib/bodyLoad'
 import { addDays } from '../src/lib/dates'
 import type { FingerResult } from '../src/lib/types'
 import { block, cfg, run, session } from './data'
@@ -71,7 +71,7 @@ const T = '2026-12-01'
 
 test('persönliche Grenze: unter 12 Wochen Daten gilt der Richtwert', () => {
   expect(personalLimits(series(session, 80, 2), cfg, T).finger).toMatchObject({ full: 100, own: 0 })
-  expect(personalLimits([], cfg, T).legs).toMatchObject({ full: 100, own: 0 })
+  expect(personalLimits([], cfg, T).legs).toMatchObject({ full: 180, own: 0 })
 })
 
 test('persönliche Grenze: mehr Training hebt sie, eine Pause senkt sie, beides begrenzt', () => {
@@ -79,17 +79,18 @@ test('persönliche Grenze: mehr Training hebt sie, eine Pause senkt sie, beides 
   const little = personalLimits(series(run, 300, 7, hard), cfg, T).cardio.full
   const much = personalLimits(series(run, 300, 2, hard), cfg, T).cardio.full
   expect(much).toBeGreaterThan(little)
-  expect(personalLimits(series(run, 300, 1, { ...hard, durationMin: 300 }), cfg, T).cardio.full).toBe(160)
+  expect(personalLimits(series(run, 300, 1, { ...hard, durationMin: 300 }), cfg, T).cardio.full).toBeCloseTo(270)
   const paused = series(run, 300, 2, hard)
   expect(personalLimits(paused, cfg, addDays(T, 28)).cardio.full).toBeLessThan(much)
-  expect(personalLimits(paused, cfg, addDays(T, 365)).cardio.full).toBe(70)
+  expect(personalLimits(paused, cfg, addDays(T, 365)).cardio.full).toBeCloseTo(162)
 })
 
 test('persönliche Grenze: Finger steigen langsamer als der Rücken und höchstens auf 130', () => {
-  // Lange wenig, die letzten 6 Wochen viel
-  const old = series(session, 300, 7, { type: 'board' }).filter((s) => s.date < addDays(T, -42))
-  const l = personalLimits([...old, ...series(session, 41, 1, { type: 'board' })], cfg, T)
+  // Lange wenig, die letzten 6 Wochen mehr, beides innerhalb des Spielraums
+  const old = series(session, 300, 4, { type: 'board' }).filter((s) => s.date < addDays(T, -42))
+  const l = personalLimits([...old, ...series(session, 41, 2, { type: 'board' })], cfg, T)
   const before = personalLimits(old, cfg, addDays(T, -43))
+  expect(l.finger.rel).toBeGreaterThan(before.finger.rel)
   expect(l.finger.full / before.finger.full).toBeLessThan(l.pull.full / before.pull.full)
   expect(personalLimits(series(session, 300, 1, { type: 'board', durationMin: 240 }), cfg, T).finger.full).toBe(130)
 })
@@ -104,6 +105,35 @@ test('gleiche Einheit ermüdet bei höherer Grenze weniger', () => {
   const now = endOf(list[0])
   const limits = personalLimits(list, cfg, T)
   const f = (l?: typeof limits) => systemValue(fatigueAt(impulses([list[0]], cfg, now, [], l), now), 'legs')
-  expect(limits.legs.full).toBeGreaterThan(100)
+  expect(limits.legs.rel).toBeGreaterThan(1)
   expect(f(limits)).toBeCloseTo((f() * 100) / limits.legs.full)
+})
+
+test('Tages-Check: Gefühl stellt die Grenze schrittweise um, Finger bleiben', () => {
+  const list = series(run, 60, 1, { intensity: 'hard', durationMin: 120, time: '10:00' })
+  const now = new Date(2026, 11, 1, 20).getTime()
+  const limits = personalLimits(list, cfg, T)
+  const checks = (n: number, c: object) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(T, -i), { tiredAt: '13:00', ...c }]))
+  const learn = (n: number, c: object) => learnFeel(list, cfg, checks(n, c), limits, now)
+  expect(learn(0, {})).toEqual({ factor: 1, checks: 0 })
+  const one = learn(1, { tired: 1 }).factor
+  expect(one).toBeGreaterThan(1)
+  expect(one).toBeLessThan(1.2)
+  expect(learn(5, { tired: 1 }).factor).toBeGreaterThan(one)
+  expect(learn(60, { tired: 1 }).factor).toBe(1.6)
+  const l = withFeel(limits, learn(5, { tired: 1 }))
+  expect(l.finger.full).toBe(limits.finger.full)
+  expect(l.legs.full).toBeGreaterThan(limits.legs.full)
+})
+
+test('Tages-Check: «sehr müde» macht strenger, ausser ohne Training oder nach schlechtem Schlaf', () => {
+  const list = [run({ status: 'done', date: T, time: '10:00', intensity: 'hard' })]
+  const now = new Date(2026, 11, 1, 20).getTime()
+  const limits = personalLimits(list, cfg, T)
+  const f = (c: object, s = list) => learnFeel(s, cfg, { [T]: { tired: 3, tiredAt: '13:00', ...c } }, limits, now).factor
+  expect(f({})).toBeLessThan(1)
+  expect(f({ sleep: 3 })).toBe(1)
+  expect(f({}, [])).toBe(1)
+  // Ohne Uhrzeit gilt der Morgen: das Training danach zählt noch nicht
+  expect(f({ tiredAt: undefined })).toBe(1)
 })

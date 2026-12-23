@@ -3,8 +3,8 @@ import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
 import { ZoneRows } from '../components/Zones'
 import {
-  FINGER_ZONES, FIXED_DAYS, FRESH, FULL, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, periodLoad, personalLimits, setsByRegion, systemValue, tiredState,
-  type Limits, type RegionValues, type Tired,
+  FINGER_ZONES, FIXED_DAYS, FRESH, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, setsByRegion, systemValue, tiredState, withFeel,
+  type Feel, type Limits, type RegionValues, type Tired,
 } from '../lib/bodyLoad'
 import { CLIMB_TYPES, ENDURANCE_TYPES, GROUPS, groupColor, groupOf, typeInfo } from '../lib/categories'
 import { entriesOf, levelRows } from '../lib/climbStats'
@@ -109,7 +109,7 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
 
 /** Startseite am Laptop: Zustand heute, danach je Beanspruchung die wichtigsten Verläufe. */
 export function OverviewView() {
-  const { sessions, config, ensureRange, loadedAt } = useStore()
+  const { sessions, config, ensureRange, loadedAt, checks } = useStore()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 10 * 60_000)
@@ -123,7 +123,9 @@ export function OverviewView() {
   const { start } = useOverview()
   const done = useMemo(() => sessions.filter((s) => s.status === 'done' && s.date <= t), [sessions, t])
   const b = useMemo(() => buckets(span, t), [span, t])
-  const limits = useMemo(() => personalLimits(sessions, config, t), [sessions, config, t])
+  const trained = useMemo(() => personalLimits(sessions, config, t), [sessions, config, t])
+  const feel = useMemo(() => learnFeel(sessions, config, checks, trained, now), [sessions, config, checks, trained, now])
+  const limits = useMemo(() => withFeel(trained, feel), [trained, feel])
   const recent = useMemo(() => impulses(sessions, config, now, [], limits), [sessions, config, now, limits])
   const plan = useMemo(() => openPlanned(sessions, t).filter((s) => s.date <= addDays(t, 14)), [sessions, t])
   const withPlan = useMemo(() => impulses(sessions, config, now, plan, limits), [sessions, config, now, plan, limits])
@@ -141,7 +143,7 @@ export function OverviewView() {
       </div>
       <Weeks {...p} />
       <div className="ov-grid12">
-        <TiredCard {...p} tired={tired} cardio={cardioAt(recent, now)} limits={limits} />
+        <TiredCard {...p} tired={tired} cardio={cardioAt(recent, now)} limits={limits} feel={feel} />
         <MuscleCard {...p} tired={tired} />
         <NextDays {...p} plan={plan} withPlan={withPlan} />
       </div>
@@ -179,7 +181,7 @@ export function OverviewView() {
         <GoalsCard {...p} />
       </div>
       <p className="hint">
-        Ermüdung und Belastung pro Muskel sind ein Rechenmodell aus Dauer, Anstrengung und Sportart, keine Messung. Ohne neues Training bleibt nach 48 Stunden rund ein Viertel übrig. Wie viel du verträgst, passt sich deinem Training an: bei Muskeln und Kreislauf über Wochen, bei den Fingern wegen Sehnen und Ringbändern über Monate und nur in engen Grenzen. Schmerz, Schlaf und Gefühl gehen immer vor.
+        Ermüdung und Belastung pro Muskel sind ein Rechenmodell aus Dauer, Anstrengung und Sportart, keine Messung. Ohne neues Training bleibt nach 48 Stunden rund ein Viertel übrig. Wie viel du verträgst, passt sich deinem Training an: bei Muskeln und Kreislauf über Wochen, bei den Fingern wegen Sehnen und Ringbändern über Monate und nur in engen Grenzen. Deine Müdigkeit aus dem Tages-Check stellt die Schätzung nach und nach milder oder strenger, ausser bei den Fingern. Schmerz, Schlaf und Gefühl gehen immer vor.
       </p>
     </div>
   )
@@ -235,24 +237,30 @@ function Weeks({ done, t }: P) {
   )
 }
 
+/** Abweichung von 1 in Prozent mit Vorzeichen. */
+const signed = (x: number) => {
+  const d = Math.round((x - 1) * 100)
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} %`
+}
+
 /** Wie weit die persönliche Grenze vom Richtwert abweicht, und welche Gruppen noch den Richtwert nutzen. */
-function LimitLine({ limits, t }: { limits: Limits; t: string }) {
+function LimitLine({ limits, feel, t }: { limits: Limits; feel: Feel; t: string }) {
   const rows = [...SYSTEMS.map((s) => ({ label: s.short, l: limits[s.key] })), { label: 'Kreislauf', l: limits.cardio }]
   const own = rows.filter((r) => r.l.own > 0).map((r) => {
-    const d = Math.round((r.l.full / FULL - 1) * 100)
-    return `${r.label} ${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} %`
+    return `${r.label} ${signed(r.l.rel)}`
   })
   const fixed = rows.filter((r) => !r.l.own)
   const until = fixed.map((r) => r.l.since && addDays(r.l.since, FIXED_DAYS)).find((d) => d && d > t)
   return (
     <p className="ov-note">
       {own.length > 0 && <>Was du verträgst, nach deinem Training der letzten Wochen: {own.join(', ')} gegenüber dem Richtwert. </>}
-      {fixed.length > 0 && <>{fixed.map((r) => r.label).join(', ')}: fester Richtwert{until ? ` bis ${shortDate(until)}, dafür braucht es 12 Wochen Daten` : ', bis 12 Wochen Daten da sind'}.</>}
+      {fixed.length > 0 && <>{fixed.map((r) => r.label).join(', ')}: fester Richtwert{until ? ` bis ${shortDate(until)}, dafür braucht es 12 Wochen Daten` : ', bis 12 Wochen Daten da sind'}. </>}
+      {feel.checks > 0 ? `Nach deinem Gefühl (${feel.checks} Tages-Check${feel.checks > 1 ? 's' : ''}): ${signed(feel.factor)}, ohne Finger.` : 'Mit dem Tages-Check lernt die Schätzung dein Gefühl kennen.'}
     </p>
   )
 }
 
-function TiredCard({ sessions, config, t, now, tired, cardio, limits }: P & { tired: RegionValues; cardio: number; limits: Limits }) {
+function TiredCard({ sessions, config, t, now, tired, cardio, limits, feel }: P & { tired: RegionValues; cardio: number; limits: Limits; feel: Feel }) {
   const rows = [...SYSTEMS.map((s) => ({ key: s.key as string, label: s.label, v: systemValue(tired, s.key) })), { key: 'cardio', label: 'Herz-Kreislauf', v: cardio }]
   return (
     <Card title="Wie müde bin ich?" sub="Geschätzte Restermüdung und ab wann du wieder frisch bist" span={4}>
@@ -279,7 +287,7 @@ function TiredCard({ sessions, config, t, now, tired, cardio, limits }: P & { ti
           )
         })}
       </div>
-      <LimitLine limits={limits} t={t} />
+      <LimitLine limits={limits} feel={feel} t={t} />
       <VitalsLine sessions={sessions} config={config} t={t} />
     </Card>
   )
