@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
@@ -23,6 +23,8 @@ import { ExerciseDetail } from './views/ExerciseDetail'
 import { RoutineTimer } from './views/RoutineTimer'
 import { StrengthLog } from './views/StrengthLog'
 import { InjuryView } from './views/InjuryView'
+import { OverviewView } from './views/OverviewView'
+import { useWide } from './lib/landscape'
 import { MobilityLog } from './views/MobilityLog'
 import type { SessionType } from './lib/types'
 
@@ -33,7 +35,8 @@ const NAV = [
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
   { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'reha'] },
 ]
-const TOP = ['heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
+const OVERVIEW = { key: 'uebersicht', label: 'Übersicht', icon: '🧭', pages: ['uebersicht'] }
+const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -44,12 +47,25 @@ export default function App() {
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
 
+  const wide = useWide()
+  const nav = wide ? [OVERVIEW, ...NAV] : NAV
+
+  // Startseite: auf grossen Bildschirmen die Übersicht, sonst "Heute"
   useEffect(() => {
-    if (!page) go('heute')
-  }, [page])
+    if (!page) go(wide ? 'uebersicht' : 'heute')
+  }, [page, wide])
+  const first = useRef(true)
+  useEffect(() => {
+    // Lesezeichen und Verlauf zeigen meist auf #/heute: beim Öffnen am Laptop trotzdem mit der Übersicht beginnen
+    if (first.current && wide && page === 'heute') location.replace('#/uebersicht')
+    first.current = false
+  }, [wide, page])
 
   let view
   switch (page) {
+    case 'uebersicht':
+      view = <OverviewView />
+      break
     case 'auswertung':
       view = <StatsView />
       break
@@ -127,7 +143,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={page === 'uebersicht' ? 'app wide' : 'app'}>
       <header>
         {top ? <h1>Training</h1> : <button className="icon back" onClick={() => back()}>‹ Zurück</button>}
         <span className="status">
@@ -152,7 +168,7 @@ export default function App() {
       {error && <p className="error banner">{error}</p>}
       <main>{view}</main>
       <nav>
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <button key={n.key} className={n.pages.includes(page) ? 'on' : ''} onClick={() => go(n.key)}>
             <span>{n.icon}</span>
             {n.key === 'tracker' && live && <i className="live-dot" />}

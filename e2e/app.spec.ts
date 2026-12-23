@@ -346,3 +346,24 @@ test('Muskelkarte: Bereich antippen hebt ihn hervor und blendet die anderen ab',
   await chip.click()
   await expect(page.locator('.bodymap .dim')).toHaveCount(0)
 })
+
+test.describe('am Laptop', () => {
+  test.use({ viewport: { width: 1440, height: 850 } })
+  test('öffnet mit der Übersicht, auch über ein Lesezeichen auf Heute; Heute bleibt erreichbar', async ({ page }) => {
+    await setup(page)
+    await page.goto('/#/heute')
+    await expect(page.getByRole('heading', { name: 'Wie müde bin ich?' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/uebersicht/)
+    await page.getByRole('group', { name: 'Muskelkarte zeigt' }).getByRole('button', { name: 'Nur Kraft' }).click()
+    await expect(page.getByText('keine Übungen mit Muskelzuordnung')).toBeVisible()
+    await page.getByRole('navigation').getByRole('button', { name: 'Heute' }).click()
+    await expect(page.getByText("Wie geht's dir heute?")).toBeVisible()
+  })
+})
+
+test('am iPhone bleibt Heute die Startseite', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await expect(page).toHaveURL(/#\/heute/)
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Übersicht' })).toHaveCount(0)
+})
