@@ -334,3 +334,15 @@ test('unveränderte Dateien werden nicht erneut geladen', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   expect(gh.reads - before).toBe(0)
 })
+
+test('Muskelkarte: Bereich antippen hebt ihn hervor und blendet die anderen ab', async ({ page }) => {
+  await setup(page)
+  await page.goto('/#/uebungen/weighted-pullup')
+  const chip = page.getByRole('button', { name: 'Bizeps' })
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-region="biceps"]')).toHaveClass(/sel/)
+  await expect(page.locator('[data-region="lats"]')).toHaveClass(/dim/)
+  await chip.click()
+  await expect(page.locator('.bodymap .dim')).toHaveCount(0)
+})

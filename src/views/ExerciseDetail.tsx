@@ -1,10 +1,10 @@
 import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf } from '../lib/exercises'
 import { EX_INFO } from '../lib/exerciseInfo'
 import { AnimatedSketch } from '../components/SketchAnim'
-import { BodyMap, MODE_LABEL, REGION_LABEL, type Mode } from '../components/BodyMap'
+import { ExerciseMap } from '../components/BodyMap'
 import { go } from '../lib/router'
 
-/** Detail einer Übung: Animation, Körperkarte (wo es dehnen/arbeiten soll) und Hinweise. */
+/** Detail einer Übung: Animation, Muskelkarte (wo es dehnen/arbeiten soll) und Hinweise. */
 export function ExerciseDetail({ id }: { id: string }) {
   const e = exDef(id)
   if (!e)
@@ -23,7 +23,6 @@ export function ExerciseDetail({ id }: { id: string }) {
   const prev = list[i - 1]
   const next = list[i + 1]
   const dose = e.sec ? `${e.sec} s${e.perSide ? ' je Seite' : ''}` : e.sets ? `${e.sets} × ${e.reps}${e.perSide ? ' je Seite' : ''}` : e.perSide ? 'je Seite' : ''
-  const modes = (['stretch', 'strength', 'mobile'] as Mode[]).filter((m) => info?.t[m]?.length)
 
   return (
     <div className="page ex-detail">
@@ -41,19 +40,7 @@ export function ExerciseDetail({ id }: { id: string }) {
       {info && (
         <>
           <h3>Wo du es spüren solltest</h3>
-          <div className="ex-map">
-            <BodyMap targets={info.t} />
-            <div className="ex-legend">
-              {modes.map((m) => (
-                <div key={m} className={`ex-leg ${m}`}>
-                  <i />
-                  <span>
-                    <b>{MODE_LABEL[m][0].toUpperCase() + MODE_LABEL[m].slice(1)}:</b> {info.t[m]!.map((r) => REGION_LABEL[r]).join(', ')}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ExerciseMap targets={info.t} />
           <p className="ex-feel">{info.feel}</p>
 
           <h3>Ausführung</h3>

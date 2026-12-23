@@ -695,21 +695,38 @@ nav button { padding: 4px 8px; position: relative; }
 .anim-wrap .sketch { display: block; max-width: 100%; height: auto; }
 .anim-state { position: absolute; right: 10px; top: 8px; font-size: .8rem; color: var(--muted); }
 .small { font-size: .8rem; }
-.ex-map { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
-.bodymap { max-width: 100%; height: auto; }
-.bodymap .bm-body { stroke: #2f3542; stroke-linecap: round; }
-.bodymap .bm-head, .bodymap .bm-trunk { fill: #2f3542; }
-.bodymap .bm-m { fill: #3a4150; stroke: #4a5263; stroke-width: .4; }
-.bodymap .bm-m.on.stretch { fill: #facc15; stroke: #fde68a; }
-.bodymap .bm-m.on.strength { fill: #ef4444; stroke: #fca5a5; }
-.bodymap .bm-m.on.mobile { fill: #38bdf8; stroke: #bae6fd; }
-.bodymap .bm-cap { fill: var(--muted); font-size: 4.5px; }
-.ex-legend { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; min-width: 180px; flex: 1; }
-.ex-leg { display: flex; gap: 8px; align-items: flex-start; }
-.ex-leg i { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 3px; }
-.ex-leg.stretch i { background: #facc15; }
-.ex-leg.strength i { background: #ef4444; }
-.ex-leg.mobile i { background: #38bdf8; }
+.ex-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px 22px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 90% at 50% 0%, #232936 0%, var(--card) 62%); }
+.ex-map .bodymap { max-width: 420px; justify-self: center; }
+.bodymap { width: 100%; max-width: 100%; height: auto; -webkit-tap-highlight-color: transparent; }
+.bodymap .bm-rim, .bodymap .bm-skin { stroke-linejoin: round; stroke-linecap: round; }
+.bodymap .bm-rim { fill: #566079; stroke: #566079; stroke-width: 25; }
+.bodymap .bm-skin { fill: #1f242f; stroke: #1f242f; stroke-width: 19; }
+.bodymap .bm-gaps { fill: none; stroke: #1f242f; stroke-width: 22; }
+.bodymap .bm-rest { fill: #313847; }
+.bodymap .bm-m { transition: opacity .2s; }
+.bodymap .bm-m.tap { cursor: pointer; }
+.bodymap .bm-m.on { stroke: rgba(255,255,255,.55); stroke-width: 3; stroke-linejoin: round; }
+.bodymap .bm-m.on.stretch { stroke: #fef08a; }
+.bodymap .bm-m.on.strength { stroke: #fecdd3; }
+.bodymap .bm-m.on.mobile { stroke: #e0f2fe; }
+.bodymap .bm-m.on.sel { stroke: #fff; stroke-width: 7; }
+.bodymap .bm-m.dim { opacity: .25; }
+.bodymap .bm-glow { opacity: .5; pointer-events: none; transition: opacity .2s; }
+.bodymap .bm-glow.dim { opacity: 0; }
+.bodymap .bm-glow.stretch { fill: #facc15; }
+.bodymap .bm-glow.strength { fill: #ef4444; }
+.bodymap .bm-glow.mobile { fill: #38bdf8; }
+.bodymap .bm-cap { fill: var(--muted); font-size: 44px; letter-spacing: .04em; }
+.ex-legend { display: flex; flex-direction: column; gap: 12px; }
+.ex-leg b { display: block; font-size: .8rem; margin-bottom: 6px; }
+.ex-leg.stretch { --m: #facc15; }
+.ex-leg.strength { --m: #fb7185; }
+.ex-leg.mobile { --m: #7dd3fc; }
+.ex-leg b { color: var(--m); }
+.ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ex-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card2); font-size: .85rem; text-align: left; }
+.ex-chip i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--m); }
+.ex-chip.on { border-color: var(--m); background: color-mix(in srgb, var(--m) 18%, var(--card2)); }
 .ex-feel { background: var(--card); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 6px; margin: 10px 0; }
 .ex-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 .ex-list.ok li::marker { content: '✓  '; color: #4ade80; }
