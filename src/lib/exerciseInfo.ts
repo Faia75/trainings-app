@@ -310,7 +310,7 @@ export const EX_INFO: Record<string, ExInfo> = {
     errors: ['Hantel zur Brust statt zur Hüfte.', 'Rumpf rotiert mit.'],
   },
   'side-er': {
-    t: { strength: S('shoulder', 'upper-back') },
+    t: { strength: S('rotator-cuff', 'shoulder', 'upper-back') },
     feel: 'Hinten an der Schulter (Rotatorenmanschette).',
     steps: ['Seitenlage, Ellbogen 90° an der Seite, Handtuch unter dem Ellbogen.', 'Unterarm langsam nach oben drehen.', 'Langsam absenken.'],
     tips: ['Leichtes Gewicht, viele Wiederholungen.', 'Wichtige Prävention für Kletterschultern.'],

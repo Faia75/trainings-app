@@ -24,7 +24,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 
 | Ort | Inhalt |
 | --- | --- |
-| `src/App.tsx` | Navigation: Heute, Kalender, Aufzeichnen, Planung, Auswertung |
+| `src/App.tsx` | Navigation: Übersicht (nur ab 1200 px Breite, dort Startseite), Heute, Kalender, Aufzeichnen, Planung, Auswertung |
 | `src/views/` | Eine Datei pro Ansicht bzw. Trainer |
 | `src/components/` | Diagramme, Eingaben, Übungsskizzen |
 | `src/lib/store.tsx` | Laden, Speichern, Abgleich |
@@ -61,5 +61,6 @@ Die Typen stehen in `src/lib/types.ts`.
 | Trainingsstand (Fitness 42 Tage, Ermüdung 7 Tage) und Last pro Woche mit Plan | `form.ts` |
 | Pace/Watt bei gleichem Puls und Bestwerte | `perf.ts` |
 | Fortschritt der Ziele und Projekte | `goals.ts` |
+| Belastung und Restermüdung pro Muskel, Zeit unter Last der Finger (Übersicht am Laptop) | `bodyLoad.ts` |
 
 Die Vorschläge sind einfache, feste Regeln und kein Ersatz für eine medizinische Abklärung.
