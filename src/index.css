@@ -1200,3 +1200,33 @@ label.check input { width: 20px; height: 20px; flex: none; }
 .recovery h4 { margin: 14px 0 4px; font-size: .95rem; }
 .recovery h4 .muted { font-weight: 400; }
 .link-more { background: none; border: 0; padding: 0; min-height: 40px; font-size: .85rem; color: var(--accent); text-align: left; }
+
+/* Querformat rechte Spalte: Übungskarte kompakt */
+.ftl-card { gap: 10px !important; }
+.ftl-card-head { display: flex; flex-direction: column; gap: 2px; }
+.ftl-card-head b { font-size: 1.5rem; line-height: 1.15; }
+.ftl-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.ftl-chips > div { background: rgba(0,0,0,.22); border-radius: 12px; padding: 6px 10px; display: flex; flex-direction: column; }
+.ftl-chips span { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .75; font-weight: 700; }
+.ftl-chips b { font-size: 1.6rem !important; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ftl-chips small { font-size: .6em; opacity: .75; font-weight: 700; }
+.ftl-dots { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.ftl-dots-mode { font-size: .78rem; opacity: .75; }
+.ftl-dots-row { display: flex; align-items: center; gap: 8px; opacity: .6; }
+.ftl-dots-row.cur { opacity: 1; }
+.ftl-dots-row > span { width: 24px; font-size: .8rem; font-weight: 800; }
+.ftl-dots-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.ftl-dots-row i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-sizing: border-box; }
+.ftl-dots-row i.left { border-color: #93c5fd; } .ftl-dots-row i.right { border-color: #f9a8d4; } .ftl-dots-row i.both { border-color: #fff; }
+.ftl-dots-row i.done.left { background: #3b82f6; border-color: #3b82f6; } .ftl-dots-row i.done.right { background: #ec4899; border-color: #ec4899; } .ftl-dots-row i.done.both { background: #fff; }
+.ftl-dots-row i.now { outline: 3px solid #fff; outline-offset: 2px; }
+.ftl-goal { display: flex; align-items: center; gap: 12px; width: 100%; }
+.ftl-goal .ftl-target { margin: 0 !important; white-space: nowrap; }
+.ftl-ref { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 4px 10px; line-height: 1.15; }
+.ftl-ref > b { font-size: 1.5rem !important; }
+.ftl-ref > span { display: flex; flex-direction: column; font-size: .9rem; font-weight: 700; }
+.ftl-ref small { font-weight: 500; opacity: .85; font-size: .8rem; }
+.ftl-ref.cf { background: #0f766e; }
+.ftl-ref.mvc { background: #7c3aed; }
+.ftl-test { font-weight: 800; background: rgba(0,0,0,.25); border-radius: 10px; padding: 6px 10px; }
+.ftl-notes { margin: 0; font-size: .95rem; opacity: .9; line-height: 1.3; }
