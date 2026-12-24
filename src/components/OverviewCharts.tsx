@@ -119,7 +119,7 @@ export function Stacks({ rows, parts, unit, height = 190, fmt = (v) => `${num(v)
                   return <rect key={k} x={cx - bar / 2} width={bar} y={y0 - h} height={h} rx={Math.min(2, h / 2)} fill={parts[k].color} />
                 })}
                 {(rows.length - 1 - i) % every === 0 && (
-                  <text x={cx} y={height - 5} textAnchor="middle">
+                  <text x={Math.min(cx, W - 16)} y={height - 5} textAnchor="middle">
                     {r.label}
                   </text>
                 )}
@@ -144,7 +144,7 @@ export function Stacks({ rows, parts, unit, height = 190, fmt = (v) => `${num(v)
 export interface Line extends Part {
   values: (number | null)[]
   area?: boolean
-  dots?: boolean
+  dots?: boolean | 'line' // 'line': Punkte und Linie, für Reihen mit Lücken
 }
 /** Linien über der Zeit. Ab Index now gestrichelt (Vorschau), limit ist eine beschriftete Grenze. */
 export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max: top, min: low = 0, unit = '', marks, axis = num, name }: {
@@ -209,9 +209,9 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
           {lines.map((l) => (
             <g key={l.key} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round">
               {l.area && <path d={`${path(l.values, 0, n - 1)}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}z`} fill={l.color} opacity={0.14} stroke="none" />}
-              {!l.dots && <path d={path(l.values, 0, cut)} />}
+              {l.dots !== true && <path d={path(l.values, 0, cut)} />}
               {!l.dots && cut < n - 1 && <path d={path(l.values, cut, n - 1)} strokeDasharray="5 4" />}
-              {l.dots && l.values.map((v, i) => v !== null && <circle key={i} cx={x(i)} cy={y(v)} r={4} fill={l.color} stroke="var(--card)" strokeWidth={1.5} />)}
+              {l.dots && l.values.map((v, i) => v !== null && <circle key={i} cx={x(i)} cy={y(v)} r={l.dots === true ? 4 : 3} fill={l.color} stroke="var(--card)" strokeWidth={1.5} />)}
             </g>
           ))}
           {limit && (

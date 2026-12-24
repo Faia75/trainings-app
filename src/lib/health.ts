@@ -9,6 +9,8 @@ export interface HealthDay {
 
 /** So viele Tage zurück zählen für den eigenen Schnitt. */
 export const HEALTH_DAYS = 28
+/** So viele Tage lädt die App für den Verlauf. */
+export const HEALTH_LOAD = 90
 const MIN_DAYS = 7
 
 /** "health/2027-01-04.json" -> Datum */
@@ -27,6 +29,12 @@ export const cleanHealth = (d?: HealthDay): HealthDay => {
   }
   return out
 }
+
+/** Werte der Uhr und von Hand Eingetragenes zusammen, von Hand hat Vorrang. */
+export const mergeHealth = (health: Record<string, HealthDay>, checks: Record<string, HealthDay>): Record<string, HealthDay> =>
+  Object.fromEntries([...new Set([...Object.keys(health), ...Object.keys(checks)])].map((d) => [d, { ...cleanHealth(health[d]), ...cleanHealth(checks[d]) }]))
+
+export const mean = (l: { value: number }[]) => (l.length ? l.reduce((a, p) => a + p.value, 0) / l.length : undefined)
 
 /** Schlafdauer als Stufe des Tages-Checks: 1 gut, 2 mittel, 3 schlecht (Startwerte 7 h und 6 h). */
 export const sleepGrade = (min: number): 1 | 2 | 3 => (min >= 420 ? 1 : min >= 360 ? 2 : 3)
@@ -58,3 +66,10 @@ export function healthNotes(day: string, all: Record<string, HealthDay>): Health
   }
   return out
 }
+
+/** Stufen aus sleepGrade mit Farbe, gut zuerst. */
+export const SLEEP_GRADES = [
+  { key: 'g1', label: 'gut (ab 7 h)', color: '#22c55e' },
+  { key: 'g2', label: 'mittel (ab 6 h)', color: '#fbbf24' },
+  { key: 'g3', label: 'zu kurz', color: '#ef4444' },
+]

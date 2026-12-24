@@ -262,6 +262,9 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await expect(page.getByRole('button', { name: 'schlecht' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Ruhepuls 52 (dein Schnitt 45)')).toBeVisible()
   await expect(page.getByText('weicht deutlich ab')).toBeVisible()
+  await page.getByRole('button', { name: /Verlauf von Schlaf/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ruhepuls Ø 46 bpm' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schlaf Ø 7 h 18' })).toBeVisible()
 })
 
 test('Knie: Nachfrage nach langem Langlauf, Auswertung zeigt ab wann es reagiert', async ({ page }) => {
@@ -303,6 +306,12 @@ test('Verletzung anlegen, Übung abhaken, Frage beantworten, als verheilt markie
   await reha.getByRole('button', { name: /Schulter rechts/ }).click()
   await expect(page.locator('.rehab-n')).toHaveText('1/4')
   await expect(page.locator('.answers')).toContainText('Ja')
+  await page.getByRole('navigation').getByRole('button', { name: 'Auswertung' }).click()
+  await page.getByRole('button', { name: 'Gesundheit' }).click()
+  await page.getByRole('button', { name: 'Physio & Reha' }).click()
+  await expect(page.getByRole('heading', { name: 'Gemacht an 1 von 30 Tagen' })).toBeVisible()
+  await expect(page.locator('.answers')).toContainText('Ja')
+  await page.getByRole('button', { name: 'Übungen und Fragen bearbeiten' }).click()
   await page.getByRole('button', { name: 'Verheilt' }).click()
   await page.goto('/#/heute')
   await expect(page.getByRole('heading', { name: 'Heute geplant' })).toBeVisible()
@@ -372,9 +381,12 @@ test('Routinen-Timer zeigt das Bild, Antippen startet die Animation, die nächst
 test.describe('am Laptop', () => {
   test.use({ viewport: { width: 1440, height: 850 } })
   test('öffnet mit der Übersicht, auch über ein Lesezeichen auf Heute; Heute bleibt erreichbar', async ({ page }) => {
-    await setup(page)
+    const gh = await setup(page)
+    gh.set(`health/${DAY}.json`, { sleepMin: 440, restHr: 45, hrv: 60 })
     await page.goto('/#/heute')
     await expect(page.getByRole('heading', { name: 'Wie müde bin ich?' })).toBeVisible()
+    await expect(page.getByText('Letzte Nacht: 7 h 20 Schlaf · Ruhepuls 45 · HRV 60 ms')).toBeVisible()
+    await expect(page.getByRole('img', { name: /Ruhepuls der letzten 84 Tage/ })).toBeVisible()
     await expect(page).toHaveURL(/#\/uebersicht/)
     await page.getByRole('group', { name: 'Muskelkarte zeigt' }).getByRole('button', { name: 'Nur Kraft' }).click()
     await expect(page.getByText('keine Übungen mit Muskelzuordnung')).toBeVisible()

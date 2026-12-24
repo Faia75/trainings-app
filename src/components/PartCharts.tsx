@@ -9,9 +9,9 @@ import { DateLines, StackedBars } from './Charts'
 const COLOR: Record<keyof Reaction, string> = { during: '#f59e0b', h1: '#f472b6', next: '#60a5fa' }
 
 /** Schmerz über die Zeit und welche Dauer pro Sportart die Stelle verträgt. */
-export function PartCharts({ part }: { part: BodyPart }) {
+export function PartCharts({ part, days = 84 }: { part: BodyPart; days?: number }) {
   const { sessions, checks, config } = useStore()
-  const from = addDays(today(), -84)
+  const from = addDays(today(), 1 - days)
   const done = sessions.filter((s) => s.status === 'done' && s.date >= from && s.pain)
   const daily = Object.entries(checks)
     .flatMap(([date, c]) => (date >= from && c[part] !== undefined ? [{ date, value: c[part]! }] : []))

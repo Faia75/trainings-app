@@ -33,10 +33,10 @@ const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'reha'] },
+  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'gesundheit', 'mobilitaet', 'reha'] },
 ]
 const OVERVIEW = { key: 'uebersicht', label: 'Übersicht', icon: '🧭', pages: ['uebersicht'] }
-const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
+const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'gesundheit', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -90,7 +90,8 @@ export default function App() {
     case 'crimpblock':
       view = <HangboardView key="crimp" tool="crimp" edit={a} />
       break
-    case 'mobilitaet':
+    case 'gesundheit':
+    case 'mobilitaet': // frühere Adresse
       view = <HealthView tab={a} />
       break
     case 'reha':

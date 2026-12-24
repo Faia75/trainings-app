@@ -1195,6 +1195,13 @@ label.check input { width: 20px; height: 20px; flex: none; }
 .ov.two .ov-sets > div { grid-template-columns: 170px 1fr 30px; }
 .ov.two .ov-note.link { min-height: 44px; }
 .ov-chart > svg { touch-action: pan-y; }
+
+/* ---------- Schlaf und Erholung ---------- */
+.recovery h4 { margin: 14px 0 4px; font-size: .95rem; }
+.recovery h4 .muted { font-weight: 400; }
+.recovery .rehab-ex { margin-top: 14px; }
+.link-more { background: none; border: 0; padding: 0; min-height: 40px; font-size: .85rem; color: var(--accent); text-align: left; }
+
 /* Querformat rechte Spalte: Übungskarte kompakt */
 .ftl-card { gap: 10px !important; }
 .ftl-card-head { display: flex; flex-direction: column; gap: 2px; }

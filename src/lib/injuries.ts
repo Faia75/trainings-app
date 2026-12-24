@@ -189,11 +189,20 @@ export function addToSession(s: Session, more: Session): Session {
   return onlyRolling(next) ? { ...next, habit: true } : next
 }
 
-/** An wie vielen der letzten sieben Tage die Übung gemacht wurde, egal in welcher Einheit. */
-export function doneDays(e: RehabExercise, sessions: Session[], day: string): number {
-  const from = addDays(day, -6)
+/** Gehört diese Reha- oder Physio-Einheit zur Verletzung? Ältere Einheiten ohne Angabe gelten fürs Knie. */
+export const belongsTo = (i: Injury, s: Session) => (s.type === 'rehab' || s.type === 'physio') && (s.injuryId ? s.injuryId === i.id : (s.part ?? 'knee') === i.part)
+
+/** An wie vielen der letzten n Tage die Übung gemacht wurde, egal in welcher Einheit. */
+export function doneDays(e: RehabExercise, sessions: Session[], day: string, n = 7): number {
+  const from = addDays(day, 1 - n)
   const hit = sessions.filter((s) => s.status === 'done' && s.date >= from && s.date <= day && s.exercises?.some((x) => x.done !== false && exKey(x) === keyOf(e)))
   return new Set(hit.map((s) => s.date)).size
+}
+/** An wie vielen der letzten n Tage die Übung vorgesehen war, seit es die Verletzung gibt. */
+export function plannedDays(e: RehabExercise, since: string, day: string, n: number): number {
+  let c = 0
+  for (let d = [addDays(day, 1 - n), since].sort()[1]; d <= day; d = addDays(d, 1)) if (e.days.includes(weekday(d))) c++
+  return c
 }
 /** Einheiten mit Übungen dieser Verletzung, für den Verlauf. */
 export function ownSessions(i: Injury, sessions: Session[]): Session[] {

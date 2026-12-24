@@ -7,7 +7,7 @@ import { sessionColor, typeInfo } from '../lib/categories'
 import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
-import { cleanHealth, healthNotes, sleepGrade, type HealthDay } from '../lib/health'
+import { healthNotes, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
 import { loadsPart, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
@@ -31,10 +31,7 @@ export function TodayView() {
 
   const [stored, setCheck] = useDraftCheck(t, checks[t], saveCheck)
   // Werte der Uhr, von Hand Eingetragenes hat Vorrang
-  const vitals = useMemo(() => {
-    const days = new Set([...Object.keys(health), ...Object.keys(checks), t])
-    return Object.fromEntries([...days].map((d) => [d, { ...cleanHealth(health[d]), ...cleanHealth(d === t ? stored : checks[d]) }]))
-  }, [health, checks, stored, t])
+  const vitals = useMemo(() => mergeHealth(health, { ...checks, [t]: stored }), [health, checks, stored, t])
   const slept = vitals[t].sleepMin
   const check: DayCheck = stored.sleep === undefined && slept ? { ...stored, sleep: sleepGrade(slept) } : stored
   const [undo, setUndo] = useState<{ before: Session; after: Session } | null>(null)
@@ -225,6 +222,9 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
       <b>Wie geht's dir heute?</b>
       <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
       {body}
+      <button className="link-more" onClick={() => go('gesundheit/schlaf')}>
+        Verlauf von Schlaf, Ruhepuls und HRV ›
+      </button>
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired, tiredAt: day === today() ? clockOf(Date.now()) : undefined })} />
       <PainScale label="Finger" value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
       {!!check.finger && (
