@@ -8,7 +8,7 @@ import { checkFile, type DayCheck } from './readiness'
 import { anyLive } from './live'
 import { addDays, monthKey, monthsBetween, today } from './dates'
 import { applyColors, applyGroupColors, normalize } from './categories'
-import { HEALTH_DAYS, healthFile, type HealthDay } from './health'
+import { HEALTH_LOAD, healthFile, type HealthDay } from './health'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
 // Ablage im Daten-Repo:
@@ -268,16 +268,24 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     try {
       const v = await versions()
       if (!v) return
-      const from = addDays(today(), -HEALTH_DAYS)
+      const from = addDays(today(), -HEALTH_LOAD)
       const old = healthRef.current
       const next: typeof old = {}
+      const load: { path: string; date: string; sha: string }[] = []
       for (const [path, sha] of v) {
         const date = healthFile(path)
         if (!date || date < from) continue
-        const r = old[date]?.sha === sha ? undefined : await backend.read<HealthDay>(path)
-        next[date] = r ? { sha, data: r.data } : old[date]
-        if (!next[date]) delete next[date]
+        if (old[date]) next[date] = old[date]
+        if (old[date]?.sha !== sha) load.push({ path, date, sha })
       }
+      // Beim ersten Mal sind das viele kleine Dateien: höchstens acht gleichzeitig holen
+      for (let i = 0; i < load.length; i += 8)
+        await Promise.all(
+          load.slice(i, i + 8).map(async ({ path, date, sha }) => {
+            const r = await backend.read<HealthDay>(path)
+            if (r) next[date] = { sha, data: r.data }
+          }),
+        )
       healthRef.current = next
       setHealth(next)
       void kvSet(HEALTH_KEY, next).catch(() => {})

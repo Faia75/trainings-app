@@ -1195,3 +1195,8 @@ label.check input { width: 20px; height: 20px; flex: none; }
 .ov.two .ov-sets > div { grid-template-columns: 170px 1fr 30px; }
 .ov.two .ov-note.link { min-height: 44px; }
 .ov-chart > svg { touch-action: pan-y; }
+
+/* ---------- Schlaf und Erholung ---------- */
+.recovery h4 { margin: 14px 0 4px; font-size: .95rem; }
+.recovery h4 .muted { font-weight: 400; }
+.link-more { background: none; border: 0; padding: 0; min-height: 40px; font-size: .85rem; color: var(--accent); text-align: left; }

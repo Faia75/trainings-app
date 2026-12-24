@@ -3,7 +3,7 @@ import { applyExStep, exerciseHistory, exerciseSteps, type ExStep } from '../src
 import { levelRows, styleRows, trend, type Entry } from '../src/lib/climbStats'
 import { forecastDays, formLabel, type FormDay } from '../src/lib/form'
 import { habitRows, isHabit } from '../src/lib/habits'
-import { healthNotes, sleepGrade } from '../src/lib/health'
+import { healthNotes, mean, mergeHealth, sleepGrade } from '../src/lib/health'
 import { stepsMin, stepText } from '../src/lib/steps'
 import { normalize } from '../src/lib/categories'
 import type { Pain, Problem, Session } from '../src/lib/types'
@@ -95,4 +95,10 @@ test('Ablauf: Text und Dauer', () => {
 test('Skifahren auf der Piste ist keine Skitour', () => {
   expect(normalize(run({ type: 'skitour', endurance: { sportType: 'AlpineSki' } })).type).toBe('piste')
   expect(normalize(run({ type: 'skitour', endurance: { sportType: 'BackcountrySki' } })).type).toBe('skitour')
+})
+test('Uhr und Handeintrag zusammen: von Hand hat Vorrang, leere Tage zählen nicht zum Schnitt', () => {
+  const m = mergeHealth({ '2026-03-01': { sleepMin: 400, restHr: 45 }, '2026-03-02': { restHr: 47 } }, { '2026-03-01': { sleepMin: 450 }, '2026-03-03': {} })
+  expect(m).toEqual({ '2026-03-01': { sleepMin: 450, restHr: 45 }, '2026-03-02': { restHr: 47 }, '2026-03-03': {} })
+  expect(mean([])).toBeUndefined()
+  expect(mean([{ value: 45 }, { value: 47 }])).toBe(46)
 })

@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { anyLive, onLiveChange } from './lib/live'
+import { Recovery } from './components/Recovery'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
 import { TodayView } from './views/TodayView'
@@ -33,7 +34,7 @@ const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'reha'] },
+  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'schlaf', 'reha'] },
 ]
 const OVERVIEW = { key: 'uebersicht', label: 'Übersicht', icon: '🧭', pages: ['uebersicht'] }
 const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
@@ -92,6 +93,13 @@ export default function App() {
       break
     case 'mobilitaet':
       view = <HealthView tab={a} />
+      break
+    case 'schlaf':
+      view = (
+        <div className="page">
+          <Recovery />
+        </div>
+      )
       break
     case 'reha':
       view = <InjuryView key={`${a}/${parts[2] ?? ''}`} id={a} edit={parts[2] === 'bearbeiten'} />

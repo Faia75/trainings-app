@@ -262,6 +262,9 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await expect(page.getByRole('button', { name: 'schlecht' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Ruhepuls 52 (dein Schnitt 45)')).toBeVisible()
   await expect(page.getByText('weicht deutlich ab')).toBeVisible()
+  await page.getByRole('button', { name: /Verlauf von Schlaf/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ruhepuls Ø 46 bpm' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schlaf Ø 7 h 18' })).toBeVisible()
 })
 
 test('Knie: Nachfrage nach langem Langlauf, Auswertung zeigt ab wann es reagiert', async ({ page }) => {

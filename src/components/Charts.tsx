@@ -73,7 +73,7 @@ export function StackedBars({
                 return <rect key={s.key} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - 1)} rx={2} fill={s.color} />
               })}
               {labelled(i, rows.length, sel) && (
-                <text x={x + bw * 0.35} y={H - pad.b + 12} className={`axis ${i === sel ? 'on' : ''}`} textAnchor="middle">
+                <text x={Math.min(x + bw * 0.35, W - 15)} y={H - pad.b + 12} className={`axis ${i === sel ? 'on' : ''}`} textAnchor="middle">
                   {r.label}
                 </text>
               )}
@@ -174,7 +174,7 @@ export function BarChart({
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
               {b.value ? <rect x={x} y={top} width={Math.max(2, bw * 0.7)} height={H - pad.b - top} rx={2} fill={b.color} /> : null}
               {labelled(i, bars.length, i0) && (
-                <text x={x + bw * 0.35} y={H - pad.b + 12} className={`axis ${i === i0 ? 'on' : ''}`} textAnchor="middle">
+                <text x={Math.min(x + bw * 0.35, W - 15)} y={H - pad.b + 12} className={`axis ${i === i0 ? 'on' : ''}`} textAnchor="middle">
                   {b.x}
                 </text>
               )}
