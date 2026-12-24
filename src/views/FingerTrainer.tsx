@@ -3,7 +3,7 @@ import { beep, bluetoothAvailable, useProgressor, useWakeLock, type Sample } fro
 import { back, go } from '../lib/router'
 import { readTimer, resumeState, writeTimer } from '../lib/live'
 import { WorkoutProgress } from '../components/WorkoutProgress'
-import { applyTests, evaluateTests, refKey, refLabel, resolveBlocks } from '../lib/fingerProfile'
+import { applyTests, evaluateTests, refKey, refLabel, refVals, refValue, resolveBlocks } from '../lib/fingerProfile'
 import { GripSketch } from '../components/GripSketch'
 import { cleanCurve } from '../lib/forceCurve'
 import { holdOf, loadedSec, repHit } from '../lib/hold'
@@ -15,7 +15,7 @@ import { useLandscape } from '../lib/landscape'
 import { clockOf, fmtDuration, toISO } from '../lib/dates'
 import { PainInput, painOrNone } from '../components/PainInput'
 import { Rating, ratingOf } from '../components/Rating'
-import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
+import type { FingerBlock, FingerProfile, FingerResult, Pain, Session } from '../lib/types'
 
 // Geführtes Fingerkraft-Training mit Live-Kraftmessung (oder nur Timer ohne Gerät).
 
@@ -530,7 +530,10 @@ export function FingerTrainer({ id }: { id?: string }) {
                 <small>{peakPct ? `${Math.round(peakPct)} % vom Ziel` : 'kg'}</small>
               </div>
               <div>
-                <span>Ziel{adjLabel}</span>
+                <span>
+                  Ziel{block?.pct && block.pctOf ? ` · ${block.pct} % ${refLabel(block.pctOf)}` : ''}
+                  {adjLabel}
+                </span>
                 <b className="tgt">{target ?? '–'}</b>
                 {adjCtl ?? <small>kg</small>}
               </div>
@@ -544,25 +547,20 @@ export function FingerTrainer({ id }: { id?: string }) {
           {pre && <WarmupCard routine={session?.finger?.warmup ?? WARMUP_ROUTINE} back={route || 'train'} />}
           {pre && !bluetoothAvailable() && <p className="ftl-note">Bluetooth geht in Safari nicht. Für Live-Messung die App in Bluefy öffnen. Der Timer läuft trotzdem.</p>}
           {block && cw && (
-            <div className="hang-info ftl-info">
-              <span className="hang-tag">{isWork ? 'Jetzt' : 'Als Nächstes'}</span>
-              <b>{block.name}</b>
-              <span>
-                Satz {cw.set + 1}/{block.sets} · Wdh. {cw.rep + 1}/{block.reps} · {block.hangSec} s
-              </span>
-              {target ? (
-                <span className="hang-kg ftl-target">
-                  Ziel {target} kg{block.pct ? ` · ${block.pct} %` : ''}
-                  {adjLabel && <small>{adjLabel}</small>}
-                </span>
-              ) : null}
-              <span className="ft-detail">{blockSummary(block)}</span>
-              {block.notes && <span className="ft-detail">{block.notes}</span>}
-              <GripSketch device={block.device} hold={block.hold} grip={block.grip} height={150} />
-            </div>
+            <BlockCard
+              b={block}
+              bi={cw.block}
+              steps={steps}
+              stepIdx={stepIdx}
+              cur={cw}
+              isWork={isWork}
+              target={target}
+              adjLabel={adjLabel}
+              profile={config.finger}
+            />
           )}
           {block && cw && (
-            <SetTable title={`Max pro Satz · ${block.name}`} b={block} bi={cw.block} curSet={isWork ? cw.set : -1} setMax={setMax} target={(h) => loadFor(block, h)} compact />
+            <SetTable title="Max pro Satz" b={block} bi={cw.block} curSet={isWork ? cw.set : -1} setMax={setMax} target={(h) => loadFor(block, h)} compact />
           )}
         </div>
         {(dev.error || err) && <p className="ftl-err">{dev.error || err}</p>}
@@ -842,6 +840,121 @@ export function FingerTrainer({ id }: { id?: string }) {
 }
 
 /** Maximaler Zug je Satz (und Hand), eingefärbt im Vergleich zum Ziel. */
+const HAND_MODE: Record<string, string> = { alternate: 'einarmig abwechselnd', left: 'nur links', right: 'nur rechts', each: 'L + R je Wiederholung', eachSet: 'Satz links, dann rechts', both: 'beidhändig' }
+
+/** Prozentangabe klar machen: wie viel Prozent wovon (CF oder Max-Kraft) und welcher Wert dahinter steckt. */
+function RefLine({ b, hand, profile }: { b: FingerBlock; hand: string; profile?: FingerProfile }) {
+  if (!b.pct || !b.pctOf) return null
+  const v = refVals(profile, refKey(b))
+  const l = refValue(v, b.pctOf, 'left')
+  const r = refValue(v, b.pctOf, 'right')
+  const ref = b.balanced && l && r ? Math.min(l, r) : hand === 'left' ? l : hand === 'right' ? r : l ?? r
+  return (
+    <div className={`ftl-ref ${b.pctOf}`}>
+      <b>{b.pct} %</b>
+      <span>
+        {b.pctOf === 'cf' ? 'der Critical Force (CF)' : 'der Maximalkraft (MVC)'}
+        {ref ? (
+          <small>
+            {refLabel(b.pctOf)} {b.balanced ? 'schwächere Hand' : hand === 'left' ? 'links' : hand === 'right' ? 'rechts' : ''} {ref} kg
+          </small>
+        ) : null}
+      </span>
+    </div>
+  )
+}
+
+/** Rechte Spalte im Querformat: Übung kompakt, Sätze und Wiederholungen als Punkte, Ziel mit Bezug, Griff nur als Skizze. */
+function BlockCard({
+  b,
+  bi,
+  steps,
+  stepIdx,
+  cur,
+  isWork,
+  target,
+  adjLabel,
+  profile,
+}: {
+  b: FingerBlock
+  bi: number
+  steps: Step[]
+  stepIdx: number
+  cur: Extract<Step, { kind: 'work' }>
+  isWork: boolean
+  target?: number
+  adjLabel: string
+  profile?: FingerProfile
+}) {
+  const curIdx = steps.indexOf(cur)
+  const work = steps.map((st, i) => ({ st, i })).filter((x): x is { st: Extract<Step, { kind: 'work' }>; i: number } => x.st.kind === 'work' && x.st.block === bi)
+  const sets = Array.from({ length: b.sets }, (_, set) => work.filter((x) => x.st.set === set))
+  return (
+    <div className="hang-info ftl-info ftl-card">
+      <div className="ftl-card-head">
+        <span className="hang-tag">{isWork ? 'Jetzt' : 'Als Nächstes'}</span>
+        <b>{b.name}</b>
+      </div>
+      <div className="ftl-chips">
+        <div>
+          <span>Satz</span>
+          <b>
+            {cur.set + 1}
+            <small>/{b.sets}</small>
+          </b>
+        </div>
+        <div>
+          <span>Wdh.</span>
+          <b>
+            {cur.rep + 1}
+            <small>/{b.reps}</small>
+          </b>
+        </div>
+        <div>
+          <span>Zug / Pause</span>
+          <b>
+            {b.hangSec}
+            <small> s</small> / {b.restSec}
+            <small> s</small>
+          </b>
+        </div>
+        {b.sets > 1 && (
+          <div>
+            <span>Satzpause</span>
+            <b>{fmtSecShort(b.setRestSec || b.restSec)}</b>
+          </div>
+        )}
+      </div>
+      <div className="ftl-dots" aria-label="Sätze und Wiederholungen">
+        <div className="ftl-dots-mode">{HAND_MODE[b.hand] ?? ''}</div>
+        {sets.map((reps, set) => (
+          <div key={set} className={`ftl-dots-row ${set === cur.set ? 'cur' : ''}`}>
+            <span>S{set + 1}</span>
+            <div>
+              {reps.map(({ st, i }) => (
+                <i key={i} className={`${st.hand} ${i < stepIdx || (i === stepIdx && !isWork) ? 'done' : ''} ${i === curIdx ? 'now' : ''}`} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {b.test ? (
+        <div className="ftl-test">{b.test === 'cf' ? 'CF-Test: jede Wiederholung voll ziehen' : 'Max-Test: voll ziehen, bester Wert zählt'}</div>
+      ) : target ? (
+        <div className="ftl-goal">
+          <span className="hang-kg ftl-target">
+            {target} kg{adjLabel && <small>{adjLabel}</small>}
+          </span>
+          <RefLine b={b} hand={cur.hand} profile={profile} />
+        </div>
+      ) : null}
+      {b.notes && <p className="ftl-notes">{b.notes}</p>}
+      <GripSketch device={b.device} hold={b.hold} grip={b.grip} height={120} />
+    </div>
+  )
+}
+const fmtSecShort = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`)
+
 function SetTable({
   title,
   b,
