@@ -1,15 +1,22 @@
 import { useState } from 'react'
 import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
-import { HEALTH_LOAD, mean, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
+import { HEALTH_LOAD, SLEEP_GRADES, mean, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
 import { useStore } from '../lib/store'
 import { DateLines, StackedBars } from './Charts'
 
 const RANGES = [7, 30, HEALTH_LOAD]
-const SLEEP = [
-  { key: 'g1', label: 'gut (ab 7 h)', color: '#22c55e' },
-  { key: 'g2', label: 'mittel (ab 6 h)', color: '#fbbf24' },
-  { key: 'g3', label: 'zu kurz', color: '#ef4444' },
-]
+
+export function DayRange({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="seg" role="group" aria-label="Zeitraum">
+      {RANGES.map((r) => (
+        <button key={r} className={value === r ? 'on' : ''} aria-pressed={value === r} onClick={() => onChange(r)}>
+          {r} Tage
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /** Verlauf von Schlaf, Ruhepuls und HRV, von der Uhr oder von Hand eingetragen. */
 export function Recovery() {
@@ -34,16 +41,10 @@ export function Recovery() {
   return (
     <section className="recovery">
       <h3>Schlaf und Erholung</h3>
-      <div className="seg">
-        {RANGES.map((r) => (
-          <button key={r} className={n === r ? 'on' : ''} aria-pressed={n === r} onClick={() => setN(r)}>
-            {r} Tage
-          </button>
-        ))}
-      </div>
+      <DayRange value={n} onChange={setN} />
       <h4>Schlaf {sleep.length > 0 && <span className="muted">Ø {fmtDuration(Math.round(mean(sleep)!))}</span>}</h4>
       {sleep.length ? (
-        <StackedBars rows={days.map((d) => ({ label: shortDate(d), values: all[d]?.sleepMin ? { [`g${sleepGrade(all[d].sleepMin!)}`]: all[d].sleepMin! } : ({} as Record<string, number>) }))} series={SLEEP} />
+        <StackedBars rows={days.map((d) => ({ label: shortDate(d), values: all[d]?.sleepMin ? { [`g${sleepGrade(all[d].sleepMin!)}`]: all[d].sleepMin! } : ({} as Record<string, number>) }))} series={SLEEP_GRADES} />
       ) : (
         <p className="muted">Noch keine Werte in diesem Zeitraum.</p>
       )}

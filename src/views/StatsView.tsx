@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FormSection, WeekLoadSection } from '../components/FormCharts'
 import { StackedBars } from '../components/Charts'
-import { Recovery } from '../components/Recovery'
 import { LoadCard } from '../components/LoadCard'
 import { SectionNav } from '../components/SectionNav'
 import { GROUPS, groupColor, groupLabel, groupOf } from '../lib/categories'
@@ -40,7 +39,7 @@ export function StatsView() {
   const recent = sessions.filter((s) => s.status === 'done' && !isHabit(s) && s.date >= rr.from && s.date <= rr.to)
   return (
     <div className="page">
-      <SectionNav section="all" tab="" />
+      <SectionNav section="all" tab="auswertung" />
       <PeriodSwitch value={period} onChange={setPeriod} />
       <div className="cols">
         <section>
@@ -59,7 +58,6 @@ export function StatsView() {
           <h3>Last pro Woche: {SCOPES.find((x) => x.key === scope)!.long}</h3>
           <WeekLoadSection sessions={inScope} config={config} free={free} />
         </section>
-        <Recovery />
         <section>
           <h3>Stunden {perLabel(period)}</h3>
           <StackedBars

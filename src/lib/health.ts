@@ -66,3 +66,10 @@ export function healthNotes(day: string, all: Record<string, HealthDay>): Health
   }
   return out
 }
+
+/** Stufen aus sleepGrade mit Farbe, gut zuerst. */
+export const SLEEP_GRADES = [
+  { key: 'g1', label: 'gut (ab 7 h)', color: '#22c55e' },
+  { key: 'g2', label: 'mittel (ab 6 h)', color: '#fbbf24' },
+  { key: 'g3', label: 'zu kurz', color: '#ef4444' },
+]

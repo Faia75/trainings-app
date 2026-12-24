@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { anyLive, onLiveChange } from './lib/live'
+import { Physio } from './components/Physio'
 import { Recovery } from './components/Recovery'
+import { SectionNav } from './components/SectionNav'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
 import { TodayView } from './views/TodayView'
@@ -34,10 +36,10 @@ const NAV = [
   { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
   { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
   { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'schlaf', 'reha'] },
+  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'schlaf', 'physio', 'reha'] },
 ]
 const OVERVIEW = { key: 'uebersicht', label: 'Übersicht', icon: '🧭', pages: ['uebersicht'] }
-const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
+const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'mobilitaet', 'schlaf', 'physio', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
   const { parts, query } = useRoute()
@@ -97,7 +99,16 @@ export default function App() {
     case 'schlaf':
       view = (
         <div className="page">
+          <SectionNav section="all" tab="schlaf" />
           <Recovery />
+        </div>
+      )
+      break
+    case 'physio':
+      view = (
+        <div className="page">
+          <SectionNav section="all" tab="physio" />
+          <Physio />
         </div>
       )
       break

@@ -27,6 +27,13 @@ export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = 
   { key: 'physio', label: 'Physio', type: 'physio' },
 ]
 
+/** Unteransichten von "Alle", Schlüssel = Route. */
+const ALL_TABS = [
+  { key: 'auswertung', label: 'Übersicht' },
+  { key: 'schlaf', label: 'Schlaf & HRV' },
+  { key: 'physio', label: 'Physio & Reha' },
+]
+
 /** Kopf der Auswertungen: Alle / Klettern / Ausdauer / Mobilität, darunter die Unteransichten. */
 export function SectionNav({ section, tab, sports }: { section: SectionFilter; tab: string; sports?: EnduranceType[] }) {
   const sub =
@@ -39,7 +46,7 @@ export function SectionNav({ section, tab, sports }: { section: SectionFilter; t
           ]
         : section === 'health'
           ? HEALTH_TABS.map((t) => ({ key: t.key, label: t.label, path: `mobilitaet/${t.key}` }))
-          : []
+          : ALL_TABS.map((t) => ({ ...t, path: t.key }))
   return (
     <>
       <div className="seg">

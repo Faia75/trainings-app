@@ -139,7 +139,7 @@ export function InjuryView({ id, edit }: { id?: string; edit?: boolean }) {
   )
 }
 
-function Answers({ injury }: { injury: Injury }) {
+export function Answers({ injury }: { injury: Injury }) {
   const { checks } = useStore()
   if (!injury.questions.length) return null
   return (

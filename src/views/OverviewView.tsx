@@ -14,7 +14,8 @@ import { refKey, refVals, refValue } from '../lib/fingerProfile'
 import { forecastDays, formCurve, formLabel, openPlanned, type FormLabel } from '../lib/form'
 import { goalState } from '../lib/goals'
 import { isHabit } from '../lib/habits'
-import { activeInjuries, partLabel, reactionOf } from '../lib/injuries'
+import { HEALTH_LOAD, SLEEP_GRADES, mean, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
+import { activeInjuries, belongsTo, partLabel, reactionOf } from '../lib/injuries'
 import { efficiency } from '../lib/perf'
 import { useOverview } from '../lib/landscape'
 import { hardFinger, isLegStrength, planWarnings } from '../lib/recovery'
@@ -151,6 +152,10 @@ export function OverviewView() {
         <h3>Verlauf</h3>
         <Seg label="Zeitraum der Verläufe" value={span} options={SPANS} onChange={setSpan} />
       </div>
+      <h3 className="ov-title" style={{ '--c': '#60a5fa' } as React.CSSProperties}>
+        Schlaf & Erholung
+      </h3>
+      <RecoveryCards t={t} days={span === '4w' ? 28 : span === '12w' ? 84 : HEALTH_LOAD} />
       <h3 className="ov-title" style={{ '--c': groupColor('climbing') } as React.CSSProperties}>
         Klettern & Finger
       </h3>
@@ -288,6 +293,7 @@ function TiredCard({ sessions, config, t, now, tired, cardio, limits, feel }: P 
         })}
       </div>
       <LimitLine limits={limits} feel={feel} t={t} />
+      <NightLine t={t} />
       <VitalsLine sessions={sessions} config={config} t={t} />
     </Card>
   )
@@ -311,6 +317,56 @@ function VitalsLine({ config, t }: Pick<P, 'sessions' | 'config' | 't'>) {
     c.knee !== undefined && `Knie ${c.knee}/10${c.knee >= lim.knee ? ' ⚠' : ''}`,
   ].filter(Boolean)
   return <p className="ov-note">Heute angegeben: {items.join(' · ')}</p>
+}
+
+/** Werte der letzten Nacht, von der Uhr oder von Hand. */
+function NightLine({ t }: { t: string }) {
+  const { health, checks } = useStore()
+  const d = mergeHealth(health, checks)[t]
+  const items = [d?.sleepMin && `${fmtDuration(d.sleepMin)} Schlaf`, d?.restHr && `Ruhepuls ${d.restHr}`, d?.hrv && `HRV ${d.hrv} ms`].filter(Boolean)
+  return items.length ? <p className="ov-note">Letzte Nacht: {items.join(' · ')}</p> : null
+}
+
+/** Schlaf, Ruhepuls und HRV pro Tag. Weiter als HEALTH_LOAD zurück lädt die App keine Werte. */
+function RecoveryCards({ t, days: n }: { t: string; days: number }) {
+  const { health, checks } = useStore()
+  const all = mergeHealth(health, checks)
+  const days = Array.from({ length: n }, (_, i) => addDays(t, i - n + 1))
+  const vals = (k: keyof HealthDay) => days.map((d) => all[d]?.[k] ?? null)
+  const avg = (v: (number | null)[]) => mean(v.flatMap((value) => (value === null ? [] : [{ value }])))
+  const labels = [0, Math.floor((n - 1) / 2), n - 1].map((i) => ({ i, text: shortDate(days[i]) }))
+  const none = <p className="muted">Noch keine Werte in diesem Zeitraum.</p>
+  const sleep = avg(vals('sleepMin'))
+  const line = (k: 'restHr' | 'hrv', title: string, unit: string, color: string) => {
+    const v = vals(k)
+    const a = avg(v)
+    const known = v.filter((x) => x !== null)
+    const lo = Math.max(1, Math.min(...known) - 3)
+    return (
+      <Card title={title} sub={a ? `Letzte ${n} Tage, Schnitt ${Math.round(a)} ${unit}` : `Letzte ${n} Tage`} span={4} to="schlaf">
+        {a ? <Lines name={`${title} der letzten ${n} Tage`} lines={[{ key: k, label: title, color, values: v, dots: 'line' }]} labels={labels} title={(i) => dayLabel(days[i])} fmt={(x) => `${Math.round(x)} ${unit}`} unit={unit} min={lo} max={lo + Math.ceil((Math.max(...known) + 3 - lo) / 3) * 3} /> : none}
+      </Card>
+    )
+  }
+  return (
+    <div className="ov-grid12">
+      <Card title="Schlaf" sub={sleep ? `Letzte ${n} Tage, Schnitt ${fmtDuration(Math.round(sleep))}` : `Letzte ${n} Tage`} span={4} full to="schlaf">
+        {sleep ? (
+          <Stacks
+            name="Schlaf pro Nacht"
+            unit="h"
+            fmt={(h) => fmtDuration(Math.round(h * 60))}
+            parts={SLEEP_GRADES}
+            rows={days.map((d) => ({ key: d, label: shortDate(d), title: dayLabel(d), values: SLEEP_GRADES.map((_, i) => (all[d]?.sleepMin && sleepGrade(all[d].sleepMin!) === i + 1 ? all[d].sleepMin! / 60 : 0)) }))}
+          />
+        ) : (
+          none
+        )}
+      </Card>
+      {line('restHr', 'Ruhepuls', 'bpm', '#f472b6')}
+      {line('hrv', 'HRV', 'ms', '#60a5fa')}
+    </div>
+  )
 }
 
 type MapMode = 'all' | 'gym' | 'tired'
@@ -749,7 +805,7 @@ function RehabCard({ done, sessions, config, t }: P) {
   if (!inj) return null
   const start = addDays(weekStart(t), -21)
   const days = Array.from({ length: 28 }, (_, i) => addDays(start, i))
-  const mine = (s: Session) => s.type === 'rehab' && (s.injuryId ? s.injuryId === inj.id : (s.part ?? 'knee') === inj.part)
+  const mine = (s: Session) => s.type === 'rehab' && belongsTo(inj, s)
   const state = (d: string, habit: boolean) => {
     const l = sessions.filter((s) => s.date === d && mine(s) && isHabit(s) === habit)
     return l.some((s) => s.status === 'done') ? 'done' : l.length ? (d < t ? 'miss' : 'plan') : ''
@@ -770,7 +826,7 @@ function RehabCard({ done, sessions, config, t }: P) {
     </div>
   )
   return (
-    <Card title={`Reha ${inj.name}`} sub={`4 Wochen ab ${shortDate(start)}`} span={4} to="reha">
+    <Card title={`Reha ${inj.name}`} sub={`4 Wochen ab ${shortDate(start)}`} span={4} to="physio">
       {row('Kraft', false)}
       {row('Rollen', true)}
       <div className="legend ov-rehablegend">

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addToSession, doneDays, dueExercises, dueQuestions, loadRows, loadsPart, painAfter, reactionOf, rehabSession, toExercises, trackedParts, withReaction } from '../src/lib/injuries'
+import { addToSession, belongsTo, doneDays, dueExercises, dueQuestions, loadRows, loadsPart, painAfter, plannedDays, reactionOf, rehabSession, toExercises, trackedParts, withReaction } from '../src/lib/injuries'
 import { exerciseSteps } from '../src/lib/exerciseLog'
 import { advise } from '../src/lib/readiness'
 import { isLegStrength } from '../src/lib/recovery'
@@ -86,4 +86,17 @@ test('Reha-Übung steigern: Schmerz der verletzten Stelle entscheidet', () => {
   const step = (a: number, b: number) => exerciseSteps(plan, done, { '2026-03-03': { shoulder: a }, '2026-03-05': { shoulder: b } }, 'shoulder')[0]
   expect(step(0, 1)).toMatchObject({ change: 'up', leg: true })
   expect(step(0, 3)).toMatchObject({ change: 'same', why: 'Schulter 3/10 am 5.3.' })
+})
+test('Auswertung: Zuordnung zur Verletzung und vorgesehene Tage im Zeitraum', () => {
+  const i = injury({ since: '2026-03-04' })
+  const knee = injury({ id: 'k', part: 'knee' })
+  const old = session({ type: 'physio', section: 'health' })
+  expect([belongsTo(knee, old), belongsTo(i, old)]).toEqual([true, false])
+  expect(belongsTo(i, { ...old, injuryId: 'i' })).toBe(true)
+  expect(belongsTo(knee, session({ type: 'boulder' }))).toBe(false)
+  // Mo, Mi, Fr: ab Mittwoch 4.3. bis Montag 9.3. sind das drei Tage
+  expect(plannedDays(i.exercises[0], i.since, '2026-03-09', 30)).toBe(3)
+  expect(plannedDays(i.exercises[0], i.since, '2026-03-09', 3)).toBe(1)
+  const done = rehabSession(i, [i.exercises[0]], '2026-03-02', 'd', 'done')
+  expect([7, 30].map((n) => doneDays(i.exercises[0], [done], '2026-03-09', n))).toEqual([0, 1])
 })
