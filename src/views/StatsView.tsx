@@ -39,7 +39,7 @@ export function StatsView() {
   const recent = sessions.filter((s) => s.status === 'done' && !isHabit(s) && s.date >= rr.from && s.date <= rr.to)
   return (
     <div className="page">
-      <SectionNav section="all" tab="auswertung" />
+      <SectionNav section="all" tab="" />
       <PeriodSwitch value={period} onChange={setPeriod} />
       <div className="cols">
         <section>

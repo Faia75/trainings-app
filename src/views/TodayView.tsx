@@ -222,7 +222,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
       <b>Wie geht's dir heute?</b>
       <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
       {body}
-      <button className="link-more" onClick={() => go('schlaf')}>
+      <button className="link-more" onClick={() => go('gesundheit/schlaf')}>
         Verlauf von Schlaf, Ruhepuls und HRV ›
       </button>
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired, tiredAt: day === today() ? clockOf(Date.now()) : undefined })} />

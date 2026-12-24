@@ -20,21 +20,14 @@ export const CLIMB_TABS: { key: string; label: string; type?: ClimbType }[] = [
 
 export const HEALTH_TABS: { key: string; label: string; type?: HealthType }[] = [
   { key: 'uebersicht', label: 'Übersicht' },
-  { key: 'reha', label: 'Verletzungen & Reha', type: 'rehab' },
+  { key: 'schlaf', label: 'Schlaf & HRV' },
+  { key: 'physio', label: 'Physio & Reha' },
   { key: 'mobilitaet', label: 'Mobilität', type: 'mobility' },
   { key: 'dehnen', label: 'Dehnen', type: 'stretch' },
   { key: 'praevention', label: 'Prävention', type: 'prevention' },
-  { key: 'physio', label: 'Physio', type: 'physio' },
 ]
 
-/** Unteransichten von "Alle", Schlüssel = Route. */
-const ALL_TABS = [
-  { key: 'auswertung', label: 'Übersicht' },
-  { key: 'schlaf', label: 'Schlaf & HRV' },
-  { key: 'physio', label: 'Physio & Reha' },
-]
-
-/** Kopf der Auswertungen: Alle / Klettern / Ausdauer / Mobilität, darunter die Unteransichten. */
+/** Kopf der Auswertungen: Alle / Klettern / Ausdauer / Gesundheit, darunter die Unteransichten. */
 export function SectionNav({ section, tab, sports }: { section: SectionFilter; tab: string; sports?: EnduranceType[] }) {
   const sub =
     section === 'climbing'
@@ -45,14 +38,14 @@ export function SectionNav({ section, tab, sports }: { section: SectionFilter; t
             ...(sports ?? ENDURANCE_TYPES).map((t) => ({ key: t, label: `${typeInfo(t).icon} ${typeInfo(t).label}`, path: `ausdauer/${t}` })),
           ]
         : section === 'health'
-          ? HEALTH_TABS.map((t) => ({ key: t.key, label: t.label, path: `mobilitaet/${t.key}` }))
-          : ALL_TABS.map((t) => ({ ...t, path: t.key }))
+          ? HEALTH_TABS.map((t) => ({ key: t.key, label: t.label, path: `gesundheit/${t.key}` }))
+          : []
   return (
     <>
       <div className="seg">
         {SECTIONS.map((f) => (
           <button key={f.key} className={section === f.key ? 'on' : ''} onClick={() => go(f.path)}>
-            {f.label}
+            {f.key === 'health' ? 'Gesundheit' : f.label}
           </button>
         ))}
       </div>
@@ -73,5 +66,5 @@ export const SECTIONS: { key: SectionFilter; label: string; path: string }[] = [
   { key: 'all', label: 'Alle', path: 'auswertung' },
   { key: 'climbing', label: 'Klettern', path: 'klettern/uebersicht' },
   { key: 'endurance', label: 'Ausdauer', path: 'ausdauer/alle' },
-  { key: 'health', label: 'Mobilität', path: 'mobilitaet/uebersicht' },
+  { key: 'health', label: 'Mobilität', path: 'gesundheit/uebersicht' },
 ]

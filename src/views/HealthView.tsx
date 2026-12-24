@@ -1,11 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { StackedBars } from '../components/Charts'
-import { ExerciseProgress } from '../components/ExerciseProgress'
 import { HabitWeek } from '../components/Habits'
 import { isHabit } from '../lib/habits'
-import { activeInjuries, trackedParts } from '../lib/injuries'
-import { PartCharts } from '../components/PartCharts'
-import { InjuryList } from './InjuryView'
+import { Physio } from '../components/Physio'
+import { Recovery } from '../components/Recovery'
 import { HEALTH_TABS, SectionNav } from '../components/SectionNav'
 import { HEALTH_TYPES, typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, today, weekStart } from '../lib/dates'
@@ -16,37 +14,29 @@ import { TypeList } from './ClimbingView'
 import { SessionCard } from '../components/SessionCard'
 import { CategoryToggles, useHidden } from '../lib/hidden'
 
-// Bereich "Mobilität & Physio": Mobilität, Dehnen, Verletzungsprävention, Physio, Verletzungen & Reha.
+// Bereich "Gesundheit": Schlaf und Erholung, Physio und Reha, Mobilität, Dehnen, Verletzungsprävention.
 export function HealthView({ tab = 'uebersicht' }: { tab?: string }) {
-  const { sessions, ensureRange, config } = useStore()
+  const { sessions, ensureRange } = useStore()
   const [period, setPeriod] = usePeriod()
   useEffect(() => {
     const h = historyStart(period)
     ensureRange(h < addDays(today(), -365) ? h : addDays(today(), -365), addDays(today(), 60))
   }, [ensureRange, period])
   const list = useMemo(() => sessions.filter((s) => s.section === 'health'), [sessions])
-  // Stellen, die die App verfolgt, für die es aber noch keinen eigenen Eintrag gibt
-  const loose = trackedParts(config).filter((p) => !activeInjuries(config).some((i) => i.part === p))
-  const cur = HEALTH_TABS.find((t) => t.key === (tab === 'knie' ? 'reha' : tab)) ?? HEALTH_TABS[0]
+  const cur = HEALTH_TABS.find((t) => t.key === (tab === 'knie' || tab === 'reha' ? 'physio' : tab)) ?? HEALTH_TABS[0]
 
   return (
     <div className="page">
       <SectionNav section="health" tab={cur.key} />
-      <PeriodSwitch value={period} onChange={setPeriod} />
-      {cur.type === 'rehab' && <InjuryList />}
-      {cur.type ? (
-        <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type && !isHabit(s))}>
-          {cur.type === 'rehab' && (
-            <>
-              {loose.map((p) => (
-                <PartCharts key={p} part={p} />
-              ))}
-              {loose.length > 0 && <ExerciseProgress sessions={sessions.filter((s) => s.section === 'health')} title="Übungen" />}
-            </>
-          )}
-        </TypeList>
+      {cur.key === 'schlaf' ? (
+        <Recovery />
+      ) : cur.key === 'physio' ? (
+        <Physio />
       ) : (
-        <Overview list={list} period={period} />
+        <>
+          <PeriodSwitch value={period} onChange={setPeriod} />
+          {cur.type ? <TypeList period={period} type={cur.type} list={list.filter((s) => s.type === cur.type && !isHabit(s))} /> : <Overview list={list} period={period} />}
+        </>
       )}
     </div>
   )

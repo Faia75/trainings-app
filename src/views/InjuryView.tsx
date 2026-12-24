@@ -78,7 +78,7 @@ export function InjuryView({ id, edit }: { id?: string; edit?: boolean }) {
     return exerciseSteps([plan], sessions, checks, i.part)
   }, [i, sessions, checks])
 
-  if (id === 'neu' || (i && edit)) return <InjuryEditor key={id} injury={i} busy={busy} onSave={async (x) => (await put(x), i ? back() : go(`reha/${encodeURIComponent(x.id)}`))} onDelete={i && (async () => (await saveConfig({ ...config, injuries: all.filter((x) => x.id !== i.id) }), go('mobilitaet/reha')))} />
+  if (id === 'neu' || (i && edit)) return <InjuryEditor key={id} injury={i} busy={busy} onSave={async (x) => (await put(x), i ? back() : go(`reha/${encodeURIComponent(x.id)}`))} onDelete={i && (async () => (await saveConfig({ ...config, injuries: all.filter((x) => x.id !== i.id) }), go('gesundheit/physio')))} />
   if (!i) return <div className="page"><p className="muted">Diese Verletzung gibt es nicht mehr.</p></div>
 
   const apply = (e: RehabExercise, s: ExStep) => put({ ...i, exercises: i.exercises.map((x) => (x.id === e.id ? { ...x, reps: s.next?.reps ?? x.reps, kg: s.next?.kg ?? x.kg } : x)) })

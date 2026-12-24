@@ -307,6 +307,7 @@ test('Verletzung anlegen, Übung abhaken, Frage beantworten, als verheilt markie
   await expect(page.locator('.rehab-n')).toHaveText('1/4')
   await expect(page.locator('.answers')).toContainText('Ja')
   await page.getByRole('navigation').getByRole('button', { name: 'Auswertung' }).click()
+  await page.getByRole('button', { name: 'Gesundheit' }).click()
   await page.getByRole('button', { name: 'Physio & Reha' }).click()
   await expect(page.getByRole('heading', { name: 'Gemacht an 1 von 30 Tagen' })).toBeVisible()
   await expect(page.locator('.answers')).toContainText('Ja')

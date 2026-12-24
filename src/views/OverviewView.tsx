@@ -343,14 +343,14 @@ function RecoveryCards({ t, days: n }: { t: string; days: number }) {
     const known = v.filter((x) => x !== null)
     const lo = Math.max(1, Math.min(...known) - 3)
     return (
-      <Card title={title} sub={a ? `Letzte ${n} Tage, Schnitt ${Math.round(a)} ${unit}` : `Letzte ${n} Tage`} span={4} to="schlaf">
+      <Card title={title} sub={a ? `Letzte ${n} Tage, Schnitt ${Math.round(a)} ${unit}` : `Letzte ${n} Tage`} span={4} to="gesundheit/schlaf">
         {a ? <Lines name={`${title} der letzten ${n} Tage`} lines={[{ key: k, label: title, color, values: v, dots: 'line' }]} labels={labels} title={(i) => dayLabel(days[i])} fmt={(x) => `${Math.round(x)} ${unit}`} unit={unit} min={lo} max={lo + Math.ceil((Math.max(...known) + 3 - lo) / 3) * 3} /> : none}
       </Card>
     )
   }
   return (
     <div className="ov-grid12">
-      <Card title="Schlaf" sub={sleep ? `Letzte ${n} Tage, Schnitt ${fmtDuration(Math.round(sleep))}` : `Letzte ${n} Tage`} span={4} full to="schlaf">
+      <Card title="Schlaf" sub={sleep ? `Letzte ${n} Tage, Schnitt ${fmtDuration(Math.round(sleep))}` : `Letzte ${n} Tage`} span={4} full to="gesundheit/schlaf">
         {sleep ? (
           <Stacks
             name="Schlaf pro Nacht"
@@ -826,7 +826,7 @@ function RehabCard({ done, sessions, config, t }: P) {
     </div>
   )
   return (
-    <Card title={`Reha ${inj.name}`} sub={`4 Wochen ab ${shortDate(start)}`} span={4} to="physio">
+    <Card title={`Reha ${inj.name}`} sub={`4 Wochen ab ${shortDate(start)}`} span={4} to="gesundheit/physio">
       {row('Kraft', false)}
       {row('Rollen', true)}
       <div className="legend ov-rehablegend">

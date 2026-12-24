@@ -119,7 +119,7 @@ function Overview({ list: all, period }: { list: Session[]; period: Period }) {
   )
 }
 
-function ListSplit({ list }: { list: Session[] }) {
+export function ListSplit({ list }: { list: Session[] }) {
   const planned = list.filter((s) => s.status === 'planned' && s.date >= today())
   const past = list.filter((s) => !(s.status === 'planned' && s.date >= today())).reverse()
   return (
