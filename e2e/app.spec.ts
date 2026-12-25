@@ -429,3 +429,15 @@ test('am iPhone bleibt Heute die Startseite', async ({ page }) => {
   await expect(page).toHaveURL(/#\/heute/)
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Übersicht' })).toHaveCount(0)
 })
+
+test('Muskelbild erscheint am Ende, sobald das Training erledigt ist', async ({ page }) => {
+  await setup(page)
+  await page.goto('/#/s/lauf')
+  await expect(page.getByRole('heading', { name: 'Dauerlauf' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trainierte Muskeln' })).toBeHidden()
+  await page.getByRole('button', { name: 'Als erledigt markieren' }).click()
+  await expect(page.getByRole('img', { name: 'Trainierte Muskeln' })).toBeVisible()
+  const calf = page.getByRole('button', { name: 'Waden' })
+  await calf.click()
+  await expect(calf).toHaveAttribute('aria-pressed', 'true')
+})

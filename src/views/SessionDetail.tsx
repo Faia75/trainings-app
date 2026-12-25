@@ -28,6 +28,7 @@ import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
 import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
+import { SessionMuscles } from '../components/SessionMuscles'
 import { SessionZones } from '../components/Zones'
 import { ZONES, zoneTimes } from '../lib/zones'
 import { CampusRow } from './CampusView'
@@ -158,6 +159,7 @@ export function SessionDetail({ id }: { id: string }) {
       {s.endurance?.laps && s.endurance.laps.length > 1 && <LapsDetail s={s} config={config} />}
 
       {s.status === 'done' && <PainSection key={JSON.stringify(s.pain ?? null)} s={s} busy={busy} onSave={(pain) => update({ pain })} />}
+      {s.status === 'done' && <SessionMuscles s={s} />}
 
       {s.endurance?.stravaId && (
         <p>

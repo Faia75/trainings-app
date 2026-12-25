@@ -3,7 +3,7 @@ import type { Region } from '../components/BodyMap'
 import { addDays, fromISO, toISO } from './dates'
 import { exKey, setsOf } from './exerciseLog'
 import { EX_INFO } from './exerciseInfo'
-import { exDef } from './exercises'
+import { exDef, type ExCat } from './exercises'
 import { points } from './form'
 import type { DayCheck } from './readiness'
 import { isWarmup } from './fingerSteps'
@@ -40,6 +40,9 @@ function doneExercises(s: Session): Exercise[] {
   return ticked ? all.filter((e) => e.done) : all
 }
 
+/** Kategorien, deren Übungen als Kraftarbeit zählen. */
+const TRAINING_CATS: ExCat[] = ['strength', 'core', 'knee', 'ankle']
+
 /** Kraftsätze pro Muskel: die ersten zwei Zielmuskeln zählen voll, mitarbeitende halb. Links/rechts getrennt erfasst zählt als ein Satz. */
 export function setsByRegion(s: Session): RegionValues {
   const out: RegionValues = {}
@@ -48,7 +51,7 @@ export function setsByRegion(s: Session): RegionValues {
   for (const e of doneExercises(s)) {
     const key = exKey(e)
     const def = exDef(key)
-    if (!def || !['strength', 'core', 'knee', 'ankle'].includes(def.cat) || !EX_INFO[def.sketch ?? key]?.t.strength) continue
+    if (!def || !TRAINING_CATS.includes(def.cat) || !EX_INFO[def.sketch ?? key]?.t.strength) continue
     byEx.set(key, Math.max(byEx.get(key) ?? 0, setsOf(e).length))
   }
   for (const [key, n] of byEx) {
@@ -67,6 +70,53 @@ export function sessionRegions(s: Session, cfg: AppConfig): RegionValues {
   }
   const per = (s.section === 'health' ? REHAB_SET_POINTS : SET_POINTS) * ((s.rpe ?? 7) / 7)
   return Object.fromEntries(Object.entries(setsByRegion(s)).map(([r, n]) => [r, n * per]))
+}
+
+/** Sportarten ohne eigenen Typ, nach dem Strava-Namen. Nur fürs Muskelbild, nicht für die Ermüdung. */
+const OTHER_SPORT: Record<string, RegionValues> = {
+  Rowing: { quad: 0.8, glutes: 0.7, lats: 0.8, 'upper-back': 0.8, hamstring: 0.5, biceps: 0.5, 'lower-back': 0.5, abs: 0.4, 'forearm-flex': 0.4 },
+  Swim: { lats: 1, shoulder: 0.9, triceps: 0.6, chest: 0.5, 'upper-back': 0.5, abs: 0.4, obliques: 0.4, glutes: 0.3 },
+  InlineSkate: { quad: 0.9, glutes: 0.9, adductor: 0.6, hamstring: 0.4, calf: 0.4, 'lower-back': 0.4 },
+}
+/** Ab diesem Gewicht ist ein Muskel bei einer Sportart Hauptarbeit. */
+const MAIN_FROM = 0.6
+
+export interface SessionMuscles {
+  main: Region[] // Hauptarbeit
+  side: Region[] // arbeitet mit
+  stretch: Region[]
+  mobile: Region[]
+  estimated: boolean // aus der Sportart geschätzt statt aus Übungen
+  unknown: string[] // Übungen ohne Muskelzuordnung
+}
+/** Welche Muskeln eine Einheit trainiert hat, für das Bild am Ende eines erledigten Trainings. */
+export function sessionMuscles(s: Session): SessionMuscles {
+  const sport = WEIGHTS[s.type] ?? OTHER_SPORT[s.endurance?.sportType ?? '']
+  const found = { main: new Set<Region>(), side: new Set<Region>(), stretch: new Set<Region>(), mobile: new Set<Region>() }
+  const entries = (Object.entries(sport ?? {}) as [Region, number][]).sort((a, b) => b[1] - a[1])
+  for (const [r, w] of entries) found[w >= MAIN_FROM ? 'main' : 'side'].add(r)
+  const unknown = new Set<string>()
+  for (const e of doneExercises(s)) {
+    const key = exKey(e)
+    const def = exDef(key)
+    const t = def && EX_INFO[def.sketch ?? key]?.t
+    if (!t) {
+      unknown.add(e.name)
+      continue
+    }
+    // Dehnen und Mobilisieren kräftigt nur nebenbei, das zählt wie bei der Belastung nicht als Training
+    if (TRAINING_CATS.includes(def.cat)) t.strength?.forEach((r, i) => found[i < 2 ? 'main' : 'side'].add(r))
+    t.stretch?.forEach((r) => found.stretch.add(r))
+    t.mobile?.forEach((r) => found.mobile.add(r))
+  }
+  return {
+    main: [...found.main],
+    side: [...found.side].filter((r) => !found.main.has(r)),
+    stretch: [...found.stretch],
+    mobile: [...found.mobile],
+    estimated: !!sport,
+    unknown: sport ? [] : [...unknown], // bei Sportarten steckt die Arbeit schon in der Schätzung
+  }
 }
 
 const addTo = (sum: RegionValues, v: RegionValues, f = 1) => {

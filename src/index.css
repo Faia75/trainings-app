@@ -726,6 +726,8 @@ nav button { padding: 4px 8px; position: relative; }
 .ex-leg b { display: block; font-size: .8rem; margin-bottom: 6px; }
 .ex-leg.m-stretch { --m: #facc15; }
 .ex-leg.m-strength { --m: #fb7185; }
+.ex-leg.m-main { --m: #f87171; }
+.ex-leg.m-side { --m: #c98a96; }
 .ex-leg.m-mobile { --m: #7dd3fc; }
 .ex-leg b { color: var(--m); }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }

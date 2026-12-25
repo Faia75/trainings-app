@@ -61,6 +61,7 @@ Die Typen stehen in `src/lib/types.ts`.
 | Trainingsstand (Fitness 42 Tage, Ermüdung 7 Tage) und Last pro Woche mit Plan | `form.ts` |
 | Pace/Watt bei gleichem Puls und Bestwerte | `perf.ts` |
 | Fortschritt der Ziele und Projekte | `goals.ts` |
+| Muskelbild am Ende eines erledigten Trainings (`sessionMuscles`) | `bodyLoad.ts` |
 | Belastung und Restermüdung pro Muskel mit persönlicher Grenze nach Trainingsstand und Tages-Check, Zeit unter Last der Finger (Übersicht am Laptop) | `bodyLoad.ts` |
 
 Die Vorschläge sind einfache, feste Regeln und kein Ersatz für eine medizinische Abklärung.
