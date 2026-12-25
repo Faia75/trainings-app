@@ -15,7 +15,7 @@ import { forecastDays, formCurve, formLabel, openPlanned, type FormLabel } from 
 import { goalState } from '../lib/goals'
 import { isHabit } from '../lib/habits'
 import { HEALTH_LOAD, SLEEP_GRADES, mean, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
-import { activeInjuries, belongsTo, partLabel, reactionOf } from '../lib/injuries'
+import { activeInjuries, belongsTo, painLabel, partLabel, reactionOf } from '../lib/injuries'
 import { efficiency } from '../lib/perf'
 import { useOverview } from '../lib/landscape'
 import { hardFinger, isLegStrength, planWarnings } from '../lib/recovery'
@@ -835,7 +835,7 @@ function RehabCard({ done, sessions, config, t }: P) {
         <span><i className="plan" />geplant</span>
       </div>
       <p className="ov-note">
-        {known.length ? `Schmerz ${partLabel(inj.part)}: höchstens ${Math.max(...known)}/10, zuletzt ${known[known.length - 1]}/10 (${known.length} Angaben).` : `Noch keine Schmerzangabe zum ${partLabel(inj.part)}. Mit dem Tages-Check siehst du hier, wie es auf lange Ausdauer reagiert.`}
+        {known.length ? `Schmerz ${painLabel(inj.part)}: höchstens ${Math.max(...known)}/10, zuletzt ${known[known.length - 1]}/10 (${known.length} Angaben).` : `Noch keine Schmerzangabe zum ${partLabel(inj.part)}. Mit dem Tages-Check siehst du hier, wie es auf lange Ausdauer reagiert.`}
       </p>
     </Card>
   )

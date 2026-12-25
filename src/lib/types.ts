@@ -224,7 +224,7 @@ export interface HangRoutine {
   blocks: FingerBlock[]
 }
 
-/** Schmerz 0–10. finger/elbow/knee: während der Einheit, knee1h: eine Stunde danach, kneeNext: am nächsten Morgen. */
+/** Schmerz 0–10. finger/elbow/knee: während der Einheit, knee1h: eine Stunde danach, kneeNext: am nächsten Morgen. Knie immer bei Belastung, nicht in Ruhe. */
 export interface Pain {
   finger?: number
   elbow?: number

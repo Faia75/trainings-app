@@ -8,7 +8,7 @@ import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../li
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
 import { healthNotes, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
-import { loadsPart, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
+import { KNEE_HINT, KNEE_HINT_DURING, loadsPart, painLabel, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -232,7 +232,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
           <input type="checkbox" checked={!!check.sharp} onChange={(e) => set({ sharp: e.target.checked || undefined })} /> stechender Schmerz
         </label>
       )}
-      <PainScale label="Knie" value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined }) })} />
+      <PainScale label={painLabel('knee')} hint={KNEE_HINT} value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined }) })} />
       {!!check.knee && (
         <label className="check">
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
@@ -385,8 +385,8 @@ function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }
           {typeInfo(s.type).icon} {s.title}
         </b>
         <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
-        {ask.map((k) => (
-          <PainScale key={k} label={`${partLabel(part)}, ${REACTION_LABEL[k]}`} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
+        {ask.map((k, i) => (
+          <PainScale key={k} label={`${painLabel(part)}, ${REACTION_LABEL[k]}`} hint={part === 'knee' && i === 0 ? (k === 'during' ? KNEE_HINT_DURING : KNEE_HINT) : undefined} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
         ))}
         <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: withReaction(s.pain, part, d) }, s)}>
           Speichern

@@ -318,8 +318,8 @@ function ZoneEditor({ title, v, onChange, best }: { title: string; v: ZoneLimits
 const LIMIT_TEXT: Record<keyof ReadinessLimits, string> = {
   fingerEasy: 'Finger: Max wird leicht ab',
   fingerStop: 'Finger: kein Fingertraining ab',
-  kneeNoRun: 'Knie: nicht laufen ab',
-  kneeStop: 'Knie: Beine pausieren ab',
+  kneeNoRun: 'Knie bei Belastung: nicht laufen ab',
+  kneeStop: 'Knie bei Belastung: Beine pausieren ab',
 }
 
 function ReadinessSettings() {

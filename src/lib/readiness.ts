@@ -13,7 +13,7 @@ export interface DayCheck {
   tiredAt?: string // Uhrzeit der Angabe zur Müdigkeit, HH:MM
   finger?: number // Schmerz 0–10
   sharp?: boolean // stechender Schmerz im Finger
-  knee?: number // Schmerz 0–10
+  knee?: number // Schmerz bei Belastung 0–10 (Treppe, Anfang Pistol Squat), nicht in Ruhe
   swollen?: boolean // Knie geschwollen
   // Nur bei Bedarf (Feld "Sonst etwas?"), Schmerz 0–10
   elbow?: number
