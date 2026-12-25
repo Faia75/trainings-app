@@ -27,6 +27,33 @@ const circle = (i: number): Frame => {
   return { a1: [elbow, hand], a2: mx([elbow, hand]) }
 }
 
+/** Einarmiges Latziehen (0 = Griff unten, 1 = Arm oben): die Hand bleibt am senkrechten Seil, das Gewicht läuft gegengleich. */
+const latPull = (k: number): Frame => {
+  const e = (1 - Math.cos(Math.PI * k)) / 2 // weich anfahren und bremsen
+  const [sx, sy] = POSES['lat-pulldown-1arm'].n
+  const hand: P = [48.5, 26.5 - 21.5 * e]
+  const [upper, fore] = [11.4, 11.3]
+  const [dx, dy] = [hand[0] - sx, hand[1] - sy]
+  const d = Math.hypot(dx, dy)
+  const along = (upper ** 2 - fore ** 2 + d ** 2) / (2 * d)
+  const out = Math.sqrt(Math.max(0, upper ** 2 - along ** 2))
+  const elbow: P = [sx + (dx * along - dy * out) / d, sy + (dy * along + dx * out) / d]
+  const weight = 28 + 21.5 * e
+  return {
+    a1: [elbow, hand],
+    props: [
+      { k: 'rect', x: 28, y: 48, w: 20, h: 4, legs: true },
+      { k: 'line', d: 'M72,64 L72,-3 M88,64 L88,-3 M48,-3 L88,-3' },
+      { k: 'line', d: 'M72,40 L55,40' },
+      { k: 'plate', x: 55, y: 40, r: 3 },
+      { k: 'rect', x: 74, y: weight, w: 12, h: 14 },
+      { k: 'line', d: `M80,-3 L80,${weight}` },
+      { k: 'line', d: `M48.5,-1 L48.5,${hand[1] - 3}` },
+      { k: 'line', d: `M45.5,${hand[1]} L51.5,${hand[1]}`, accent: true },
+    ],
+  }
+}
+
 export const ANIMS: Record<string, Anim> = {
   // ---------- Mobilität ----------
   'arm-circles': { loop: true, steady: true, flat: true, move: 0.32, hold: 0, holdOther: 0, frames: [1, 2, 3, 4, 5, 6, 7].map(circle) },
@@ -113,6 +140,8 @@ export const ANIMS: Record<string, Anim> = {
       },
     ],
   },
+  // Grundpose = unten. 9 Schritte langsam zurück (2,3 s), oben kurz halten, 4 Schritte ziehen (1 s).
+  'lat-pulldown-1arm': { loop: true, steady: true, move: 0.25, hold: 0.6, holdOther: 0, frames: [...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => latPull(i / 9)), latPull(1), latPull(1), ...[3, 2, 1].map((i) => latPull(i / 4))] },
   bench: { move: 1, back: 1, frames: [{ a1: [[53, 46], [54, 36]], a2: [[54, 46.5], [55, 36]], props: [{ k: 'rect', x: 30, y: 44, w: 44, h: 4, legs: true }, { k: 'plate', x: 54, y: 35 }] }] },
   deadlift: {
     move: 1,

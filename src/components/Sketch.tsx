@@ -229,6 +229,23 @@ export const POSES: Record<string, Pose> = {
     l1: [[53, 40], [49, 50]], l2: [[47, 40], [51, 50]],
     props: [{ k: 'bar', y: 4 }, { k: 'line', d: 'M50,28 L50,34' }, { k: 'rect', x: 45, y: 34, w: 10, h: 6 }],
   },
+  'lat-pulldown-1arm': {
+    // Seitlich am Kabelturm, Grundpose = unten: Ellbogen am Körper, Gewicht angehoben.
+    h: [40, 16], n: [38, 24], p: [38, 45],
+    a1: [[41, 35], [48.5, 26.5]], a2: [[44, 33.5], [51, 42]],
+    l1: [[55, 46], [55, 63]], l2: [[56, 47], [57, 64]],
+    props: [
+      { k: 'rect', x: 28, y: 48, w: 20, h: 4, legs: true },
+      { k: 'line', d: 'M72,64 L72,-3 M88,64 L88,-3 M48,-3 L88,-3' },
+      { k: 'line', d: 'M72,40 L55,40' },
+      { k: 'plate', x: 55, y: 40, r: 3 },
+      { k: 'rect', x: 74, y: 28, w: 12, h: 14 },
+      { k: 'line', d: 'M80,-3 L80,28' },
+      { k: 'line', d: 'M48.5,-1 L48.5,23.5' },
+      { k: 'line', d: 'M45.5,26.5 L51.5,26.5', accent: true },
+      { k: 'line', d: 'M62,10 L62,24 M59,21 L62,24.5 L65,21', dash: true, accent: true, hint: true },
+    ],
+  },
   bench: {
     h: [69, 39], n: [61, 41], p: [39, 41],
     a1: [[61, 31], [61, 21]], a2: [[62, 31], [62, 21]],

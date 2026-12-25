@@ -67,6 +67,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'cobra', name: 'Kobra', cat: 'stretch', strava: 'STRETCH', cue: 'Bauchlage, Hände unter den Schultern, Brust heben, Becken bleibt unten.', sec: 45 },
   // Kraft
   { id: 'weighted-pullup', name: 'Klimmzug mit Gewicht', cat: 'strength', strava: 'PULL_UP_GENERIC', cue: 'Aktive Schultern, Kinn über die Stange, kontrolliert ablassen.', sets: 4, reps: 5 },
+  { id: 'lat-pulldown-1arm', name: 'Einarmiges Latziehen', cat: 'strength', strava: 'SINGLE_ARM_LAT_PULLDOWN', cue: 'Erst die Schulter tief, dann den Ellbogen Richtung Hüfte ziehen. Rumpf ruhig, langsam zurück.', perSide: true, sets: 3, reps: 8 },
   { id: 'bench', name: 'Bankdrücken', cat: 'strength', strava: 'BARBELL_BENCH_PRESS', cue: 'Schulterblätter zusammen, Stange zur unteren Brust, Füsse fest.', sets: 4, reps: 6 },
   { id: 'deadlift', name: 'Kreuzheben', cat: 'strength', strava: 'BARBELL_DEADLIFT', cue: 'Stange nah am Bein, Rücken neutral, aus Hüfte und Beinen hochdrücken.', sets: 3, reps: 5 },
   { id: 'squat', name: 'Kniebeuge (Langhantel)', cat: 'strength', strava: 'BARBELL_BACK_SQUAT', cue: 'Knie folgen den Zehen, Brust hoch, so tief wie schmerzfrei. Ziel: parallel.', sets: 4, reps: 6 },
@@ -135,6 +136,7 @@ const ALIASES: [RegExp, string][] = [
   [/tib(ialis)?.?raise/i, 'tib-raise'],
   [/band.?mob|talar|dorsalext/i, 'ankle-band-mob'],
   [/klimmz|pull.?up/i, 'weighted-pullup'],
+  [/lat.?(zug|zieh|pull)|pull.?down/i, 'lat-pulldown-1arm'],
   [/bankdr|bench/i, 'bench'],
   [/kreuzheb|deadlift/i, 'deadlift'],
   [/gurt|belt.?squat/i, 'belt-squat'],

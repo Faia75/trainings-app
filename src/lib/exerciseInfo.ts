@@ -282,6 +282,17 @@ export const EX_INFO: Record<string, ExInfo> = {
     harder: 'Mehr Gewicht oder 2 s Pause oben',
     caution: 'Innerer Ellbogen gereizt: Zusatzgewicht weg, neutraler Griff, langsam ablassen. Ab 3/10 Schmerz pausieren.',
   },
+  'lat-pulldown-1arm': {
+    t: { strength: S('lats', 'biceps', 'upper-back', 'forearm-flex') },
+    feel: 'Seitlich am Rücken unter der Achsel, dazu Bizeps. Nicht im Nacken.',
+    steps: ['Unter den Kabelzug setzen, Oberschenkel unter das Polster, Einzelgriff mit einer Hand fassen.', 'Arm fast gestreckt, Schulter zuerst nach unten ziehen.', 'Ellbogen vor dem Körper Richtung Hüfte ziehen, bis die Hand auf Schulterhöhe ist.', 'Langsam zurück, bis der Arm fast gestreckt ist.'],
+    tips: ['Schwächere Seite zuerst, andere Seite gleich viele Wiederholungen.', 'Der Griff darf sich drehen, das schont den Ellbogen.', 'Rumpf bleibt ruhig, freie Hand auf dem Oberschenkel.'],
+    errors: ['Oberkörper zur Seite kippen oder mit Schwung zurücklehnen.', 'Schulter oben zum Ohr reissen lassen.'],
+    tempo: '1 s ziehen, kurz halten, 2 bis 3 s zurück. 2 Wiederholungen in Reserve.',
+    easier: 'Beidarmig oder weniger Gewicht',
+    harder: 'Mehr Gewicht oder 2 s Pause unten',
+    caution: 'Innerer Ellbogen gereizt: Handfläche zum Körper drehen, weniger Gewicht. Ab 3/10 Schmerz pausieren.',
+  },
   bench: {
     t: { strength: S('chest', 'triceps', 'shoulder') },
     feel: 'Brust und Trizeps.',

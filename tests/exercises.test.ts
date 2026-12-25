@@ -17,6 +17,10 @@ test('Übungsname findet die richtige Übung, auch wenn ein kürzerer Name darin
   expect(id('Tibialis Raises an der Wand')).toBe('tib-raise')
   expect(id('Blackroll Oberschenkel')).toBe('blackroll-quad')
   expect(id('Blackroll Rücken')).toBeUndefined()
+  expect(id('Einarmiges Latziehen am Kabel links')).toBe('lat-pulldown-1arm')
+  expect(id('Lat Pulldown')).toBe('lat-pulldown-1arm')
+  expect(id('Kindhaltung mit Lat-Dehnung')).toBe('childs-lat')
+  expect(id('Klimmzüge mit Zusatzgewicht')).toBe('weighted-pullup')
 })
 
 test('jede Übung findet über ihren eigenen Namen sich selbst', () => {
