@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 // Minimaler Hash-Router (funktioniert auf GitHub Pages ohne Server-Konfiguration).
 // Routen: #/kalender, #/klettern/finger, #/ausdauer, #/s/<id>, #/neu?date=..., #/train/<id>, #/einstellungen
@@ -17,17 +17,21 @@ const parse = (): Route => {
 export function useRoute() {
   const [r, setR] = useState(parse)
   useEffect(() => {
-    const on = () => {
-      setR(parse())
-      window.scrollTo(0, 0)
-    }
+    const on = () => setR(parse())
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
+  // Nach dem Zeichnen: neue Seiten beginnen oben, «Zurück» landet an der gemerkten Stelle (siehe keepScroll)
+  useLayoutEffect(() => {
+    // Klammern nötig: scrollTo gibt in neuen Browsern ein Promise zurück, React hielte es für eine Aufräumfunktion
+    window.scrollTo(0, (history.state as { y?: number } | null)?.y ?? 0)
+  }, [r])
   return r
 }
 
-export const go = (path: string) => {
+/** keepScroll: merkt sich, wie weit diese Seite gescrollt ist, damit «Zurück» wieder dort landet. */
+export const go = (path: string, { keepScroll = false } = {}) => {
+  if (keepScroll) history.replaceState({ y: window.scrollY }, '')
   location.hash = '#/' + path.replace(/^\//, '')
 }
 
