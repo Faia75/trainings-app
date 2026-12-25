@@ -21,6 +21,11 @@ export const PARTS: { key: BodyPart; label: string; leg?: boolean }[] = [
   { key: 'other', label: 'Andere Stelle' },
 ]
 export const partLabel = (p: BodyPart) => PARTS.find((x) => x.key === p)!.label
+/** Beim Knie ist immer der Schmerz unter Belastung gefragt, nicht in Ruhe. Auch die Angaben vor dem 25.12.2026 sind so gemeint. */
+export const KNEE_HINT = 'Beim Treppenlaufen oder wenn du einbeinig leicht in die Knie gehst (Anfang Pistol Squat). Nicht in Ruhe.'
+/** Bei der Frage nach der Einheit selbst zählt auch der Schmerz beim Sport. */
+export const KNEE_HINT_DURING = 'Beim Sport selbst, beim Treppenlaufen oder wenn du einbeinig leicht in die Knie gehst (Anfang Pistol Squat). Nicht in Ruhe.'
+export const painLabel = (p: BodyPart) => (p === 'knee' ? 'Knie bei Belastung' : partLabel(p))
 export const isLegPart = (p: BodyPart) => !!PARTS.find((x) => x.key === p)!.leg
 /** Ab diesem Schmerz gilt eine Reaktion als auffällig: gleiche Grenzen wie auf "Heute". */
 export const limitFor = (p: BodyPart, lim: ReadinessLimits) => (isLegPart(p) ? lim.kneeNoRun : lim.fingerEasy)

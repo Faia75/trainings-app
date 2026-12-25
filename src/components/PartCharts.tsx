@@ -1,6 +1,6 @@
 import { typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
-import { isLegPart, limitFor, loadRows, partLabel, REACTION_LABEL, reactionOf } from '../lib/injuries'
+import { isLegPart, limitFor, loadRows, painLabel, REACTION_LABEL, reactionOf } from '../lib/injuries'
 import { limitsOf } from '../lib/readiness'
 import { useStore } from '../lib/store'
 import type { BodyPart, Reaction } from '../lib/types'
@@ -33,7 +33,7 @@ export function PartCharts({ part, days = 84 }: { part: BodyPart; days?: number 
   return (
     <>
       <section>
-        <h3>Schmerz {partLabel(part)} (0–10)</h3>
+        <h3>Schmerz {painLabel(part)} (0–10)</h3>
         {series.some((s) => s.points.length) ? (
           <DateLines series={series} unit="/10" min={0} max={10} digits={0} />
         ) : (
