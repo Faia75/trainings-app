@@ -26,7 +26,7 @@ import { isWarmup } from '../lib/fingerSteps'
 import { stepsMin, stepText } from '../lib/steps'
 import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
-import type { FingerBlock, FingerResult, Pain, Session } from '../lib/types'
+import type { Exercise, FingerBlock, FingerResult, Pain, Session } from '../lib/types'
 import { LapsDetail } from '../components/Laps'
 import { SessionZones } from '../components/Zones'
 import { ZONES, zoneTimes } from '../lib/zones'
@@ -127,29 +127,14 @@ export function SessionDetail({ id }: { id: string }) {
       {s.exercises && s.exercises.length > 0 && (
         <section>
           <h3>Übungen</h3>
+          {s.exercises.some((e) => libraryOf(e)) && <p className="hint">Übung antippen für Video, Erklärung und Muskelbild.</p>}
           {s.exercises.map((e, i) => (
-            <label key={i} className="card exercise">
-              <input
-                type="checkbox"
-                checked={!!e.done}
-                disabled={busy}
-                onChange={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
-              />
-              {(() => {
-                // Bibliotheks-Übung über code, sonst über den Namen (z.B. "Lateral Step-down links")
-                const d = (e.code && exDef(e.code)) || matchExercise(e.name)
-                return d && <Sketch {...sketchOf(d)} size={56} />
-              })()}
-              <span>
-                <strong>{e.name}</strong>
-                <span className="sub">
-                  {e.setsDetail?.length
-                    ? e.setsDetail.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(' · ')
-                    : [e.sets && (e.sets > 1 || !e.durationSec) && (e.durationSec && e.sets === 2 ? "je Seite" : `${e.sets} Sätze`), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
-                </span>
-                {e.notes && <span className="sub">{e.notes}</span>}
-              </span>
-            </label>
+            <ExerciseRow
+              key={i}
+              e={e}
+              disabled={busy}
+              onToggle={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
+            />
           ))}
         </section>
       )}
@@ -198,6 +183,43 @@ export function SessionDetail({ id }: { id: string }) {
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Bibliotheks-Übung über code, sonst über den Namen (z.B. "Lateral Step-down links") */
+const libraryOf = (e: Exercise) => (e.code && exDef(e.code)) || matchExercise(e.name)
+
+/** Übung einer Einheit: Kästchen hakt ab, der Rest öffnet die Übungsbibliothek (falls die Übung dort steht). */
+function ExerciseRow({ e, disabled, onToggle }: { e: Exercise; disabled: boolean; onToggle: () => void }) {
+  const d = libraryOf(e)
+  const box = <input type="checkbox" checked={!!e.done} disabled={disabled} onChange={onToggle} aria-label={`${e.name} erledigt`} />
+  const text = (
+    <span className="ex-text">
+      <strong>{e.name}</strong>
+      <span className="sub">
+        {e.setsDetail?.length
+          ? e.setsDetail.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(' · ')
+          : [e.sets && (e.sets > 1 || !e.durationSec) && (e.durationSec && e.sets === 2 ? 'je Seite' : `${e.sets} Sätze`), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
+      </span>
+      {e.notes && <span className="sub">{e.notes}</span>}
+    </span>
+  )
+  if (!d)
+    return (
+      <label className="card exercise">
+        {box}
+        {text}
+      </label>
+    )
+  return (
+    <div className="card exercise linked">
+      <label className="ex-check">{box}</label>
+      <button className="ex-open" onClick={() => go(`uebungen/${d.id}`, { keepScroll: true })}>
+        <Sketch {...sketchOf(d)} size={56} />
+        {text}
+        <span className="ex-chevron" aria-hidden="true">›</span>
+      </button>
     </div>
   )
 }

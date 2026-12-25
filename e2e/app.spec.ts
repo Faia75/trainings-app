@@ -344,6 +344,36 @@ test('unveränderte Dateien werden nicht erneut geladen', async ({ page }) => {
   expect(gh.reads - before).toBe(0)
 })
 
+test('Einheit: Übung antippen öffnet die Bibliothek, Kästchen hakt ab, Zurück landet an derselben Stelle', async ({ page }) => {
+  const gh = await setup(page)
+  const names = ['Scapula-Klimmzüge', 'Bankdrücken', 'Einarmiges Rudern links', 'Aussenrotation in Seitlage links', 'Umgekehrte Handgelenkcurls', 'L-Sitz am Boden', 'Reverse Crunch', 'Lateral Step-down links']
+  const codes = ['scap-pullup', 'bench', 'db-row', 'side-er', 'reverse-wrist', 'l-sit-floor', 'reverse-crunch', undefined]
+  const exercises = [...names.map((name, i) => ({ name, code: codes[i], sets: 3, reps: 8 })), { name: 'Gym' }]
+  gh.set(MONTH, [{ id: 'kraft', date: DAY, section: 'climbing', type: 'strength', status: 'planned', title: 'Kraft', exercises }])
+  await page.goto('/#/s/kraft')
+
+  await page.getByRole('checkbox', { name: 'Bankdrücken erledigt' }).click()
+  await expect.poll(() => (saved(gh, 'kraft') as unknown as { exercises: { done?: boolean }[] }).exercises[1].done).toBe(true)
+  await expect(page).toHaveURL(/#\/s\/kraft$/)
+  // Ohne Eintrag in der Bibliothek gibt es nichts zu öffnen
+  await expect(page.getByRole('button', { name: /^Gym/ })).toHaveCount(0)
+
+  const row = page.getByRole('button', { name: /Lateral Step-down links/ })
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' })) // nicht unter der Fussleiste
+  const y = await page.evaluate(() => window.scrollY)
+  expect(y).toBeGreaterThan(0)
+  await row.click()
+  await expect(page).toHaveURL(/#\/uebungen\/step-down$/)
+  await expect(page.locator('.ex-anim svg')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Wo du es spüren solltest' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ausführung' })).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  await page.getByRole('button', { name: '‹ Zurück' }).click()
+  await expect(row).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y)
+})
+
 test('Muskelkarte: Bereich antippen hebt ihn hervor und blendet die anderen ab', async ({ page }) => {
   await setup(page)
   await page.goto('/#/uebungen/weighted-pullup')

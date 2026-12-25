@@ -556,6 +556,12 @@ nav button { padding: 4px 8px; position: relative; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
 .toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: #334155; color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 80; font-size: .9rem; }
 .card.exercise .sketch { margin-right: 4px; }
+.card.exercise.linked { padding: 0; gap: 0; align-items: stretch; }
+.ex-check { flex: none; padding: 10px 10px 10px 12px; cursor: pointer; }
+.ex-open { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px 10px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ex-open:active { opacity: .7; }
+.ex-text { flex: 1; min-width: 0; }
+.ex-chevron { align-self: center; color: var(--muted); font-size: 1.4rem; line-height: 1; }
 .strength .trk-head { z-index: 3; }
 /* Kalender: Kategorien ein-/ausblenden */
 .cal-toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .82rem; }
