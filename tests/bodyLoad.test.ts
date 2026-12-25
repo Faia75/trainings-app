@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, sessionRegions, setsByRegion, systemValue, withFeel } from '../src/lib/bodyLoad'
+import { FRESH, cardioAt, endOf, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, sessionMuscles, sessionRegions, setsByRegion, systemValue, withFeel } from '../src/lib/bodyLoad'
 import { addDays } from '../src/lib/dates'
 import type { FingerResult } from '../src/lib/types'
 import { block, cfg, run, session } from './data'
@@ -136,4 +136,34 @@ test('Tages-Check: «sehr müde» macht strenger, ausser ohne Training oder nach
   expect(f({}, [])).toBe(1)
   // Ohne Uhrzeit gilt der Morgen: das Training danach zählt noch nicht
   expect(f({ tiredAt: undefined })).toBe(1)
+})
+
+test('Muskelbild: Sportart geschätzt, Übungen nach Haupt- und Hilfsmuskeln, nur Abgehaktes', () => {
+  const lauf = sessionMuscles(run({ status: 'done' }))
+  expect(lauf).toMatchObject({ estimated: true, main: ['calf', 'quad', 'hamstring', 'glutes'], side: ['shin', 'hip-flexor'] })
+  const kraft = sessionMuscles(
+    session({
+      type: 'strength',
+      status: 'done',
+      finger: undefined,
+      exercises: [
+        { name: 'Klimmzug mit Gewicht', sets: 4, reps: 5, done: true },
+        { name: 'Bankdrücken', sets: 4, reps: 6 },
+        { name: 'Taube', durationSec: 60, done: true },
+        { name: 'Gym', done: true },
+      ],
+    }),
+  )
+  expect(kraft.estimated).toBe(false)
+  expect(kraft.main).toEqual(['lats', 'biceps'])
+  expect(kraft.side).toContain('forearm-flex')
+  expect([...kraft.main, ...kraft.side]).not.toContain('chest')
+  expect(kraft.stretch).toContain('glutes')
+  expect(kraft.unknown).toEqual(['Gym'])
+})
+
+test('Muskelbild: Rudern über den Strava-Namen, unbekannter Sport bleibt leer', () => {
+  const other = (sportType: string) => sessionMuscles(run({ type: 'other', status: 'done', endurance: { sportType } }))
+  expect(other('Rowing').main).toContain('lats')
+  expect(other('Yoga')).toMatchObject({ main: [], side: [], unknown: [] })
 })

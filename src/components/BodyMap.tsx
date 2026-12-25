@@ -149,20 +149,25 @@ export function BodyMap({ size, label = 'Muskelkarte von vorn und hinten', ...fi
   )
 }
 
-/** Muskelkarte einer Übung mit Legende. Antippen (Muskel oder Name) hebt einen Bereich hervor. */
-export function ExerciseMap({ targets }: { targets: Targets }) {
+export interface MapGroup {
+  key: string // CSS-Klasse m-… für die Farbe der Legende
+  label: string
+  regions: Region[]
+}
+/** Muskelkarte mit Legende. Antippen (Muskel oder Name) hebt einen Bereich hervor. */
+export function LegendMap({ groups, ...map }: { groups: MapGroup[] } & Pick<BodyMapProps, 'targets' | 'fill' | 'label'>) {
   const [sel, setSel] = useState<Region>()
   const toggle = (r: Region) => setSel((s) => (s === r ? undefined : r))
-  const modes = MODES.filter((m) => targets[m]?.length)
+  const shown = groups.filter((g) => g.regions.length)
   return (
     <div className="ex-map">
-      <BodyMap targets={targets} sel={sel} onPick={(r, via) => via === 'tap' && MODES.some((m) => targets[m]?.includes(r)) && toggle(r)} />
+      <BodyMap {...map} sel={sel} onPick={(r, via) => via === 'tap' && shown.some((g) => g.regions.includes(r)) && toggle(r)} />
       <div className="ex-legend">
-        {modes.map((m) => (
-          <div key={m} className={`ex-leg m-${m}`}>
-            <b>{MODE_LABEL[m]}</b>
+        {shown.map((g) => (
+          <div key={g.key} className={`ex-leg m-${g.key}`}>
+            <b>{g.label}</b>
             <div className="ex-chips">
-              {targets[m]!.map((r) => (
+              {g.regions.map((r) => (
                 <button key={r} className={`ex-chip ${sel === r ? 'on' : ''}`} aria-pressed={sel === r} onClick={() => toggle(r)}>
                   <i />
                   {REGION_LABEL[r]}
@@ -175,3 +180,8 @@ export function ExerciseMap({ targets }: { targets: Targets }) {
     </div>
   )
 }
+
+/** Muskelkarte einer Übung. */
+export const ExerciseMap = ({ targets }: { targets: Targets }) => (
+  <LegendMap targets={targets} groups={MODES.map((m) => ({ key: m, label: MODE_LABEL[m], regions: targets[m] ?? [] }))} />
+)
