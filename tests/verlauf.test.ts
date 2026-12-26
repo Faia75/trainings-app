@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { applyExStep, exerciseHistory, exerciseSteps, type ExStep } from '../src/lib/exerciseLog'
+import { applyExStep, exerciseHistory, exerciseSteps, normHold, setsOf, setsText, setText, type ExStep } from '../src/lib/exerciseLog'
 import { levelRows, styleRows, trend, type Entry } from '../src/lib/climbStats'
 import { forecastDays, formLabel, type FormDay } from '../src/lib/form'
 import { habitRows, isHabit } from '../src/lib/habits'
@@ -43,6 +43,19 @@ test('Übungsverlauf: schwächere Seite zählt, Dehnungen nicht', () => {
     }),
   ])
   expect(h.map((x) => [x.key, x.days.map((d) => d.reps)])).toEqual([['step-down', [27]]])
+})
+test('Halteübungen zählen in Sekunden, auch alte Einträge mit Wiederholungen', () => {
+  const old = { name: 'L-Sitz am Boden', code: 'l-sit-floor', sets: 3, reps: 15, setsDetail: [{ reps: 15 }, { reps: 15 }, { reps: 12 }], done: true }
+  expect(normHold(old)).toEqual({ name: 'L-Sitz am Boden', code: 'l-sit-floor', sets: 3, durationSec: 15, setsDetail: [{ sec: 15 }, { sec: 15 }, { sec: 12 }], done: true })
+  expect(setsText(setsOf(old))).toBe('15, 15, 12 s')
+  expect(setsText(setsOf({ name: 'Plank', sets: 2, durationSec: 60 }))).toBe('2 × 60 s')
+  expect([{ kg: 5, sec: 20 }, { kg: 20, reps: 4 }, {}].map(setText)).toEqual(['5 kg × 20 s', '20 kg × 4', '–'])
+  const pullup = { name: 'Klimmzug mit Gewicht', code: 'weighted-pullup', sets: 1, setsDetail: [{ kg: 20, reps: 4 }] }
+  expect(normHold(pullup)).toBe(pullup)
+  const s = knee('2026-03-01', 0, undefined, { type: 'strength', section: 'climbing', exercises: [old] })
+  expect(exerciseHistory([s])).toMatchObject([{ key: 'l-sit-floor', hold: true, days: [{ reps: 42 }] }])
+  // Keine Vorschläge mit Wiederholungen für Halteübungen
+  expect(exerciseSteps([{ ...s, status: 'planned' }], [s])).toEqual([])
 })
 
 const entry = (o: Partial<Problem>, date = '2026-03-01'): Entry => ({ date, p: { grade: '', sent: true, result: 'top', attempts: 2, ...o } })

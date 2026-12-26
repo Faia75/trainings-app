@@ -472,3 +472,33 @@ test('Muskelbild erscheint am Ende, sobald das Training erledigt ist', async ({ 
   await calf.click()
   await expect(calf).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('Kraft-Log: L-Sitz und Plank in Sekunden, Klimmzüge in Wiederholungen', async ({ page }) => {
+  const gh = await setup(page)
+  const exercises = [
+    { name: 'Klimmzüge mit Zusatzgewicht', code: 'weighted-pullup', sets: 1, reps: 4, load: '+20 kg' },
+    { name: 'L-Sitz am Boden', code: 'l-sit-floor', sets: 2, durationSec: 15 },
+  ]
+  // Alter Eintrag: Sekunden standen als Wiederholungen
+  const old = { id: 'alt', date: DAY, section: 'climbing', type: 'strength', status: 'done', title: 'Alt', exercises: [{ name: 'Unterarmstütz (Plank)', code: 'plank', sets: 1, reps: 180, setsDetail: [{ reps: 180 }], done: true }] }
+  gh.set(MONTH, [{ id: 'halten', date: DAY, section: 'climbing', type: 'strength', status: 'planned', title: 'Kraft', exercises }, old])
+  await page.goto('/#/s/alt')
+  await expect(page.getByText('180 s', { exact: true })).toBeVisible()
+
+  await page.goto('/#/s/halten')
+  await page.getByRole('button', { name: /starten/i }).first().click()
+  await expect(page.getByLabel('Wiederholungen')).toHaveValue('4')
+  const sec = page.getByLabel('Sekunden')
+  await expect(sec).toHaveCount(2)
+  await expect(sec.first()).toHaveValue('15')
+  await sec.last().fill('20')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Satz erledigt' }).first().click()
+  await page.getByRole('button', { name: '■ Training beenden' }).click()
+  await expect(page.getByText('L-Sitz am Boden: 15 s, 20 s')).toBeVisible()
+  await page.getByRole('button', { name: 'Training speichern' }).click()
+  await expect.poll(() => saved(gh, 'halten')?.status).toBe('done')
+  const ex = (saved(gh, 'halten') as unknown as { exercises: { reps?: number; setsDetail: object[] }[] }).exercises
+  expect(ex[0]).toMatchObject({ reps: 4, setsDetail: [{ kg: 20, reps: 4 }] })
+  expect(ex[1].setsDetail).toEqual([{ sec: 15 }, { sec: 20 }])
+  await expect(page.getByText('15 s · 20 s')).toBeVisible()
+})

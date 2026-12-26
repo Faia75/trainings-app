@@ -67,7 +67,7 @@ export interface Exercise {
   done?: boolean
   code?: string // id aus der Übungsbibliothek (src/lib/exercises.ts), für Skizze
   stravaType?: string // Strava exercise_type für den Upload
-  setsDetail?: { kg?: number; reps?: number }[] // einzelne Sätze (Krafttraining)
+  setsDetail?: { kg?: number; reps?: number; sec?: number }[] // einzelne Sätze (Krafttraining), sec bei Halteübungen
 }
 
 export type Grip = 'half crimp' | 'open hand' | 'full crimp' | 'pinch' | 'sloper' | 'pocket' | 'other'
@@ -311,7 +311,7 @@ export interface Session {
 export interface StrengthRoutine {
   id: string
   name: string
-  items: { ex: string; name?: string; sets: { kg?: number; reps?: number }[] }[]
+  items: { ex: string; name?: string; sets: { kg?: number; reps?: number; sec?: number }[] }[]
 }
 
 export interface AppConfig {

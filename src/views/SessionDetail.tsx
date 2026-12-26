@@ -1,3 +1,4 @@
+import { normHold, setText } from '../lib/exerciseLog'
 import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
 import { uploadsToStrava } from '../lib/strava'
@@ -193,7 +194,8 @@ export function SessionDetail({ id }: { id: string }) {
 const libraryOf = (e: Exercise) => (e.code && exDef(e.code)) || matchExercise(e.name)
 
 /** Übung einer Einheit: Kästchen hakt ab, der Rest öffnet die Übungsbibliothek (falls die Übung dort steht). */
-function ExerciseRow({ e, disabled, onToggle }: { e: Exercise; disabled: boolean; onToggle: () => void }) {
+function ExerciseRow({ e: raw, disabled, onToggle }: { e: Exercise; disabled: boolean; onToggle: () => void }) {
+  const e = normHold(raw)
   const d = libraryOf(e)
   const box = <input type="checkbox" checked={!!e.done} disabled={disabled} onChange={onToggle} aria-label={`${e.name} erledigt`} />
   const text = (
@@ -201,7 +203,7 @@ function ExerciseRow({ e, disabled, onToggle }: { e: Exercise; disabled: boolean
       <strong>{e.name}</strong>
       <span className="sub">
         {e.setsDetail?.length
-          ? e.setsDetail.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(' · ')
+          ? e.setsDetail.map(setText).join(' · ')
           : [e.sets && (e.sets > 1 || !e.durationSec) && (e.durationSec && e.sets === 2 ? 'je Seite' : `${e.sets} Sätze`), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
       </span>
       {e.notes && <span className="sub">{e.notes}</span>}
