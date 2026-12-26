@@ -1,3 +1,4 @@
+import { normHold } from '../lib/exerciseLog'
 import { allDevices, holdOf } from '../lib/devices'
 import { useState } from 'react'
 import { ALL_TYPES, typeInfo } from '../lib/categories'
@@ -475,7 +476,8 @@ function ProblemEditor({ problems, onChange }: { problems: Problem[]; onChange: 
   )
 }
 
-function ExerciseEditor({ items, onChange }: { items: Exercise[]; onChange: (x: Exercise[]) => void }) {
+function ExerciseEditor({ items: raw, onChange }: { items: Exercise[]; onChange: (x: Exercise[]) => void }) {
+  const items = raw.map(normHold)
   const upd = (i: number, p: Partial<Exercise>) => onChange(items.map((b, j) => (j === i ? { ...b, ...p } : b)))
   return (
     <section>

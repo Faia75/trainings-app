@@ -14,6 +14,7 @@ export interface ExDef {
   sec?: number // Standarddauer (Mobilität)
   sets?: number // Standard Sätze (Kraft)
   reps?: number // Standard Wiederholungen (Kraft)
+  hold?: boolean // Halteübung: Sätze zählen in Sekunden statt Wiederholungen
 }
 
 export const EX_CAT_LABEL: Record<ExCat, string> = {
@@ -86,24 +87,24 @@ export const EXERCISES: ExDef[] = [
   { id: 'pushup-plus', name: 'Liegestütz Plus', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Hoher Stütz, Arme bleiben gestreckt. Boden wegdrücken, bis die Schulterblätter auseinandergehen, dann langsam sinken lassen.', sets: 3, reps: 12 },
   // Rumpf
   { id: 'jackknife', name: 'Klappmesser', cat: 'core', strava: 'V_UP', cue: 'Arme und Beine gestreckt zusammenführen. Beim Ablassen den unteren Rücken in den Boden drücken.' },
-  { id: 'side-plank-r', name: 'Seitstütz rechts', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', cue: 'Auf dem rechten Unterarm, Körper gerade, Hüfte hoch.' },
-  { id: 'side-plank-l', name: 'Seitstütz links', cat: 'core', strava: 'SIDE_PLANK', sketch: 'side-plank', mirror: true, cue: 'Auf dem linken Unterarm, Körper gerade, Hüfte hoch.' },
-  { id: 'l-sit', name: 'L-Sitz hängend', cat: 'core', strava: 'HANGING_LEG_RAISE', cue: 'An der Stange hängen, Schultern aktiv, Beine gestreckt waagrecht halten. Leichter: Knie anwinkeln.' },
+  { id: 'side-plank-r', name: 'Seitstütz rechts', cat: 'core', hold: true, strava: 'SIDE_PLANK', sketch: 'side-plank', cue: 'Auf dem rechten Unterarm, Körper gerade, Hüfte hoch.' },
+  { id: 'side-plank-l', name: 'Seitstütz links', cat: 'core', hold: true, strava: 'SIDE_PLANK', sketch: 'side-plank', mirror: true, cue: 'Auf dem linken Unterarm, Körper gerade, Hüfte hoch.' },
+  { id: 'l-sit', name: 'L-Sitz hängend', cat: 'core', hold: true, strava: 'HANGING_LEG_RAISE', cue: 'An der Stange hängen, Schultern aktiv, Beine gestreckt waagrecht halten. Leichter: Knie anwinkeln.' },
   { id: 'core-pushup', name: 'Liegestütz', cat: 'core', strava: 'PUSH_UP_GENERIC', sketch: 'pushup', cue: 'Körper als Brett, sauber und zügig.' },
   { id: 'toes-to-bar', name: 'Toes to Bar', cat: 'core', strava: 'TOES_TO_BAR', cue: 'Ohne Schwung, Füsse zur Stange, kontrolliert ablassen.' },
   { id: 'swimmer', name: 'Schwimmer', cat: 'core', strava: 'SUPERMAN', cue: 'Bauchlage, Arme und Beine gegengleich flattern, Blick zum Boden.' },
   { id: 'mountain-climber', name: 'Mountain Climber', cat: 'core', strava: 'MOUNTAIN_CLIMBER', cue: 'Stütz, Knie abwechselnd zügig zur Brust, Hüfte tief.' },
-  { id: 'plank', name: 'Unterarmstütz (Plank)', cat: 'core', strava: 'PLANK_GENERIC', cue: 'Ellbogen unter den Schultern, Bauch und Gesäss fest.' },
+  { id: 'plank', name: 'Unterarmstütz (Plank)', cat: 'core', hold: true, strava: 'PLANK_GENERIC', cue: 'Ellbogen unter den Schultern, Bauch und Gesäss fest.' },
   // Ersatz ohne Klimmzugstange (Reise)
-  { id: 'l-sit-floor', name: 'L-Sitz im Stütz', cat: 'core', strava: 'V_UP', cue: 'Hände neben der Hüfte auf Boden, zwei Stühlen oder Parallettes, Schultern runterdrücken, Beine gestreckt anheben. Leichter: ein Bein oder beide Knie angezogen (Tuck).' },
+  { id: 'l-sit-floor', name: 'L-Sitz im Stütz', cat: 'core', hold: true, strava: 'V_UP', cue: 'Hände neben der Hüfte auf Boden, zwei Stühlen oder Parallettes, Schultern runterdrücken, Beine gestreckt anheben. Leichter: ein Bein oder beide Knie angezogen (Tuck).' },
   { id: 'reverse-crunch', name: 'Reverse Crunch', cat: 'core', strava: 'REVERSE_CRUNCH', cue: 'Rückenlage, hinter dem Kopf an etwas Festem halten (Bettkante, Hantel). Becken einrollen, Knie Richtung Kopf, langsam absenken. Schwerer: Beine gestreckt oder Dragon-Flag-Negatives.' },
   { id: 'row-crunch', name: 'Sitzendes Rudern (Rumpf)', cat: 'core', strava: 'SIT_UP_GENERIC', cue: 'Sitzend zurückgelehnt, Knie anziehen und strecken, Füsse in der Luft.' },
   // Knie
   { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Seitlich auf der Stufe, freies Bein daneben. Langsam (3 s) absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
   { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade in 3 bis 4 s nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6 },
-  { id: 'wall-sit', name: 'Wandsitz', cat: 'knee', strava: 'WALL_SIT', cue: 'Rücken an der Wand, Knie höchstens 90°, Fersen belastet. 30 bis 45 s ruhig halten. Mit Band in der Kniekehle: Spanish Squat.', sets: 4, sec: 40 },
+  { id: 'wall-sit', name: 'Wandsitz', cat: 'knee', hold: true, strava: 'WALL_SIT', cue: 'Rücken an der Wand, Knie höchstens 90°, Fersen belastet. 30 bis 45 s ruhig halten. Mit Band in der Kniekehle: Spanish Squat.', sets: 4, sec: 40 },
   { id: 'hip-abduction', name: 'Seitliches Beinheben', cat: 'knee', strava: 'ABDUCTOR_SIDE_LEG_RAISE', cue: 'Seitenlage, oberes Bein gestreckt und leicht nach hinten. Ferse führt, langsam heben und senken.', perSide: true, sets: 3, reps: 15 },
-  { id: 'copenhagen', name: 'Copenhagen Plank', cat: 'knee', strava: 'SL_COPENHAGEN_PLANK', cue: 'Seitstütz, oberes Bein auf der Bank. Hüfte heben, 10 bis 20 s halten. Leichter: Knie statt Fuss auflegen.', perSide: true, sets: 3, sec: 20 },
+  { id: 'copenhagen', name: 'Copenhagen Plank', cat: 'knee', hold: true, strava: 'SL_COPENHAGEN_PLANK', cue: 'Seitstütz, oberes Bein auf der Bank. Hüfte heben, 10 bis 20 s halten. Leichter: Knie statt Fuss auflegen.', perSide: true, sets: 3, sec: 20 },
   // Sprunggelenk
   { id: 'ankle-band-mob', name: 'Band-Mobilisation Sprunggelenk', cat: 'ankle', strava: 'STRETCH', cue: 'Band vorne in die Beugefalte, unterhalb der Knöchel, zieht nach hinten. Ausfallschritt, hinteres Bein lang. Knie über die Zehen nach vorn schieben, Ferse bleibt am Boden, 2 s halten.', perSide: true, sets: 3, reps: 10 },
   { id: 'tib-raise', name: 'Tibialis Raises an der Wand', cat: 'ankle', strava: 'TIBIALIS_RAISE', cue: 'Rücken an der Wand, Beine gestreckt, Fersen vor der Wand. Fussspitzen hochziehen, abwechselnd Zehen gestreckt und eingezogen.', sets: 3, reps: 20 },

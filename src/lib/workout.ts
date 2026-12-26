@@ -1,6 +1,7 @@
 // Geplante Einheit direkt in der passenden Aufzeichnungs-Ansicht starten (Campus, Hangboard, Timer, Kraft-Log).
 import { safeSet } from './idb'
 import { exDef, matchExercise } from './exercises'
+import { isHold, normHold } from './exerciseLog'
 import { go } from './router'
 import type { AppConfig, Session } from './types'
 
@@ -46,12 +47,13 @@ export function startWorkout(s: Session, config: AppConfig) {
     const cur = JSON.parse(localStorage.getItem('ta-live-kraft') ?? 'null') as { items?: { sets: { done: boolean }[] }[] } | null
     const busy = cur?.items?.some((i) => i.sets.some((x) => x.done))
     if (!busy) {
-      const items = (s.exercises ?? []).map((e) => {
+      const items = (s.exercises ?? []).map(normHold).map((e) => {
+        const timed = isHold(e) || (!!e.durationSec && !e.reps)
         const d = (e.code && exDef(e.code)) || matchExercise(e.name)
         const sets = e.setsDetail?.length
-          ? e.setsDetail.map((x) => ({ kg: x.kg, reps: x.reps, done: false }))
-          : Array.from({ length: Math.max(1, e.sets ?? 1) }, () => ({ reps: e.reps, kg: kgOf(e.load), done: false }))
-        return { ex: d?.id ?? e.name, name: e.name, note: e.notes, sets }
+          ? e.setsDetail.map((x) => ({ ...x, done: false }))
+          : Array.from({ length: Math.max(1, e.sets ?? 1) }, () => ({ ...(timed ? { sec: e.durationSec } : { reps: e.reps }), kg: kgOf(e.load), done: false }))
+        return { ex: d?.id ?? e.name, name: e.name, note: e.notes, ...(timed ? { timed } : {}), sets }
       })
       safeSet('ta-live-kraft', JSON.stringify({ startedAt: Date.now(), items, restSec: restFor(s), planId: s.id, title: s.title }))
     }

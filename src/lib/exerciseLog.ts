@@ -5,27 +5,46 @@ import { typeInfo } from './categories'
 import { partLabel } from './injuries'
 import type { BodyPart, Exercise, Session } from './types'
 
-type SetEntry = { kg?: number; reps?: number }
+type SetEntry = { kg?: number; reps?: number; sec?: number }
 
 export const exKey = (e: Exercise): string => (e.code && exDef(e.code)?.id) || matchExercise(e.name)?.id || e.name.replace(/\s*\(?(links|rechts)\)?$/i, '').trim()
 const defOf = (key: string): ExDef | undefined => exDef(key)
+export const isHold = (e: Exercise) => !!defOf(exKey(e))?.hold
+/** Halteübung mit Sekunden. Bis 26.12.2026 standen die Sekunden im Kraft-Log als Wiederholungen. */
+export function normHold(e: Exercise): Exercise {
+  if (!isHold(e)) return e
+  const { reps, ...rest } = e
+  const sec = e.durationSec ?? reps
+  return {
+    ...rest,
+    ...(sec ? { durationSec: sec } : {}),
+    ...(e.setsDetail ? { setsDetail: e.setsDetail.map(({ reps: r, ...x }) => ({ ...x, sec: x.sec ?? r })) } : {}),
+  }
+}
+/** Ein Satz als Text: "20 kg × 4", "15 s", "5 kg × 15 s". */
+export const setText = (x: SetEntry) => `${x.kg ? `${x.kg} kg × ` : ''}${x.sec !== undefined ? `${x.sec} s` : (x.reps ?? '–')}`
+
 /** Zählbar sind Übungen mit Wiederholungen, keine Dehnungen und Mobilisationen. */
-const counts = (e: Exercise) => !!(e.reps || e.setsDetail?.some((x) => x.reps)) && !['mobility', 'stretch'].includes(defOf(exKey(e))?.cat ?? '') && (e.stravaType ?? defOf(exKey(e))?.strava) !== 'STRETCH'
+const counts = (e: Exercise) => !!(e.reps || e.setsDetail?.some((x) => x.reps || (x.sec && isHold(e)))) && !['mobility', 'stretch'].includes(defOf(exKey(e))?.cat ?? '') && (e.stravaType ?? defOf(exKey(e))?.strava) !== 'STRETCH'
 const isLeg = (key: string) => ['knee', 'ankle'].includes(defOf(key)?.cat ?? '') || /squat|kniebeuge|kreuzheb|deadlift|bss/i.test(`${key} ${defOf(key)?.name ?? ''}`)
 
 const kgOf = (load?: string) => {
   const m = /(\d+(?:[.,]\d+)?)\s*kg/i.exec(load ?? '')
   return m ? Number(m[1].replace(',', '.')) : undefined
 }
-export const setsOf = (e: Exercise): SetEntry[] => (e.setsDetail?.length ? e.setsDetail : Array.from({ length: e.sets ?? 1 }, () => ({ reps: e.reps, kg: kgOf(e.load) })))
-const reps = (l: SetEntry[]) => l.reduce((a, x) => a + (x.reps ?? 0), 0)
+export const setsOf = (raw: Exercise): SetEntry[] => {
+  const e = normHold(raw)
+  return e.setsDetail?.length ? e.setsDetail : Array.from({ length: e.sets ?? 1 }, () => ({ reps: e.reps, kg: kgOf(e.load), ...(isHold(e) ? { sec: e.durationSec } : {}) }))
+}
+const amount = (x: SetEntry) => x.sec ?? x.reps
+const reps = (l: SetEntry[]) => l.reduce((a, x) => a + (amount(x) ?? 0), 0)
 const topKg = (l: SetEntry[]) => Math.max(0, ...l.map((x) => x.kg ?? 0))
 
-/** "3 × 15" bzw. "3 × 5 mit 20 kg", bei ungleichen Sätzen alle Werte. */
+/** "3 × 15", "3 × 15 s" bzw. "3 × 5 mit 20 kg", bei ungleichen Sätzen alle Werte. */
 export function setsText(l: SetEntry[]): string {
-  const r = [...new Set(l.map((x) => x.reps ?? 0))]
+  const r = [...new Set(l.map((x) => amount(x) ?? 0))]
   const kg = topKg(l)
-  return `${r.length === 1 ? `${l.length} × ${r[0]}` : l.map((x) => x.reps ?? '–').join(', ')}${kg ? ` mit ${kg} kg` : ''}`
+  return `${r.length === 1 ? `${l.length} × ${r[0]}` : l.map((x) => amount(x) ?? '–').join(', ')}${l.some((x) => x.sec !== undefined) ? ' s' : ''}${kg ? ` mit ${kg} kg` : ''}`
 }
 
 export interface ExDay {
@@ -33,13 +52,14 @@ export interface ExDay {
   session: Session
   sets: SetEntry[] // schwächere Seite, wenn links und rechts getrennt erfasst sind
   kg: number
-  reps: number
+  reps: number // bei Halteübungen Sekunden
 }
 export interface ExHistory {
   key: string
   name: string
   days: ExDay[]
-  weighted: boolean // Gewicht im Spiel: dann zeigt die Kurve kg, sonst Wiederholungen
+  weighted: boolean // Gewicht im Spiel: dann zeigt die Kurve kg, sonst Wiederholungen bzw. Sekunden
+  hold: boolean
 }
 
 /** Erledigte Einheiten je Übung, älteste zuerst. */
@@ -52,7 +72,7 @@ export function exerciseHistory(sessions: Session[]): ExHistory[] {
     for (const e of s.exercises!) {
       if (!counts(e) || (ticked && !e.done)) continue
       const key = exKey(e)
-      const h = out.get(key) ?? { key, name: defOf(key)?.name ?? key, days: [], weighted: false }
+      const h = out.get(key) ?? { key, name: defOf(key)?.name ?? key, days: [], weighted: false, hold: isHold(e) }
       const sets = setsOf(e)
       const day: ExDay = { date: s.date, session: s, sets, kg: topKg(sets), reps: reps(sets) }
       const last = h.days[h.days.length - 1]
@@ -110,7 +130,7 @@ const repCap = (r: number, weighted: boolean) => (weighted ? Math.max(r, 12) : r
  */
 export function exerciseSteps(planned: Session[], all: Session[], checks: Checks = {}, injured?: BodyPart): ExStep[] {
   const plan = new Map<string, Exercise>()
-  for (const s of [...planned].sort((a, b) => a.date.localeCompare(b.date))) for (const e of s.type === 'campus' ? [] : (s.exercises ?? [])) if (counts(e)) plan.set(exKey(e), e)
+  for (const s of [...planned].sort((a, b) => a.date.localeCompare(b.date))) for (const e of s.type === 'campus' ? [] : (s.exercises ?? [])) if (counts(e) && !isHold(e)) plan.set(exKey(e), e)
   const hist = new Map(exerciseHistory(all).map((h) => [h.key, h]))
   return [...plan].map(([key, e]) => {
     const leg = !!injured || isLeg(key)

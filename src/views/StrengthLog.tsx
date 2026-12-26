@@ -11,6 +11,7 @@ import { SketchStrip } from './RoutineView'
 import { fmtSec } from './RoutineTimer'
 import { Sketch } from '../components/Sketch'
 import { fmtDuration, today } from '../lib/dates'
+import { setText } from '../lib/exerciseLog'
 import { beep } from '../lib/progressor'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
@@ -21,12 +22,14 @@ import type { AppConfig, Exercise, Session, StrengthRoutine } from '../lib/types
 interface LiveSet {
   kg?: number
   reps?: number
+  sec?: number // Halteübung: Sekunden statt Wiederholungen
   done: boolean
 }
 interface LiveItem {
   ex: string // Bibliotheks-id oder freier Name
   name?: string // Name aus dem Plan (z.B. "Lateral Step-down links")
   note?: string
+  timed?: boolean // Sätze in Sekunden
   sets: LiveSet[]
 }
 interface LiveStrength {
@@ -40,9 +43,16 @@ interface LiveStrength {
 }
 
 const KEY = 'ta-live-kraft'
+/** Halteübungen in Sekunden, auch wenn sie noch mit Wiederholungen gespeichert sind. */
+const withTime = (it: LiveItem): LiveItem => {
+  const hold = !!exDef(it.ex)?.hold
+  if (!hold && !it.timed && !it.sets.some((s) => s.sec !== undefined)) return it
+  return { ...it, timed: true, sets: it.sets.map(({ reps, ...s }) => ({ ...s, sec: s.sec ?? (hold ? reps : undefined) })) }
+}
 const load = (): LiveStrength | null => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const l = JSON.parse(localStorage.getItem(KEY) ?? 'null') as LiveStrength | null
+    return l && { ...l, items: (l.items ?? []).map(withTime) }
   } catch {
     return null
   }
@@ -53,7 +63,7 @@ export const timedRoutine = (id: string, config: AppConfig): TimedRoutine | unde
   [...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])].find((r) => r.id === id)
 
 const fromRoutine = (r: StrengthRoutine): LiveItem[] =>
-  r.items.map((x) => ({ ex: x.ex, name: x.name, sets: (x.sets.length ? x.sets : [{}]).map((st) => ({ kg: st.kg, reps: st.reps, done: false })) }))
+  r.items.map((x) => withTime({ ex: x.ex, name: x.name, sets: (x.sets.length ? x.sets : [{}]).map((st) => ({ ...st, done: false })) }))
 
 /** Timer-Routine (Rumpf, Mobilität …) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
 export function addCoreToStrength(id: string, done: number, sec: number) {
@@ -68,7 +78,7 @@ function lastItems(sessions: Session[]): LiveItem[] | undefined {
     .sort((a, b) => (b.date + (b.time ?? '')).localeCompare(a.date + (a.time ?? '')))[0]
   return last?.exercises
     ?.filter((e) => e.code && exDef(e.code))
-    .map((e) => ({ ex: e.code!, sets: (e.setsDetail ?? []).map((x) => ({ kg: x.kg, reps: x.reps, done: false })) }))
+    .map((e) => withTime({ ex: e.code!, sets: (e.setsDetail ?? []).map((x) => ({ ...x, done: false })) }))
 }
 
 export function StrengthLog() {
@@ -112,7 +122,7 @@ export function StrengthLog() {
     return (
       <div className="page tracker">
         <h2>🏋️ Krafttraining</h2>
-        <p className="muted">Übungen wählen, pro Satz Gewicht und Wiederholungen eintragen und abhaken. Nach jedem Satz läuft die Pause.</p>
+        <p className="muted">Übungen wählen, pro Satz Gewicht und Wiederholungen (bei Halteübungen Sekunden) eintragen und abhaken. Nach jedem Satz läuft die Pause.</p>
         <button className="trk-save" onClick={() => (setLive({ startedAt: Date.now(), items: [], restSec: 120 }), setPicker(true))}>
           ▶ Neues Training
         </button>
@@ -145,7 +155,7 @@ export function StrengthLog() {
     const cur = item.sets[k]
     // Abgehakter Satz: Gewicht und Wdh. in die folgenden, noch leeren Sätze übernehmen
     const sets = item.sets.map((s, j) =>
-      j === k ? { ...s, done: nowDone } : nowDone && j > k && !s.done ? { ...s, kg: s.kg ?? cur.kg, reps: s.reps ?? cur.reps } : s,
+      j === k ? { ...s, done: nowDone } : nowDone && j > k && !s.done ? { ...s, kg: s.kg ?? cur.kg, reps: s.reps ?? cur.reps, sec: s.sec ?? cur.sec } : s,
     )
     setLive({ ...live, items: live.items.map((x, j) => (j === i ? { ...item, sets } : x)), restUntil: nowDone ? Date.now() + live.restSec * 1000 : live.restUntil })
   }
@@ -182,7 +192,7 @@ export function StrengthLog() {
                 <b>{it.name ?? d?.name ?? it.ex}</b>
                 <span className="sub">
                   {it.note ?? d?.cue}
-                  {d?.perSide && !/links|rechts/i.test(it.name ?? '') ? ' · Wdh. je Seite' : ''}
+                  {d?.perSide && !/links|rechts/i.test(it.name ?? '') ? (it.timed ? ' · Sekunden je Seite' : ' · Wdh. je Seite') : ''}
                 </span>
               </span>
               <button className="icon" onClick={() => setLive({ ...live, items: live.items.filter((_, j) => j !== i) })} aria-label="Übung entfernen">
@@ -192,14 +202,14 @@ export function StrengthLog() {
             <div className="str-sets">
               <span className="str-h">Satz</span>
               <span className="str-h">kg</span>
-              <span className="str-h">Wdh.</span>
+              <span className="str-h">{it.timed ? 'Sek.' : 'Wdh.'}</span>
               <span />
               {it.sets.map((s, k) => (
-                <SetRow key={k} n={k + 1} s={s} onChange={(ns) => upd(i, { ...it, sets: it.sets.map((x, j) => (j === k ? ns : x)) })} onToggle={() => toggle(i, k)} />
+                <SetRow key={k} n={k + 1} s={s} timed={it.timed} onChange={(ns) => upd(i, { ...it, sets: it.sets.map((x, j) => (j === k ? ns : x)) })} onToggle={() => toggle(i, k)} />
               ))}
             </div>
             <div className="str-actions">
-              <button className="btn small" onClick={() => upd(i, { ...it, sets: [...it.sets, { ...(it.sets.at(-1) ?? { reps: d?.reps }), done: false }] })}>
+              <button className="btn small" onClick={() => upd(i, { ...it, sets: [...it.sets, { ...(it.sets.at(-1) ?? (it.timed ? { sec: d?.sec } : { reps: d?.reps })), done: false }] })}>
                 ＋ Satz
               </button>
               {it.sets.length > 0 && (
@@ -265,7 +275,7 @@ export function StrengthLog() {
                 disabled={!saveAs.trim()}
                 onClick={async () => {
                   const name = saveAs.trim()
-                  const items = live.items.map((x) => ({ ex: x.ex, ...(x.name ? { name: x.name } : {}), sets: x.sets.map((st) => ({ kg: st.kg, reps: st.reps })) }))
+                  const items = live.items.map((x) => ({ ex: x.ex, ...(x.name ? { name: x.name } : {}), sets: x.sets.map((st) => ({ kg: st.kg, reps: st.reps, sec: st.sec })) }))
                   const same = own.find((r) => r.name.toLowerCase() === name.toLowerCase())
                   const list = same ? own.map((r) => (r.id === same.id ? { ...r, name, items } : r)) : [...own, { id: newId(), name, items }]
                   await saveConfig({ ...config, strengthRoutines: list })
@@ -295,7 +305,7 @@ export function StrengthLog() {
             <span className="rest-next">
               Als Nächstes: <b>{nameOf(cur)}</b> · Satz {curSet + 1}/{cur.sets.length}
               {cur.sets[curSet]?.kg ? ` · ${cur.sets[curSet].kg} kg` : ''}
-              {cur.sets[curSet]?.reps ? ` × ${cur.sets[curSet].reps}` : ''}
+              {cur.sets[curSet]?.reps ? ` × ${cur.sets[curSet].reps}` : cur.sets[curSet]?.sec ? ` · ${cur.sets[curSet].sec} s` : ''}
             </span>
           )}
         </div>
@@ -316,7 +326,7 @@ export function StrengthLog() {
         <Picker
           onPick={(id) => {
             const d = exDef(id)
-            setLive({ ...live, items: [...live.items, { ex: id, sets: Array.from({ length: d?.sets ?? 3 }, () => ({ reps: d?.reps, done: false })) }] })
+            setLive({ ...live, items: [...live.items, withTime({ ex: id, sets: Array.from({ length: d?.sets ?? 3 }, () => ({ ...(d?.hold ? { sec: d.sec } : { reps: d?.reps }), done: false })) })] })
             setPicker(false)
           }}
           onClose={() => setPicker(false)}
@@ -342,13 +352,13 @@ function alertHint(text: string) {
   setTimeout(() => el.remove(), 2500)
 }
 
-function SetRow({ n, s, onChange, onToggle }: { n: number; s: LiveSet; onChange: (s: LiveSet) => void; onToggle: () => void }) {
+function SetRow({ n, s, timed, onChange, onToggle }: { n: number; s: LiveSet; timed?: boolean; onChange: (s: LiveSet) => void; onToggle: () => void }) {
   const num = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')))
   return (
     <>
       <span className="str-n">{n}</span>
       <input className="kg-in" type="number" inputMode="decimal" step="0.5" value={s.kg ?? ''} placeholder="0" onChange={(e) => onChange({ ...s, kg: num(e.target.value) })} />
-      <input className="kg-in" type="number" inputMode="numeric" value={s.reps ?? ''} placeholder="–" onChange={(e) => onChange({ ...s, reps: num(e.target.value) })} />
+      <input className="kg-in" type="number" inputMode="numeric" aria-label={timed ? 'Sekunden' : 'Wiederholungen'} value={(timed ? s.sec : s.reps) ?? ''} placeholder="–" onChange={(e) => onChange({ ...s, [timed ? 'sec' : 'reps']: num(e.target.value) })} />
       <button className={`str-check ${s.done ? 'on' : ''}`} onClick={onToggle} aria-label={s.done ? 'Satz offen' : 'Satz erledigt'}>
         ✓
       </button>
@@ -480,15 +490,16 @@ function Finish({
       const d = exDef(it.ex)
       const done = it.sets.filter((s) => s.done)
       const kgs = [...new Set(done.map((s) => s.kg ?? 0))]
-      const reps = [...new Set(done.map((s) => s.reps ?? 0))]
+      const reps = [...new Set(done.map((s) => (it.timed ? s.sec : s.reps) ?? 0))]
+      const same = reps.length === 1 && reps[0] ? reps[0] : undefined
       return {
         name: it.name ?? d?.name ?? it.ex,
         code: d ? it.ex : undefined,
         stravaType: d?.strava,
         sets: done.length,
-        reps: reps.length === 1 && reps[0] ? reps[0] : undefined,
+        ...(it.timed ? { durationSec: same } : { reps: same }),
         load: kgs.length === 1 ? (kgs[0] ? `${kgs[0]} kg` : undefined) : `${Math.min(...kgs)}–${Math.max(...kgs)} kg`,
-        setsDetail: done.map((s) => ({ kg: s.kg, reps: s.reps })),
+        setsDetail: done.map((s) => (it.timed ? { kg: s.kg, sec: s.sec } : { kg: s.kg, reps: s.reps })),
         done: done.length > 0,
       }
     })
@@ -557,7 +568,7 @@ function Finish({
         .filter((e) => e.setsDetail)
         .map((e) => (
           <div key={e.name} className="muted">
-            {e.name}: {e.setsDetail?.map((x) => `${x.kg ? `${x.kg} kg × ` : ''}${x.reps ?? '–'}`).join(', ')}
+            {e.name}: {e.setsDetail?.map(setText).join(', ')}
           </div>
         ))}
       {coreNames.length > 0 && <div className="muted">Routinen: {coreNames.join(', ')}</div>}

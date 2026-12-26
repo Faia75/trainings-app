@@ -31,8 +31,8 @@ export function ExerciseProgress({ sessions, title }: { sessions: Session[]; tit
         </select>
       )}
       <DateLines
-        series={[{ key: h.key, label: h.weighted ? 'schwerster Satz' : 'Wiederholungen pro Einheit', color: '#ec4899', points: h.days.map((d) => ({ date: d.date, value: h.weighted ? d.kg : d.reps })) }]}
-        unit={h.weighted ? 'kg' : 'Wdh.'}
+        series={[{ key: h.key, label: h.weighted ? 'schwerster Satz' : h.hold ? 'Sekunden pro Einheit' : 'Wiederholungen pro Einheit', color: '#ec4899', points: h.days.map((d) => ({ date: d.date, value: h.weighted ? d.kg : d.reps })) }]}
+        unit={h.weighted ? 'kg' : h.hold ? 's' : 'Wdh.'}
         digits={h.weighted ? 1 : 0}
       />
       <div className="ex-days">
