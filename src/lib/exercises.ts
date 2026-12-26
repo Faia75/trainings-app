@@ -73,7 +73,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'belt-squat', name: 'Kniebeuge Maschine (Gurt)', cat: 'strength', strava: 'BELT_SQUAT', cue: 'Gurt an der Hüfte zieht nach unten, Rücken ohne Last. Kontrolliert tief.', sets: 3, reps: 8 },
   { id: 'db-row', name: 'Einarmiges Rudern', cat: 'strength', strava: 'DUMBBELL_ROW', cue: 'Rücken flach, Ellbogen nah am Körper zur Hüfte ziehen.', perSide: true, sets: 3, reps: 10 },
   { id: 'side-er', name: 'Schulter-Aussenrotation Seitenlage', cat: 'strength', strava: 'FORTY_FIVE_DEGREE_CABLE_EXTERNAL_ROTATION', cue: 'Ellbogen 90° an der Seite (Tuch darunter), Unterarm langsam nach oben drehen.', perSide: true, sets: 3, reps: 15 },
-  { id: 'ohp', name: 'Schulterdrücken sitzend', cat: 'strength', strava: 'SEATED_DUMBBELL_SHOULDER_PRESS', cue: 'Lehne fast senkrecht, Füsse fest am Boden. Hanteln senkrecht über den Kopf drücken, kein Hohlkreuz.', sets: 3, reps: 8 },
+  { id: 'ohp', name: 'Schulterdrücken sitzend (Langhantel)', cat: 'strength', strava: 'SEATED_BARBELL_PRESS', cue: 'Lehne fast senkrecht, Füsse fest am Boden. Stange nah am Gesicht vorbei über den Kopf drücken, kein Hohlkreuz.', sets: 3, reps: 8 },
   { id: 'dips', name: 'Dips', cat: 'strength', strava: 'BODY_WEIGHT_DIP', cue: 'Schultern tief halten, bis Oberarm parallel, dann hochdrücken.', sets: 3, reps: 8 },
   { id: 'pushup', name: 'Liegestütz', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Körper als Brett, Ellbogen ca. 45° zum Körper.', sets: 3, reps: 15 },
   { id: 'bss', name: 'Bulgarian Split Squat', cat: 'strength', strava: 'DUMBBELL_BULGARIAN_SPLIT_SQUATS', cue: 'Hinterer Fuss auf der Bank, vorderes Knie stabil über dem Fuss.', perSide: true, sets: 3, reps: 8 },
