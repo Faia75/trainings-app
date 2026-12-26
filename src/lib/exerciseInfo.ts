@@ -351,13 +351,13 @@ export const EX_INFO: Record<string, ExInfo> = {
   ohp: {
     t: { strength: S('shoulder', 'triceps', 'upper-back') },
     feel: 'Schultern und Trizeps, nicht im unteren Rücken.',
-    steps: ['Lehne auf etwa 75 bis 80° stellen, Rücken anlehnen, Füsse flach am Boden.', 'Hanteln auf Schulterhöhe, Ellbogen leicht vor dem Körper.', 'Senkrecht über den Kopf drücken, bis die Arme gestreckt sind.', 'Kontrolliert zurück auf Schulterhöhe.'],
-    tips: ['Hanteln zum Start mit den Oberschenkeln hochhelfen.', 'Oben Schultern aktiv hochschieben.'],
-    errors: ['Hohlkreuz, Rippen kommen nach vorn.', 'Lehne zu flach, dann drückt vor allem die Brust.'],
+    steps: ['Lehne auf etwa 75 bis 80° stellen, Rücken anlehnen, Füsse flach am Boden.', 'Stange etwas weiter als schulterbreit greifen und auf die obere Brust nehmen, Ellbogen leicht vor der Stange.', 'Nah am Gesicht vorbei hochdrücken, bis sie über den Schultern steht und die Arme gestreckt sind.', 'Kontrolliert zurück bis auf Kinn- oder Schlüsselbeinhöhe.'],
+    tips: ['Stange aus dem Rack auf Schulterhöhe nehmen, Sicherungen einstellen.', 'Handgelenke gerade über den Ellbogen.', 'Oben Schultern aktiv hochschieben.'],
+    errors: ['Stange hinter den Nacken senken, belastet die Schulter.', 'Hohlkreuz, Rippen kommen nach vorn.', 'Lehne zu flach, dann drückt vor allem die Brust.'],
     tempo: '1 s hoch, 2 s ablassen. 2 Wiederholungen in Reserve.',
-    easier: 'Leichtere Hanteln oder einarmig',
+    easier: 'Nur die Stange oder Kurzhanteln',
     harder: 'Im Stehen (mehr Rumpfarbeit) oder 3 s ablassen',
-    caution: 'Stechen oben in der Schulter: Arme leicht vor den Körper nehmen, Handflächen zueinander, weniger hoch.',
+    caution: 'Stechen oben in der Schulter: weniger Gewicht und nur bis Kinnhöhe senken, sonst Kurzhanteln mit Handflächen zueinander.',
   },
   dips: {
     t: { strength: S('triceps', 'chest', 'shoulder') },

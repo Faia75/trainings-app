@@ -157,8 +157,8 @@ export const ANIMS: Record<string, Anim> = {
     back: 1,
     frames: [
       {
-        a1: [[47, 34], [51, 22.5]], a2: [[48.5, 33], [53, 22]],
-        props: [{ k: 'rect', x: 37, y: 47, w: 22, h: 4, legs: true }, { k: 'line', d: 'M39,47 L34,20' }, { k: 'db', x: 52, y: 21 }],
+        a1: [[47, 34], [52, 23]], a2: [[48.5, 33], [53, 22]],
+        props: [{ k: 'rect', x: 37, y: 47, w: 22, h: 4, legs: true }, { k: 'line', d: 'M39,47 L34,20' }, { k: 'plate', x: 52.5, y: 22, r: 5 }],
       },
     ],
   },

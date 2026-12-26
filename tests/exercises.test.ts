@@ -15,6 +15,7 @@ test('Übungsname findet die richtige Übung, auch wenn ein kürzerer Name darin
   expect(id('Rumänisches Kreuzheben')).toBe('rdl')
   expect(id('Schulterdrücken')).toBe('ohp')
   expect(id('Schulterdrücken mit Kurzhanteln im Sitzen')).toBe('ohp')
+  expect(id('Schulterdrücken mit Langhantel im Sitzen')).toBe('ohp')
   expect(id('Overhead Press')).toBe('ohp')
   expect(id('Bulgarian Split Squat')).toBe('bss')
   expect(id('Tibialis Raises an der Wand')).toBe('tib-raise')
