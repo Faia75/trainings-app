@@ -501,6 +501,10 @@ nav button { padding: 4px 8px; position: relative; }
 .sketch .sk-mat path { fill: none; stroke-width: .7; opacity: .6; }
 .sketch .sk-label { fill: var(--muted); font-size: 7px; }
 .sketch .sk-missing { fill: var(--muted); font-size: 30px; }
+.ex-search { position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 5; background: var(--bg); padding: 8px 0; }
+.ex-search input { padding: 11px 48px 11px 14px; border-radius: 12px; appearance: none; -webkit-appearance: none; }
+.ex-search input::-webkit-search-cancel-button { display: none; }
+.ex-search button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; background: none; border: 0; color: var(--muted); }
 .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .ex-tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: var(--text); }
 .ex-tile b { font-size: .85rem; }

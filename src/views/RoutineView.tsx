@@ -1,32 +1,95 @@
-import { useState } from 'react'
-import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, routineSec, sketchOf, type ExCat, type TimedRoutine } from '../lib/exercises'
+import { useMemo, useRef, useState } from 'react'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, routineSec, sketchOf, type ExCat, type ExDef, type TimedRoutine } from '../lib/exercises'
+import { searchExercises } from '../lib/exerciseSearch'
 import { Sketch } from '../components/Sketch'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import { fmtSec } from './RoutineTimer'
 
-/** Übungsbibliothek: alle Übungen mit Skizze und Hinweis. */
-export function ExerciseGallery() {
+function ExerciseTile({ e, onOpen }: { e: ExDef; onOpen: () => void }) {
+  return (
+    <button className="ex-tile" onClick={onOpen}>
+      <Sketch {...sketchOf(e)} size={120} />
+      <b>{e.name}</b>
+      <span>{e.cue}</span>
+      <span className="ex-more">ⓘ Details & Animation</span>
+    </button>
+  )
+}
+
+/** Übungsbibliothek: alle Übungen mit Skizze und Hinweis, durchsuchbar. */
+export function ExerciseGallery({ initial = '' }: { initial?: string }) {
+  const [q, setQ] = useState(initial)
+  const input = useRef<HTMLInputElement>(null)
   const cats = [...new Set(EXERCISES.map((e) => e.cat))]
+  const searching = !!q.trim()
+  const hits = useMemo(() => searchExercises(q), [q])
+  const search = (v: string) => {
+    setQ(v)
+    window.scrollTo(0, 0) // beste Treffer stehen oben
+  }
+  const open = (id: string) => {
+    // Suche in der Adresse merken, damit «Zurück» wieder die Treffer zeigt
+    history.replaceState(history.state, '', searching ? `#/uebungen?q=${encodeURIComponent(q.trim())}` : '#/uebungen')
+    go(`uebungen/${id}`, { keepScroll: true })
+  }
+  const grid = (list: ExDef[]) => (
+    <div className="ex-grid">
+      {list.map((e) => (
+        <ExerciseTile key={e.id} e={e} onOpen={() => open(e.id)} />
+      ))}
+    </div>
+  )
   return (
     <div className="page">
       <h2>Übungen</h2>
       <p className="muted">Übung antippen: Zielbereich, Animation und worauf du achten solltest.</p>
-      {cats.map((c) => (
-        <section key={c}>
-          <h3>{EX_CAT_LABEL[c]}</h3>
-          <div className="ex-grid">
-            {EXERCISES.filter((e) => e.cat === c).map((e) => (
-              <button key={e.id} className="ex-tile" onClick={() => go(`uebungen/${e.id}`)}>
-                <Sketch {...sketchOf(e)} size={120} />
-                <b>{e.name}</b>
-                <span>{e.cue}</span>
-                <span className="ex-more">ⓘ Details & Animation</span>
-              </button>
-            ))}
-          </div>
+      <form
+        className="ex-search"
+        role="search"
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          input.current?.blur() // «Suchen» auf der Tastatur klappt sie ein
+        }}
+      >
+        <input
+          ref={input}
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label="Übungen durchsuchen"
+          placeholder="Übung oder Muskel suchen"
+          value={q}
+          onChange={(ev) => search(ev.target.value)}
+        />
+        {q && (
+          <button
+            type="button"
+            aria-label="Suche löschen"
+            onClick={() => {
+              search('')
+              input.current?.focus()
+            }}
+          >
+            ✕
+          </button>
+        )}
+      </form>
+      {searching ? (
+        <section>
+          <h3 role="status">{hits.length === 1 ? '1 Treffer' : `${hits.length} Treffer`}</h3>
+          {hits.length ? grid(hits) : <p className="muted">Keine Übung zu «{q.trim()}» gefunden. Versuche einen Muskel wie «Waden» oder einen Bereich wie «Rumpf».</p>}
         </section>
-      ))}
+      ) : (
+        cats.map((c) => (
+          <section key={c}>
+            <h3>{EX_CAT_LABEL[c]}</h3>
+            {grid(EXERCISES.filter((e) => e.cat === c))}
+          </section>
+        ))
+      )}
     </div>
   )
 }

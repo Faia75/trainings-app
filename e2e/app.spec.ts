@@ -375,6 +375,28 @@ test('Einheit: Übung antippen öffnet die Bibliothek, Kästchen hakt ab, Zurüc
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y)
 })
 
+test('Übungsbibliothek: Suche filtert, bleibt nach «Zurück» stehen und lässt sich löschen', async ({ page }) => {
+  await setup(page)
+  await page.goto('/#/uebungen')
+  const box = page.getByRole('searchbox', { name: 'Übungen durchsuchen' })
+  const tiles = page.locator('.ex-tile')
+  const all = await tiles.count()
+
+  await box.fill('kreuzheben')
+  await expect(tiles.first()).toContainText(/kreuzheben/i)
+  expect(await tiles.count()).toBeLessThan(all)
+  await page.getByRole('button', { name: /^Rumänisches Kreuzheben/ }).click()
+  await expect(page).toHaveURL(/#\/uebungen\/rdl$/)
+  await page.getByRole('button', { name: '‹ Zurück' }).click()
+  await expect(box).toHaveValue('kreuzheben')
+
+  await box.fill('xyzxyz')
+  await expect(page.getByText('Keine Übung zu «xyzxyz» gefunden')).toBeVisible()
+  await page.getByRole('button', { name: 'Suche löschen' }).click()
+  await expect(box).toHaveValue('')
+  await expect(tiles).toHaveCount(all)
+})
+
 test('Muskelkarte: Bereich antippen hebt ihn hervor und blendet die anderen ab', async ({ page }) => {
   await setup(page)
   await page.goto('/#/uebungen/weighted-pullup')
