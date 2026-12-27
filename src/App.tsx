@@ -134,7 +134,7 @@ export default function App() {
       view = <MobilityLog />
       break
     case 'uebungen':
-      view = a ? <ExerciseDetail key={a} id={a} /> : <ExerciseGallery />
+      view = a ? <ExerciseDetail key={a} id={a} /> : <ExerciseGallery key={query.toString()} initial={query.get('q') ?? ''} />
       break
     case 'messen':
       view = <FingerTrainer key="free" />
