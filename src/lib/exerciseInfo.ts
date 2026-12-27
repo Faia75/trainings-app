@@ -809,6 +809,17 @@ export const EX_INFO: Record<string, ExInfo> = {
     easier: 'Im Sitzen gegen eine Wand',
     harder: 'Schwererer Ball',
   },
+  'explosive-pushup': {
+    t: { strength: S('chest', 'triceps', 'shoulder', 'abs') },
+    feel: 'Schnelle Streckung in Brust und Trizeps, der Rumpf hält. Kein Brennen.',
+    steps: ['Hände etwas breiter als die Schultern auf eine rutschfeste, stabile Bank.', 'Körper als Brett, zügig absenken bis knapp über die Bank.', 'Ohne Pause so schnell wie möglich abdrücken, bis die Hände kurz abheben.', 'Weich mit gebeugten Ellbogen landen, neu ausrichten, nächste Wiederholung.'],
+    tips: ['Zuerst 1 bis 2 Sätze ruhige Liegestütze zum Aufwärmen.', 'Tempo zählt, nicht die Höhe.', 'Zwischen den Sätzen 2 min Pause.'],
+    errors: ['Hüfte hängt durch.', 'Mit gestreckten Armen landen.', 'Weitermachen, wenn du langsamer wirst.'],
+    tempo: 'Zügig runter, maximal schnell hoch. Satz beenden, sobald das Tempo nachlässt.',
+    easier: 'Höhere Auflage oder schnell drücken, ohne abzuheben',
+    harder: 'Tiefere Auflage, später am Boden',
+    caution: 'Die Bank darf nicht rutschen oder kippen. Bei Schmerz in Finger, Handgelenk oder Schulter über 2 von 10 aufhören.',
+  },
   'plank-march': {
     t: { strength: S('abs', 'obliques', 'shoulder', 'glutes') },
     feel: 'Ganzer Rumpf, mit jedem Fusswechsel etwas mehr.',

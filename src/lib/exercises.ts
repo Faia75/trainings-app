@@ -100,6 +100,7 @@ export const EXERCISES: ExDef[] = [
   { id: 'db-press-single', name: 'Einarmiges Schulterdrücken im Stand', cat: 'strength', strava: 'STANDING_SINGLE_ARM_SHOULDER_PRESS', cue: 'Gesäss und Bauch fest. Kurzhantel von der Schulter senkrecht hochdrücken, Oberkörper bleibt gerade.', perSide: true, sets: 3, reps: 8 },
   { id: 'single-leg-rdl', name: 'Einbeiniges Kreuzheben', cat: 'strength', strava: 'SINGLE_LEG_DUMBBELL_ROMANIAN_DEADLIFTS', cue: 'Standbein leicht gebeugt, freies Bein lang nach hinten. In 3 s aus der Hüfte kippen, Becken bleibt gerade.', perSide: true, sets: 3, reps: 8 },
   { id: 'med-ball-throw', name: 'Medizinballstoss', cat: 'strength', strava: 'MEDICINE_BALL_OVERHEAD_THROWS', cue: 'Ball vor der Brust, Füsse fest am Boden. Mit beiden Armen explosiv schräg nach oben stossen, rund 45°.', sets: 4, reps: 4 },
+  { id: 'explosive-pushup', name: 'Explosive Liegestütze', cat: 'strength', strava: 'PUSH_UP_GENERIC', cue: 'Hände auf einer stabilen Bank. Zügig absenken, so schnell wie möglich abdrücken, bis die Hände kurz abheben. Weich landen.', sets: 4, reps: 4 },
   // Rumpf
   { id: 'jackknife', name: 'Klappmesser', cat: 'core', strava: 'V_UP', cue: 'Arme und Beine gestreckt zusammenführen. Beim Ablassen den unteren Rücken in den Boden drücken.' },
   { id: 'side-plank-r', name: 'Seitstütz rechts', cat: 'core', hold: true, strava: 'SIDE_PLANK', sketch: 'side-plank', cue: 'Auf dem rechten Unterarm, Körper gerade, Hüfte hoch.' },
@@ -155,6 +156,7 @@ const ALIASES: [RegExp, string][] = [
   [/copenhagen/i, 'copenhagen'],
   [/bulgar|split.?squat/i, 'bss'],
   [/push.?up.?plus/i, 'pushup-plus'],
+  [/(explosiv|plyo|klatsch|clap).*(liegest|push.?up)/i, 'explosive-pushup'],
   [/soleus/i, 'soleus-raise'],
   [/calf.?raise/i, 'calf-raise'],
   [/abdukt|hip.?abduct/i, 'hip-abduction'],

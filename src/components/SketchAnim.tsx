@@ -331,6 +331,20 @@ export const ANIMS: Record<string, Anim> = {
       },
     ],
   },
+  // Punkte einfach überblenden, sonst knicken die Knie auf dem Weg ein.
+  'explosive-pushup': {
+    flat: true,
+    steady: true,
+    move: 0.25,
+    back: 0.14,
+    hold: 0.12,
+    holdOther: 0,
+    frames: [
+      { h: [69, 26], n: [62, 31], p: [40.5, 46.4], a1: [[64, 39.8], [66, 48]], a2: [[66, 39.8], [68, 48]], l1: [[29.2, 54.4], [17, 63]], l2: [[29.2, 55.4], [17, 64]], props: [{ k: 'rect', x: 57, y: 48, w: 22, h: 4, legs: true }] },
+      { h: [72.8, 31.8], n: [65.7, 36.3], p: [42.3, 49.2], a1: [[59.8, 42.9], [66, 48]], a2: [[61.8, 43], [68, 48]], l1: [[30.1, 55.8], [17, 63]], l2: [[30.1, 56.8], [17, 64]], props: [{ k: 'rect', x: 57, y: 48, w: 22, h: 4, legs: true }] },
+      { h: [75.5, 38], n: [68, 42], p: [43.7, 52.1], a1: [[59.2, 44], [66, 48]], a2: [[61, 44.5], [68, 48]], l1: [[30.8, 57.4], [17, 63]], l2: [[30.8, 58.4], [17, 64]], props: [{ k: 'rect', x: 57, y: 48, w: 22, h: 4, legs: true }] },
+    ],
+  },
   'med-ball-throw': {
     move: 1.2,
     back: 0.35,
