@@ -570,6 +570,13 @@ export const POSES: Record<string, Pose> = {
     l1: [[48, 52], [47, 64]], l2: [[39, 52], [35, 64]],
     props: [{ k: 'circle', x: 66, y: 3, r: 4.5 }, { k: 'line', d: 'M72,24 L84,12 M79,12 L84,12 L84,17', dash: true, accent: true }],
   },
+  // Hände auf der Bank, im höchsten Punkt kurz in der Luft.
+  'explosive-pushup': {
+    h: [66, 21.5], n: [59, 27], p: [39, 44.3],
+    a1: [[62.5, 35.3], [66, 42.5]], a2: [[64.5, 35], [68, 42]],
+    l1: [[28.3, 53.3], [17, 63]], l2: [[28.3, 54.3], [17, 64]],
+    props: [{ k: 'rect', x: 57, y: 48, w: 22, h: 4, legs: true }, { k: 'line', d: 'M86,46 L86,32 M83,35 L86,32 L89,35', dash: true, accent: true }],
+  },
   'plank-march': {
     h: [75, 48], n: [68, 52], p: [44, 55],
     a1: [[68, 63], [79, 63]], a2: [[69, 63.5], [80, 64]],
