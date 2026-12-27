@@ -475,6 +475,107 @@ export const POSES: Record<string, Pose> = {
     l1: [[31, 58], [17, 63]], l2: [[31, 59], [17, 64]],
     props: [{ k: 'line', d: 'M58,38 L58,28 M55,31 L58,28 L61,31', dash: true, accent: true }],
   },
+  // ---------- Hüfte aktiv, Schulter und Brustwirbelsäule ----------
+  // Von vorn: Knie kreist vorn hoch, nach aussen und hinten herum.
+  'hip-circles': {
+    h: [50, 11], n: [50, 19], p: [50, 39],
+    a1: [[59, 28], [53, 37]], a2: [[41, 25], [32, 21]],
+    l1: [[64, 38], [63, 51]], l2: [[49, 51.5], [48, 64]],
+    props: [{ k: 'rect', x: 27, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M58,26 A14,14 0 0,1 74,50 M77.5,46.5 L74,50 L72,45.5', dash: true, accent: true }],
+  },
+  // Blick auf die Wand: Knie nach aussen, Fuss auf der höchsten Stelle, Strich als Höhenmarke.
+  'wall-foot-raise': {
+    h: [49, 11], n: [49, 19], p: [49, 39],
+    a1: [[59, 25], [63, 14]], a2: [[39, 25], [35, 14]],
+    l1: [[61, 31.5], [64, 44.5]], l2: [[48, 51.5], [47, 64]],
+    props: [{ k: 'line', d: 'M24,64 L24,-3 L90,-3 L90,64' }, { k: 'line', d: 'M60,47 L74,47', accent: true }, { k: 'line', d: 'M80,62 L80,48 M77,51 L80,48 L83,51', dash: true, accent: true }],
+  },
+  'front-leg-raise': {
+    h: [44, 11], n: [44, 19], p: [44, 39],
+    a1: [[38, 28], [44, 37]], a2: [[40, 29], [46, 38]],
+    l1: [[57, 35.5], [70, 32]], l2: [[44.5, 51.5], [43, 64]],
+    props: [{ k: 'line', d: 'M62,59 A28,28 0 0,0 74,40 M70,42.5 L74,40 L76,44', dash: true, accent: true }],
+  },
+  'straddle-lift': {
+    h: [50, 25], n: [50, 33], p: [50, 58],
+    a1: [[57, 44], [57, 58]], a2: [[43, 44], [43, 58]],
+    l1: [[70, 55], [90, 51]], l2: [[30, 55], [10, 51]],
+    props: [{ k: 'line', d: 'M90,46 L90,38 M87,41 L90,38 L93,41', dash: true, accent: true }, { k: 'line', d: 'M10,46 L10,38 M7,41 L10,38 L13,41', dash: true, accent: true }],
+  },
+  'pancake-gm': {
+    h: [50, 38], n: [50, 45], p: [50, 58],
+    a1: [[59, 50], [54, 55]], a2: [[41, 50], [46, 55]],
+    l1: [[70, 61], [90, 63]], l2: [[30, 61], [10, 63]],
+    props: [{ k: 'plate', x: 50, y: 55, r: 5 }, { k: 'line', d: 'M50,18 L50,29 M47,26 L50,29 L53,26', dash: true, accent: true }],
+  },
+  // Von vorn auf dem Stuhl: Oberschenkel zeigen zur Kamera, ein Fuss wandert nach aussen.
+  'hip-ir': {
+    h: [50, 13], n: [50, 21], p: [50, 42],
+    a1: [[59, 31], [58, 43]], a2: [[41, 31], [42, 43]],
+    l1: [[59, 47], [71, 58]], l2: [[41, 47], [41, 63]],
+    props: [{ k: 'rect', x: 36, y: 43, w: 28, h: 4, legs: true }, { k: 'line', d: 'M66,62 A18,18 0 0,0 79,51 M74.5,52 L79,51 L80,55.5', dash: true, accent: true }],
+  },
+  'wall-slide': {
+    h: [50, 11], n: [50, 19], p: [49, 39],
+    a1: [[60, 12.5], [64, 1.5]], a2: [[59, 11.5], [63.5, 0.5]],
+    l1: [[50, 51.5], [49, 64]], l2: [[48, 51.5], [46, 64]],
+    props: [{ k: 'rect', x: 66, y: -4, w: 4, h: 68 }, { k: 'line', d: 'M77,24 L77,8 M74,11 L77,8 L80,11', dash: true, accent: true }],
+  },
+  'roller-extension': {
+    h: [21, 57], n: [29, 54], p: [53, 60], t: [41, 50],
+    a1: [[23, 44], [17, 53]], a2: [[25, 43.5], [19, 52]],
+    l1: [[65, 46], [73, 63]], l2: [[66, 47], [75, 64]],
+    props: [{ k: 'circle', x: 36, y: 59.5, r: 4 }, { k: 'line', d: 'M30,33 A18,18 0 0,0 12,42 M12.5,37 L12,42 L16.5,41', dash: true, accent: true }],
+  },
+  'hip-flexor-edge': {
+    h: [14, 38], n: [22, 41], p: [46, 41],
+    a1: [[31, 35], [39, 29]], a2: [[30, 34], [38, 28]],
+    l1: [[58, 48], [62, 61]], l2: [[41, 28], [52, 34]],
+    props: [{ k: 'rect', x: 8, y: 44, w: 41, h: 5, legs: true }, { k: 'line', d: 'M72,46 L72,58 M69,55 L72,58 L75,55', dash: true, accent: true }],
+  },
+  'doorway-hamstring': {
+    h: [25, 60], n: [33, 61], p: [57, 61],
+    a1: [[43, 62], [54, 63]], a2: [[43, 63], [54, 64]],
+    l1: [[60, 44], [62, 27]], l2: [[74, 62], [91, 63]],
+    props: [{ k: 'rect', x: 64, y: -4, w: 4, h: 68 }, { k: 'line', d: 'M36,50 L48,50 M45,47 L48,50 L45,53', dash: true, accent: true }],
+  },
+  'chair-lat': {
+    h: [66, 55], n: [59, 51], p: [40, 45],
+    a1: [[69, 43], [66, 32]], a2: [[71, 43], [68, 32]],
+    l1: [[39, 63], [22, 64]], l2: [[41, 63], [24, 64]],
+    props: [{ k: 'rect', x: 66, y: 45, w: 22, h: 4, legs: true }, { k: 'line', d: 'M56,32 L56,43 M53,40 L56,43 L59,40', dash: true, accent: true }],
+  },
+  'knee-to-wall': {
+    h: [67, 15], n: [65, 23], p: [63, 43],
+    a1: [[70, 33], [77, 25]], a2: [[71, 32], [77, 23]],
+    l1: [[77, 50], [68, 63]], l2: [[53, 53.5], [42, 64]],
+    props: [{ k: 'rect', x: 78, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M68,64 L75,64', accent: true }, { k: 'line', d: 'M58,56 L68,53 M64,51 L68,53 L65.5,56.5', dash: true, accent: true }],
+  },
+  // ---------- Kraft und Rumpf, Ergänzungen ----------
+  'db-press-single': {
+    h: [50, 11], n: [50, 19], p: [50, 39],
+    a1: [[59, 11], [60, 0]], a2: [[41, 28], [47, 37]],
+    l1: [[53, 51.5], [55, 64]], l2: [[47, 51.5], [45, 64]],
+    props: [{ k: 'db', x: 60, y: -1 }, { k: 'line', d: 'M71,24 L71,8 M68,11 L71,8 L74,11', dash: true, accent: true }],
+  },
+  'single-leg-rdl': {
+    h: [70, 29], n: [62, 32], p: [42, 38],
+    a1: [[62, 43], [62, 54]], a2: [[60, 42], [56, 51]],
+    l1: [[47, 50.5], [45, 64]], l2: [[28.5, 36], [15, 34]],
+    props: [{ k: 'db', x: 62, y: 56, v: true }, { k: 'line', d: 'M77,14 A24,24 0 0,1 83,30 M79.5,27.5 L83,30 L85,26', dash: true, accent: true }],
+  },
+  'med-ball-throw': {
+    h: [47, 12], n: [46, 20], p: [43, 40],
+    a1: [[55, 13], [63, 6]], a2: [[54, 12], [62, 5]],
+    l1: [[48, 52], [47, 64]], l2: [[39, 52], [35, 64]],
+    props: [{ k: 'circle', x: 66, y: 3, r: 4.5 }, { k: 'line', d: 'M72,24 L84,12 M79,12 L84,12 L84,17', dash: true, accent: true }],
+  },
+  'plank-march': {
+    h: [75, 48], n: [68, 52], p: [44, 55],
+    a1: [[68, 63], [79, 63]], a2: [[69, 63.5], [80, 64]],
+    l1: [[30.5, 55], [16, 53]], l2: [[31, 60], [16, 64]],
+    props: [{ k: 'line', d: 'M12,49 L12,40 M9,43 L12,40 L15,43', dash: true, accent: true }],
+  },
 }
 
 /** Skizze der Finger-Sehnengleit-Übung: gestreckt, Haken, Faust. */
