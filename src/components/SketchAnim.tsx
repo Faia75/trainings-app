@@ -290,6 +290,68 @@ export const ANIMS: Record<string, Anim> = {
     ],
   },
   'pushup-plus': { move: 1.2, hold: 1, frames: [{ h: [77, 47], n: [70, 50], t: [57, 54], a1: [[70, 57], [70, 64]], a2: [[72, 57], [72, 64]] }] },
+  // ---------- Hüfte aktiv, Schulter und Brustwirbelsäule ----------
+  'hip-circles': { loop: true, steady: true, flat: true, move: 0.9, hold: 0, holdOther: 0, frames: [{ l1: [[61, 48], [64, 60]] }, { l1: [[52, 51.5], [53, 62]] }, { l1: [[55, 34], [55, 47]] }] },
+  'wall-foot-raise': { flat: true, move: 1.6, back: 1.2, hold: 1.8, frames: [{ l1: [[54, 51], [55, 63]] }] },
+  'front-leg-raise': { move: 1.6, back: 1.2, hold: 1.8, frames: [{ l1: [[45, 52.4], [46, 64]] }] },
+  'straddle-lift': { flat: true, move: 1, back: 0.8, hold: 1, frames: [{ l1: [[70, 61], [90, 63]], l2: [[30, 61], [10, 63]] }] },
+  'pancake-gm': {
+    flat: true,
+    move: 1.6,
+    back: 2.6,
+    hold: 1,
+    frames: [{ h: [50, 24], n: [50, 32], a1: [[60, 40], [54, 45]], a2: [[40, 40], [46, 45]], props: [{ k: 'plate', x: 50, y: 45, r: 5 }] }],
+  },
+  'hip-ir': { move: 1.2, hold: 1.8, frames: [{ l1: [[59, 47], [59, 63]] }] },
+  'wall-slide': { move: 1.6, hold: 1.2, frames: [{ a1: [[61, 23.5], [64, 12]], a2: [[60, 22.5], [63.5, 11]] }] },
+  'roller-extension': {
+    move: 1.6,
+    hold: 1.4,
+    frames: [{ h: [31, 38], n: [33, 46], t: [42, 57], a1: [[43, 41], [36, 33.5]], a2: [[44, 40], [37, 32.5]] }],
+  },
+  'hip-flexor-edge': { hold: 1.8, move: 1.4, frames: [{ l1: [[60, 41], [64, 54]] }] },
+  'doorway-hamstring': {
+    hold: 1.8,
+    move: 1.4,
+    frames: [{ h: [13, 60], n: [21, 61], p: [45, 61], a1: [[31, 62], [42, 63]], a2: [[31, 63], [42, 64]], l1: [[52, 45], [61, 30]], l2: [[62, 62], [79, 63]] }],
+  },
+  'chair-lat': { hold: 1.8, move: 1.4, frames: [{ h: [66, 37], n: [59, 41], p: [39.5, 45] }] },
+  'knee-to-wall': { hold: 1.8, frames: [{ h: [59, 15], n: [57, 23], p: [55, 43], a1: [[66, 29], [77, 25]], a2: [[66, 27], [77, 23]], l1: [[70, 47.3], [68, 63]], l2: [[54, 57.5], [42, 64]] }] },
+  // ---------- Kraft und Rumpf, Ergänzungen ----------
+  'db-press-single': { move: 2, back: 1, frames: [{ a1: [[59, 27], [61, 16]], props: [{ k: 'db', x: 61, y: 15 }] }] },
+  'single-leg-rdl': {
+    move: 1.2,
+    back: 3,
+    frames: [
+      {
+        h: [48, 9], n: [46, 17], p: [45, 38],
+        a1: [[48, 28], [49, 39]], a2: [[45, 28], [46, 38]],
+        l1: [[47, 51], [45, 64]], l2: [[43, 51.5], [39, 63]],
+        props: [{ k: 'db', x: 49, y: 41, v: true }],
+      },
+    ],
+  },
+  'med-ball-throw': {
+    move: 1.2,
+    back: 0.35,
+    hold: 0.6,
+    holdOther: 0.6,
+    frames: [
+      {
+        h: [44, 15], n: [43, 23], p: [41, 43],
+        a1: [[48, 33.5], [54, 25]], a2: [[47, 33], [53, 24]],
+        l1: [[50, 52.5], [47, 64]], l2: [[41, 55.5], [35, 64]],
+        props: [{ k: 'circle', x: 57, y: 22, r: 4.5 }],
+      },
+    ],
+  },
+  'plank-march': {
+    loop: true,
+    move: 0.3,
+    hold: 0.3,
+    holdOther: 0.2,
+    frames: [{ l1: [[31, 59], [16, 63]] }, { l1: [[31, 59], [16, 63]], l2: [[30.5, 56], [16, 54]] }, { l1: [[31, 59], [16, 63]] }],
+  },
 }
 
 export const hasAnim = (id: string) => id === 'tendon-glides' || id === 'finger-curls-single' || id === 'grip-ring' || id === 'wire-ring-roll' || id === 'hammer-rotation' || id in ANIMS

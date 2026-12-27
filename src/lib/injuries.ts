@@ -259,11 +259,11 @@ export const EXERCISE_IDEAS: Record<BodyPart, string[]> = {
   finger: ['tendon-glides', 'grip-ring', 'wire-ring-roll'],
   wrist: ['reverse-wrist', 'forearm-flex', 'forearm-ext'],
   elbow: ['wrist-curl-ecc', 'hammer-rotation', 'reverse-wrist', 'forearm-ext'],
-  shoulder: ['side-er', 'scap-pullup', 'ytw', 'shoulder-cars'],
-  back: ['cat-cow', 'open-book', 'plank'],
+  shoulder: ['side-er', 'scap-pullup', 'ytw', 'wall-slide', 'shoulder-cars'],
+  back: ['cat-cow', 'open-book', 'roller-extension', 'plank'],
   hip: ['hip-abduction', 'copenhagen', 'hip-flexor', 'figure-four'],
   knee: ['wall-sit', 'step-down', 'hip-abduction', 'reverse-nordic'],
-  ankle: ['ankle-band-mob', 'calf-raise', 'tib-raise', 'calf'],
+  ankle: ['ankle-band-mob', 'knee-to-wall', 'calf-raise', 'tib-raise', 'calf'],
   other: [],
 }
 /** Übung mit den Standardwerten der Bibliothek. */
