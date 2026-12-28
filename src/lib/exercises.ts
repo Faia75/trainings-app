@@ -201,6 +201,8 @@ export interface RoutineItem {
   sec: number // Dauer (je Seite bei perSide)
   name?: string // Name, falls keine Bibliotheks-Übung
   perSide?: boolean
+  side?: 'R' | 'L' // nur diese Seite (z.B. «Knie zur Wand links»), statt rechts und links
+  sets?: number // Sätze (je Seite bei perSide), Standard 1
 }
 
 export interface TimedRoutine {
@@ -215,7 +217,7 @@ export interface TimedRoutine {
 
 // Wechselzeiten bei Mobilität und Dehnen
 export const MOB_REST_SEC = 30 // zur nächsten Übung
-export const MOB_SIDE_SEC = 10 // von rechts nach links
+export const MOB_SIDE_SEC = 10 // von rechts nach links, auch zwischen zwei Sätzen
 
 const it = (ex: string, sec?: number): RoutineItem => ({ ex, sec: sec ?? exDef(ex)?.sec ?? 45 })
 
@@ -311,22 +313,32 @@ export const CORE_ROUTINES: TimedRoutine[] = [
 // ---------- Timer-Schritte ----------
 
 export interface TimerStep {
-  kind: 'prep' | 'work' | 'rest' | 'side'
+  kind: 'prep' | 'work' | 'rest' | 'side' | 'set'
   sec: number
   item?: number // Index in items
   side?: 'R' | 'L'
+  set?: number // Satz der Übung, ab 0
 }
+
+export const isPerSide = (x: RoutineItem) => !x.side && !!(exDef(x.ex)?.perSide ?? x.perSide)
+/** Sätze, wie sie gespeichert werden: rechts und links zählen einzeln. */
+export const totalSets = (x: RoutineItem) => (x.sets ?? 1) * (isPerSide(x) ? 2 : 1)
 
 export const sideSecOf = (r: TimedRoutine) => r.sideSec ?? (r.kind === 'core' ? 5 : MOB_SIDE_SEC)
 
 export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
   const steps: TimerStep[] = [{ kind: 'prep', sec: prepSec, item: 0 }]
   r.items.forEach((x, i) => {
-    const def = exDef(x.ex)
-    if (def?.perSide ?? x.perSide) {
-      steps.push({ kind: 'work', sec: x.sec, item: i, side: 'R' }, { kind: 'side', sec: sideSecOf(r), item: i }, { kind: 'work', sec: x.sec, item: i, side: 'L' })
-    } else steps.push({ kind: 'work', sec: x.sec, item: i })
-    if (i < r.items.length - 1 && r.restSec) steps.push({ kind: 'rest', sec: r.restSec, item: i + 1 })
+    const per = isPerSide(x)
+    for (let set = 0; set < (x.sets ?? 1); set++) {
+      if (set) steps.push(per ? { kind: 'side', sec: sideSecOf(r), item: i, set } : { kind: 'set', sec: r.kind === 'core' ? r.restSec : MOB_SIDE_SEC, item: i, set })
+      if (per) steps.push({ kind: 'work', sec: x.sec, item: i, set, side: 'R' }, { kind: 'side', sec: sideSecOf(r), item: i, set }, { kind: 'work', sec: x.sec, item: i, set, side: 'L' })
+      else steps.push({ kind: 'work', sec: x.sec, item: i, set, side: x.side })
+    }
+    const next = r.items[i + 1]
+    // «… links» und gleich danach «… rechts»: nur ein Seitenwechsel
+    if (next && x.side && next.side && next.side !== x.side && next.ex === x.ex) steps.push({ kind: 'side', sec: sideSecOf(r), item: i + 1, set: 0 })
+    else if (next && r.restSec) steps.push({ kind: 'rest', sec: r.restSec, item: i + 1, set: 0 })
   })
   return steps
 }

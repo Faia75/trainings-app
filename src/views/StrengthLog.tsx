@@ -5,6 +5,7 @@ import { safeSet } from '../lib/idb'
 import { liveChanged } from '../lib/live'
 import { StravaChoice } from '../components/StravaChoice'
 import { useEffect, useRef, useState } from 'react'
+import { fullLog, loggedExercise, type WorkLog } from '../lib/routine'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, routineSec, sketchOf, type ExCat, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { SketchStrip } from './RoutineView'
@@ -37,7 +38,7 @@ interface LiveStrength {
   items: LiveItem[]
   restSec: number
   restUntil?: number
-  core?: { id: string; done: number; sec: number }[] // Routinen-Blöcke mit Timer (Rumpf, Mobilität, Dehnen)
+  core?: { id: string; done: number; sec: number; log?: WorkLog[] }[] // Routinen-Blöcke mit Timer (Rumpf, Mobilität, Dehnen)
   planId?: string // gestartet aus einer geplanten Einheit: diese wird beim Speichern erledigt
   title?: string
 }
@@ -66,9 +67,9 @@ const fromRoutine = (r: StrengthRoutine): LiveItem[] =>
   r.items.map((x) => withTime({ ex: x.ex, name: x.name, sets: (x.sets.length ? x.sets : [{}]).map((st) => ({ ...st, done: false })) }))
 
 /** Timer-Routine (Rumpf, Mobilität …) ins laufende Krafttraining übernehmen; startet eines, falls keins läuft. */
-export function addCoreToStrength(id: string, done: number, sec: number) {
+export function addCoreToStrength(id: string, done: number, sec: number, log?: WorkLog[]) {
   const live = load() ?? { startedAt: Date.now() - sec * 1000, items: [], restSec: 120 }
-  safeSet(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec }] }))
+  safeSet(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec, log }] }))
 }
 
 /** Letzte Krafteinheit mit erfassten Übungen aus der Bibliothek (für "Wie letztes Mal"). */
@@ -506,9 +507,9 @@ function Finish({
     .filter((e) => e.sets > 0)
   for (const c of live.core ?? []) {
     const r = timedRoutine(c.id, config)
-    r?.items.slice(0, c.done).forEach((x) => {
-      const d = exDef(x.ex)
-      exercises.push({ name: `${d?.name ?? x.ex} (${r.name})`, code: x.ex, stravaType: d?.strava, durationSec: x.sec, sets: 1, done: true })
+    r?.items.forEach((x, i) => {
+      const e = loggedExercise(x, i, c.log ?? fullLog(r, c.done))
+      if (e.done) exercises.push({ ...e, name: `${e.name} (${r.name})` })
     })
   }
   const coreNames = (live.core ?? []).map((c) => timedRoutine(c.id, config)?.name).filter(Boolean)
