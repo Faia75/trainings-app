@@ -72,11 +72,12 @@ test('Routinen verweisen auf vorhandene Übungen und dauern so lange, wie ihr Na
   }
 })
 
-test('Wechselzeiten: Mobilität und Dehnen 30 s zur nächsten Übung und 10 s je Seite, Rumpf bleibt bei 15 s', () => {
+test('Wechselzeiten: Mobilität und Dehnen 30 s zur nächsten Übung und 10 s je Seite, Finger-Aufwärmen und Rumpf bleiben kurz', () => {
   const secs = (r: (typeof DEFAULT_ROUTINES)[number], kind: string) => [...new Set(routineSteps(r).filter((s) => s.kind === kind).map((s) => s.sec))]
   for (const r of DEFAULT_ROUTINES) {
-    expect(secs(r, 'rest'), r.id).toEqual([30])
-    expect(secs(r, 'side'), r.id).toEqual([10])
+    const finger = r.id === 'warmup-finger'
+    expect(secs(r, 'rest'), r.id).toEqual([finger ? 5 : 30])
+    for (const s of secs(r, 'side')) expect(s, r.id).toBe(finger ? 5 : 10)
   }
   for (const r of CORE_ROUTINES) expect(secs(r, 'rest'), r.id).toEqual([15])
 })

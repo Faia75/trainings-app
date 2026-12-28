@@ -255,10 +255,12 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
   },
   {
     id: 'warmup-finger',
-    name: 'Aufwärmen Fingerkraft (13 min)',
+    name: 'Aufwärmen Fingerkraft (9 min)',
     kind: 'mobility',
     note: 'Vor jedem Finger- oder Hangboard-Training: Schultern, Rumpf und Fingersehnen. Danach folgt das stufenweise Aufwärmen am Gerät.',
-    restSec: MOB_REST_SEC,
+    // gehört zum Fingertraining: kurze Wechsel
+    restSec: 5,
+    sideSec: 5,
     items: [it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('wire-ring-roll', 30), it('grip-ring', 30), it('tendon-glides', 90), it('finger-curls-single', 60)],
   },
   {
