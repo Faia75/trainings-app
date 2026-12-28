@@ -546,7 +546,8 @@ test('Mobilität: Übung wiederholen, nach dem Beenden fortsetzen, beides steht 
   await expect(ex).toHaveText(/^Als Nächstes: Schulter/)
   await page.clock.runFor(10_000) // wartet angehalten
   await expect(ex).toHaveText(/^Als Nächstes: Schulter/)
-  for (let i = 0; i < 40 && (await ex.isVisible()); i++) await page.getByRole('button', { name: '⏭ Weiter' }).click()
+  await page.getByRole('button', { name: '▶ Weiter' }).click()
+  for (let i = 0; i < 40 && (await ex.isVisible()); i++) await page.clock.fastForward(61_000) // je ein Schritt
   await expect(page.getByText('7/7')).toBeVisible()
   // Ganz durch: beginnt vor der letzten Übung, Gemachtes zählt weiter
   await page.getByLabel('Notiz (optional)').fill('Hüfte eng')
@@ -568,7 +569,7 @@ test('Geplante Mobilität: 10 s für den Seitenwechsel, 30 s bis zur nächsten �
   gh.set(MONTH, [
     {
       id: 'mob', date: DAY, section: 'health', type: 'mobility', status: 'planned', title: 'Hüfte', durationMin: 10, intensity: 'easy',
-      exercises: [{ name: 'Taube', code: 'pigeon', sets: 2, durationSec: 30 }, { name: 'Tiefe Hocke', code: 'deep-squat', sets: 1, durationSec: 30 }],
+      exercises: [{ name: 'Taube', code: 'pigeon', sets: 1, durationSec: 30 }, { name: 'Tiefe Hocke', code: 'deep-squat', sets: 1, durationSec: 30 }],
     },
   ])
   await page.goto('/#/routine/plan?plan=mob')
@@ -583,6 +584,62 @@ test('Geplante Mobilität: 10 s für den Seitenwechsel, 30 s bis zur nächsten �
   await next.click() // links
   await expect(page.locator('.hang-phase')).toHaveText('Pause')
   await expect(sec).toHaveText(/^(30|29)$/)
+})
+
+test('Geplante Mobilität: alle Sätze laufen, übersprungene Zeit wird nicht gezählt', async ({ page }) => {
+  const gh = await setup(page)
+  gh.set(MONTH, [
+    {
+      id: 'mob', date: DAY, section: 'health', type: 'mobility', status: 'planned', title: 'Schulter', durationMin: 10, intensity: 'easy',
+      exercises: [
+        { name: 'Wandgleiten mit Abheben', code: 'wall-slide', sets: 3, durationSec: 40 },
+        { name: 'Rotation links', code: 'open-book', sets: 2, durationSec: 60 },
+        { name: 'Rotation rechts', code: 'open-book', sets: 2, durationSec: 60 },
+        { name: 'Lat-Dehnung', code: 'chair-lat', sets: 2, durationSec: 60 },
+        { name: 'Brust im Türrahmen', code: 'doorway-pec', sets: 1, durationSec: 60 },
+      ],
+    },
+  ])
+  await page.goto('/#/routine/plan?plan=mob')
+  await expect(page.getByText('3 × 40 s')).toBeVisible()
+  await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  const next = page.getByRole('button', { name: '⏭ Weiter' })
+  const side = page.locator('.routine-side')
+  const phase = page.locator('.hang-phase')
+  await page.clock.runFor(10_200 + 40_200)
+  await expect(phase).toHaveText('Satzpause')
+  await expect(page.getByText('Satz 2/3')).toBeVisible()
+  await page.clock.runFor(10_200 + 40_200 + 10_200 + 40_200) // Sätze 2 und 3
+  await expect(phase).toHaveText('Pause')
+  await next.click()
+  await expect(side).toHaveText('LINKS')
+  await page.clock.runFor(60_200)
+  await next.click() // Satzpause
+  await page.clock.runFor(20_000)
+  await next.click() // zweiter Satz links nur 20 s
+  await expect(phase).toHaveText('Seite wechseln')
+  await expect(side).toHaveText('RECHTS')
+  for (let i = 0; i < 4; i++) await next.click() // Rotation rechts übersprungen
+  await expect(page.locator('.routine-ex b')).toHaveText('Als Nächstes: Lat-Dehnung')
+  await next.click()
+  await page.clock.runFor(30_000)
+  await page.getByRole('button', { name: '■ Beenden' }).click()
+  await expect(page.getByText('3/5')).toBeVisible()
+  // Angefangener Satz läuft nach dem Fortsetzen weiter und zählt nur einmal
+  await page.getByRole('button', { name: 'Training fortsetzen' }).click()
+  await page.getByRole('button', { name: '▶ Weiter' }).click()
+  await page.clock.runFor(30_200)
+  await page.getByRole('button', { name: '■ Beenden' }).click()
+  await page.getByRole('button', { name: '✓ Speichern' }).click()
+  await expect.poll(() => saved(gh, 'mob')?.status).toBe('done')
+  const ex = (saved(gh, 'mob') as unknown as { exercises: { sets: number; durationSec: number; done: boolean; notes?: string }[] }).exercises
+  expect(ex.map((e) => [e.sets, e.durationSec, e.done, e.notes])).toEqual([
+    [3, 40, true, undefined],
+    [2, 40, true, '60 s, 20 s'],
+    [2, 60, false, undefined],
+    [1, 60, true, undefined],
+    [2, 60, false, undefined],
+  ])
 })
 
 test('Fingertraining: nach dem Durchlauf fortsetzen, letzten Zug wiederholen, alle Züge bleiben', async ({ page }) => {

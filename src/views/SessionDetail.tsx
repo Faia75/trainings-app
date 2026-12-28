@@ -3,6 +3,7 @@ import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
 import { uploadsToStrava } from '../lib/strava'
 import { exDef, matchExercise, sketchOf } from '../lib/exercises'
+import { sideOf } from '../lib/routine'
 import { startWorkout, workoutKind, type WorkoutKind } from '../lib/workout'
 
 const WORKOUT_HINT: Record<WorkoutKind, string> = {
@@ -134,6 +135,7 @@ export function SessionDetail({ id }: { id: string }) {
             <ExerciseRow
               key={i}
               e={e}
+              planned={s.status !== 'done'}
               disabled={busy}
               onToggle={() => update({ exercises: s.exercises!.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
             />
@@ -193,12 +195,15 @@ export function SessionDetail({ id }: { id: string }) {
 /** Bibliotheks-Übung über code, sonst über den Namen (z.B. "Lateral Step-down links") */
 const libraryOf = (e: Exercise) => (e.code && exDef(e.code)) || matchExercise(e.name)
 
-/** Bei Zeitübungen zählen Sätze je Seite: 2 = einmal je Seite, 4 = zweimal je Seite. */
-const setsText = (e: Exercise, perSide?: boolean) =>
-  e.durationSec && !(e.sets! % 2) && (perSide ?? e.sets === 2) ? (e.sets === 2 ? 'je Seite' : `${e.sets! / 2}× je Seite`) : `${e.sets} Sätze`
+/** Zeitübungen: geplante Sätze gelten je Seite, gespeicherte zählen beide Seiten (2 = einmal je Seite, 4 = zweimal je Seite). */
+const setsText = (e: Exercise, planned: boolean, perSide?: boolean) => {
+  const each = planned ? e.sets! : e.sets! / 2
+  if (e.durationSec && !sideOf(e.name) && Number.isInteger(each) && (perSide ?? (!planned && e.sets === 2))) return each === 1 ? 'je Seite' : `${each}× je Seite`
+  return `${e.sets} ${e.sets === 1 ? 'Satz' : 'Sätze'}`
+}
 
 /** Übung einer Einheit: Kästchen hakt ab, der Rest öffnet die Übungsbibliothek (falls die Übung dort steht). */
-function ExerciseRow({ e: raw, disabled, onToggle }: { e: Exercise; disabled: boolean; onToggle: () => void }) {
+function ExerciseRow({ e: raw, planned, disabled, onToggle }: { e: Exercise; planned: boolean; disabled: boolean; onToggle: () => void }) {
   const e = normHold(raw)
   const d = libraryOf(e)
   const box = <input type="checkbox" checked={!!e.done} disabled={disabled} onChange={onToggle} aria-label={`${e.name} erledigt`} />
@@ -208,7 +213,7 @@ function ExerciseRow({ e: raw, disabled, onToggle }: { e: Exercise; disabled: bo
       <span className="sub">
         {e.setsDetail?.length
           ? e.setsDetail.map(setText).join(' · ')
-          : [e.sets && (e.sets > 1 || !e.durationSec) && setsText(e, d ? !!d.perSide : undefined), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
+          : [e.sets && (e.sets > 1 || !e.durationSec || (planned && d?.perSide && !sideOf(e.name))) && setsText(e, planned, d ? !!d.perSide : undefined), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
       </span>
       {e.notes && <span className="sub">{e.notes}</span>}
     </span>
