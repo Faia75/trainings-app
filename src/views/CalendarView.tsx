@@ -1,3 +1,4 @@
+import { TypeIcon } from '../components/Icon'
 import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
@@ -173,7 +174,7 @@ export function CalendarView() {
                     detail ? (
                       <span key={s.id} className={`dchip ${s.status}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
                         <b>
-                          <span className="dchip-icon">{typeInfo(s.type).icon} </span>
+                          <span className="dchip-icon"><TypeIcon type={s.type} size={13} /> </span>
                           {s.title}
                         </b>
                         <small>

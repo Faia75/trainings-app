@@ -55,6 +55,10 @@ Die Typen stehen in `src/lib/types.ts`.
 | --- | --- |
 | Vorschläge auf „Heute“ aus Schmerz, Schlaf und Müdigkeit | `readiness.ts` |
 | Warnungen bei zu wenig Pause zwischen harten Einheiten | `recovery.ts` |
+| Kraft: Reihenfolge im Wechsel, Pausen, letztes Mal, Schmerz je Übung | `sets.ts` |
+| Hinweise, Takt, Last und Kurzfassung aus dem Plan lesen | `planText.ts` |
+| Tempo beim Klettern aus den Uhrzeiten der Versuche | `pace.ts` |
+| Töne und Stimme der Timer | `sound.ts` |
 | Steigerung der Fingerlasten im nächsten Block | `progression.ts` |
 | Belastung (Minuten × Anstrengung × Dichte), 7 gegen 28 Tage | `stats.ts` |
 | Fünf Pulszonen: Grenzen je Sportart, Zeit pro Zone | `zones.ts` |

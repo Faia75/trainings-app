@@ -1,3 +1,4 @@
+import { useTrainingMode } from '../lib/training'
 import { RpeInput } from '../components/Rating'
 import { safeSet } from '../lib/idb'
 import { useEffect, useRef, useState } from 'react'
@@ -68,6 +69,7 @@ export function MobilityLog() {
   const [picker, setPicker] = useState(false)
   const [finish, setFinish] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  useTrainingMode(!!live && !finish)
   useWakeLock(!!live?.hold && live.hold.pausedLeft === undefined)
   const setLive = (l: LiveMobility | null) => {
     const was = !!localStorage.getItem(MOBIL_KEY)
@@ -111,7 +113,7 @@ export function MobilityLog() {
     const prev = lastItems(sessions)
     return (
       <div className="page tracker">
-        <h2>🧘 Freies Mobility-Training</h2>
+        <h2>Freies Mobility-Training</h2>
         <p className="muted">
           Ohne feste Routine: Übungen wählen, Haltezeit pro Durchgang eintragen und abhaken. Mit ▶ läuft ein Countdown, bei Übungen je Seite erst
           rechts, dann links.
@@ -143,7 +145,10 @@ export function MobilityLog() {
   return (
     <div className="page tracker strength">
       <div className="trk-head">
-        <b>🧘 Mobility frei</b>
+        <button className="trk-back" onClick={() => go('heute')} aria-label="Zurück, Training läuft weiter">
+          ‹
+        </button>
+        <b>Mobility frei</b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
       </div>
       {live.items.length > 0 && (
@@ -368,7 +373,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
       source: 'app',
       exercises,
     }
-    if (notes) s.notes = notes
+    if (notes.trim()) s.comment = notes.trim()
     if (strava !== undefined) s.strava = strava
     try {
       await save(s)
@@ -415,7 +420,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
       </div>
       <RpeInput value={rpe} onChange={setRpe} from={1} />
       <label>
-        Notiz (optional)
+        Deine Notiz fürs nächste Mal (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <StravaChoice s={{ id: '', date: '', section: 'health', type, status: 'done', title: '', strava }} onChange={setStrava} />

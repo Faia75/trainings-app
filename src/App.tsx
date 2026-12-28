@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './components/Icon'
 import { useEffect, useReducer, useRef } from 'react'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
@@ -26,16 +27,17 @@ import { InjuryView } from './views/InjuryView'
 import { OverviewView } from './views/OverviewView'
 import { useOverview } from './lib/landscape'
 import { MobilityLog } from './views/MobilityLog'
+import { startOptions } from './lib/workout'
 import type { SessionType } from './lib/types'
 
-const NAV = [
-  { key: 'heute', label: 'Heute', icon: '☀️', pages: ['heute'] },
-  { key: 'kalender', label: 'Kalender', icon: '📅', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
-  { key: 'tracker', label: 'Aufzeichnen', icon: '⏺️', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
-  { key: 'planung', label: 'Planung', icon: '🗓️', pages: ['planung'] },
-  { key: 'auswertung', label: 'Auswertung', icon: '📊', pages: ['auswertung', 'klettern', 'ausdauer', 'gesundheit', 'mobilitaet', 'reha'] },
+const NAV: { key: string; label: string; icon: IconName; pages: string[] }[] = [
+  { key: 'heute', label: 'Heute', icon: 'today', pages: ['heute'] },
+  { key: 'kalender', label: 'Kalender', icon: 'calendar', pages: ['kalender', 's', 'neu', 'bearbeiten'] },
+  { key: 'tracker', label: 'Aufzeichnen', icon: 'record', pages: ['tracker', 'train', 'messen', 'campus', 'hangboard', 'crimpblock', 'hangtimer', 'mobility', 'routine', 'rumpf', 'kraft', 'mobil', 'uebungen'] },
+  { key: 'planung', label: 'Planung', icon: 'plan', pages: ['planung'] },
+  { key: 'auswertung', label: 'Auswertung', icon: 'chart', pages: ['auswertung', 'klettern', 'ausdauer', 'gesundheit', 'mobilitaet', 'reha'] },
 ]
-const OVERVIEW = { key: 'uebersicht', label: 'Übersicht', icon: '🧭', pages: ['uebersicht'] }
+const OVERVIEW: (typeof NAV)[number] = { key: 'uebersicht', label: 'Übersicht', icon: 'compass', pages: ['uebersicht'] }
 const TOP = ['uebersicht', 'heute', 'planung', 'kalender', 'auswertung', 'klettern', 'ausdauer', 'gesundheit', 'mobilitaet', 'tracker', 'campus', 'hangboard', 'crimpblock']
 
 export default function App() {
@@ -76,7 +78,7 @@ export default function App() {
       view = <ClimbingView tab={a} />
       break
     case 'tracker':
-      view = <SessionTracker type={query.get('type') ?? undefined} />
+      view = <SessionTracker key={query.get('plan') ?? ''} type={query.get('type') ?? undefined} planId={query.get('plan') ?? undefined} />
       break
     case 'campus':
       view = <CampusView sub={a} id={parts[2]} />
@@ -125,7 +127,7 @@ export default function App() {
       view = <RoutineView kind="core" />
       break
     case 'routine':
-      view = <RoutineTimer key={a + query.toString()} id={a} intoStrength={query.get('kraft') === '1'} planId={query.get('plan') ?? undefined} then={query.get('then') ?? undefined} />
+      view = <RoutineTimer key={a + query.toString()} id={a} intoStrength={query.get('kraft') === '1'} planId={query.get('plan') ?? undefined} then={query.get('then') ?? undefined} options={startOptions(query)} query={query.toString()} />
       break
     case 'kraft':
       view = <StrengthLog />
@@ -171,7 +173,7 @@ export default function App() {
       <nav>
         {nav.map((n) => (
           <button key={n.key} className={n.pages.includes(page) ? 'on' : ''} onClick={() => go(n.key)}>
-            <span>{n.icon}</span>
+            <Icon name={n.icon} size={25} />
             {n.key === 'tracker' && live && <i className="live-dot" />}
             {n.label}
           </button>

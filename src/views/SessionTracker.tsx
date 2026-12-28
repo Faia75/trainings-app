@@ -1,3 +1,4 @@
+import { Icon, TypeIcon } from '../components/Icon'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain, Project } from '../lib/types'
@@ -27,9 +28,14 @@ import {
 } from '../lib/climbing'
 import { today } from '../lib/dates'
 import { useWakeLock } from '../lib/progressor'
+import { lastComment } from '../lib/sets'
+import { useTrainingMode } from '../lib/training'
+import { attemptPace, secOfDay, timeOf } from '../lib/pace'
+import { LastComment } from '../components/LastComment'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
-import { startWorkout, workoutKind } from '../lib/workout'
+import { useStarter } from '../components/Start'
+import { workoutKind } from '../lib/workout'
 import type { ClimbResult, Problem, Session } from '../lib/types'
 
 // Live-Erfassung einer Boulder-, Board- oder Seil-Session. Fürs Handy gebaut:
@@ -45,6 +51,8 @@ interface Live {
   gymId?: string // Halle mit Farbcode (nur Bouldern)
   board?: { name: string; angle?: number }
   problems: Problem[]
+  planId?: string // geplante Einheit, die damit erledigt wird
+  endedAt?: number // auf «Beenden» getippt: ab hier zählt die Zeit nicht mehr
   mode: Mode
   draft: Problem
 }
@@ -71,9 +79,8 @@ const prefs = (): { location?: string; gymId?: string; board?: { name: string; a
 
 const emptyDraft = (): Problem => ({ grade: '', sent: true, result: 'top', attempts: 1 })
 
-export function SessionTracker({ type: initialType }: { type?: string }) {
+export function SessionTracker({ type: initialType, planId }: { type?: string; planId?: string }) {
   const [live, setLive] = useState<Live | null>(load)
-  const [ending, setEnding] = useState(false)
   const [menu, setMenu] = useState(false)
 
   useEffect(() => {
@@ -81,30 +88,35 @@ export function SessionTracker({ type: initialType }: { type?: string }) {
     else localStorage.removeItem(KEY)
     liveChanged()
   }, [live])
-  useWakeLock(!!live)
+  const running = !!live && !live.endedAt
+  useWakeLock(running)
+  useTrainingMode(running && !menu)
 
   if (!live || menu)
     return (
       <Setup
         initial={(initialType as LiveType) ?? 'boulder'}
+        planId={planId}
         live={live}
         onResume={() => setMenu(false)}
         onDiscard={() => (setLive(null), setMenu(false))}
         onStart={(l) => (setLive(l), setMenu(false))}
       />
     )
-  if (ending) return <Finish live={live} onBack={() => setEnding(false)} onDone={() => (localStorage.removeItem(KEY), setLive(null))} />
-  return <Logger live={live} setLive={setLive} onEnd={() => setEnding(true)} onBack={() => setMenu(true)} />
+  if (live.endedAt) return <Finish live={live} onBack={() => setLive({ ...live, endedAt: undefined })} onDone={() => (localStorage.removeItem(KEY), setLive(null))} />
+  return <Logger live={live} setLive={setLive} onEnd={() => setLive({ ...live, endedAt: Date.now() })} onBack={() => setMenu(true)} />
 }
 
 function Setup({
   initial,
+  planId,
   onStart,
   live,
   onResume,
   onDiscard,
 }: {
   initial: LiveType
+  planId?: string
   onStart: (l: Live) => void
   live: Live | null
   onResume: () => void
@@ -115,11 +127,12 @@ function Setup({
   const others = liveEntries().filter((e) => e.key !== 'ta-live')
   const p = prefs()
   const [type, setType] = useState<LiveType>(['boulder', 'board', 'rope'].includes(initial) ? initial : 'boulder')
-  const { config } = useStore()
+  const { config, get } = useStore()
+  const plan = planId ? get(planId) : undefined
   const gyms = gymsOf(config)
   const [location, setLocation] = useState(p.location ?? '')
   const [gymId, setGymId] = useState<string>(p.gymId ?? gyms[0].id)
-  const [board, setBoard] = useState<{ name: string; angle?: number }>(p.board ?? { name: 'Tension Board', angle: 40 })
+  const [board, setBoard] = useState<{ name: string; angle?: number }>(plan?.board ?? p.board ?? { name: 'Tension Board', angle: 40 })
   const start = () => {
     const mode: Mode = p.mode?.[type] ?? (type === 'boulder' ? 'color' : 'grade')
     const gym = type === 'boulder' ? gyms.find((g) => g.id === gymId) : undefined
@@ -131,29 +144,30 @@ function Setup({
       gymId: gym?.id,
       board: type === 'board' ? board : undefined,
       problems: [],
+      ...(plan && plan.status !== 'done' ? { planId: plan.id } : {}),
       mode,
       draft: emptyDraft(),
     })
   }
   return (
     <div className="page tracker">
-      <h2>Aufzeichnen</h2>
-      <PlannedToday />
+      <h2>{plan ? plan.title : 'Aufzeichnen'}</h2>
+      {plan ? <PlanTask plan={plan} open /> : <PlannedToday />}
       {live && (
         <ResumeCard
-          title={`${typeInfo(live.type).icon} ${typeInfo(live.type).label} läuft`}
+          title={`${typeInfo(live.type).label} läuft`}
           sub={`${live.problems.length} erfasst · seit ${Math.round((Date.now() - live.startedAt) / 60000)} min`}
           onResume={onResume}
           onDiscard={onDiscard}
         />
       )}
       {others.map((e) => (
-        <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
+        <ResumeCard key={e.key} title={e.title} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
       ))}
       <div className="trk-types">
         {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
           <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
-            <span>{typeInfo(t).icon}</span>
+            <TypeIcon type={t} size={28} />
             {typeInfo(t).label}
           </button>
         ))}
@@ -205,34 +219,36 @@ function Setup({
         </label>
       )}
       <button className="trk-save" onClick={start} disabled={!!live}>
-        ▶ Los geht's
+        Los geht's
       </button>
+      {!plan && (
+        <>
       <div className="trk-label" style={{ marginTop: 14 }}>
         Kraft & Fingertraining
       </div>
       <div className="trk-types">
         <button style={{ '--c': typeInfo('campus').color } as React.CSSProperties} onClick={() => go('campus')}>
-          <span>🪜</span>
+          <Icon name="campus" size={28} />
           Campus
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('hangboard')}>
-          <span>✋</span>
+          <Icon name="hand" size={28} />
           Hangboard
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('crimpblock')}>
-          <span>🧱</span>
+          <Icon name="block" size={28} />
           Crimpblock
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('messen')}>
-          <span>📈</span>
+          <Icon name="gauge" size={28} />
           Kraft messen
         </button>
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('kraft')}>
-          <span>🏋️</span>
+          <Icon name="strength" size={28} />
           Krafttraining
         </button>
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('rumpf')}>
-          <span>💪</span>
+          <Icon name="core" size={28} />
           Rumpf
         </button>
       </div>
@@ -241,14 +257,47 @@ function Setup({
       </div>
       <div className="trk-types">
         <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('mobility')}>
-          <span>🧘</span>
+          <Icon name="mobility" size={28} />
           Mobilität & Dehnen
         </button>
         <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('uebungen')}>
-          <span>📖</span>
+          <Icon name="book" size={28} />
           Übungen
         </button>
       </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Aufgabe aus dem Plan, beim Klettern eingeklappt. */
+function PlanTask({ plan, open }: { plan: Session; open?: boolean }) {
+  const { sessions } = useStore()
+  return (
+    <>
+      <LastComment c={lastComment(sessions, plan)} />
+      {plan.notes && (
+        <details className="card plan-card" open={open}>
+          <summary>{open ? 'Aufgabe' : plan.title}</summary>
+          <p className="notes">{plan.notes}</p>
+        </details>
+      )}
+    </>
+  )
+}
+
+/** Pause seit dem letzten eingetragenen Versuch. */
+function SinceLast({ at, rope }: { at: string; rope: boolean }) {
+  const [, tick] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => {
+    const t = setInterval(tick, 1000)
+    return () => clearInterval(t)
+  }, [])
+  const sec = Math.max(0, secOfDay(timeOf(Date.now())) - secOfDay(at))
+  return (
+    <div className="since-last">
+      Pause seit {rope ? 'der letzten Route' : 'dem letzten Versuch'} <b>{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</b>
     </div>
   )
 }
@@ -265,7 +314,9 @@ function useClock(startedAt: number) {
 
 function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Live | null) => void; onEnd: () => void; onBack: () => void }) {
   const clock = useClock(live.startedAt)
-  const { config, saveConfig } = useStore()
+  const { config, saveConfig, get } = useStore()
+  const plan = live.planId ? get(live.planId) : undefined
+  const lastAt = live.problems.map((p) => p.at).filter(Boolean).sort().at(-1)
   const gym = gymOf(config, live.gymId)
   const [edit, setEdit] = useState<number | null>(null)
   const [showMore, setShowMore] = useState(false)
@@ -318,7 +369,8 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
   }
   const save = () => {
     if (!canSave) return
-    const p = clean(d)
+    const p = { ...clean(d), at: edit === null ? timeOf(Date.now()) : d.at }
+    if (!p.at) delete p.at
     const problems = edit === null ? [p, ...live.problems] : live.problems.map((x, i) => (i === edit ? p : x))
     // Grad, Farbe, Steilheit und Seil-Stil bleiben für die nächste Route stehen
     setLive({ ...live, problems, draft: { ...emptyDraft(), color: d.color, grade: live.mode === 'grade' ? d.grade : '', steepness: d.steepness, rope: d.rope } })
@@ -329,7 +381,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
     const p = live.problems[i]
     const attempts = (p.attempts ?? 1) + 1
     const result: ClimbResult = p.result === 'flash' || p.result === 'onsight' ? (live.type === 'rope' ? 'redpoint' : 'top') : resultOf(p)
-    setLive({ ...live, problems: live.problems.map((x, j) => (j === i ? { ...x, attempts, result, sent: result !== 'project' && result !== 'blocks' } : x)) })
+    setLive({ ...live, problems: live.problems.map((x, j) => (j === i ? { ...x, attempts, result, sent: result !== 'project' && result !== 'blocks', at: timeOf(Date.now()) } : x)) })
   }
   const startEdit = (i: number) => {
     setEdit(i)
@@ -351,10 +403,12 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
           ‹
         </button>
         <b>
-          {info.icon} {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
+          {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
         </b>
-        <span className="trk-clock">⏱ {clock}</span>
+        <span className="trk-clock">{clock}</span>
       </div>
+      {plan && <PlanTask plan={plan} />}
+      {lastAt && <SinceLast key={lastAt} at={lastAt} rope={live.type === 'rope'} />}
 
       {projects.length > 0 && live.type !== 'rope' && (
         <div className="trk-chips" role="group" aria-label="Projekte">
@@ -512,7 +566,7 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
       ))}
 
       <button className="btn trk-end" onClick={onEnd}>
-        ■ Session beenden
+        Session beenden
       </button>
     </div>
   )
@@ -552,14 +606,15 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
 }
 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
-  const { save, config, saveConfig } = useStore()
+  const { save, config, saveConfig, get } = useStore()
+  const plan = live.planId ? get(live.planId) : undefined
   const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const min = Math.max(1, Math.round((Date.now() - live.startedAt) / 60000))
+  const min = Math.max(1, Math.round(((live.endedAt ?? Date.now()) - live.startedAt) / 60000))
   const ps = live.problems
   const tops = ps.filter((p) => p.sent)
   const flashes = ps.filter((p) => p.result === 'flash' || p.result === 'onsight')
@@ -572,29 +627,30 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     const pad = (n: number) => String(n).padStart(2, '0')
     const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`
     const s: Session = {
-      id: newId(),
+      ...(plan ?? {}),
+      id: plan?.id ?? newId(),
       date: date || today(),
       time: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
       section: 'climbing',
       type: live.type,
       status: 'done',
-      title: live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label,
+      title: plan ? plan.title : live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label,
       durationMin: min,
       rpe,
-      source: 'app',
+      source: plan?.source ?? 'app',
       problems: [...ps].reverse(),
     }
     if (live.location) s.location = live.location
     if (live.board) s.board = live.board
     Object.assign(s, painOrNone(pain))
-    if (notes) s.notes = notes
+    if (notes.trim()) s.comment = notes.trim()
     if (strava !== undefined) s.strava = strava
     try {
-      await save(s)
+      await save(s, plan)
       const projects = syncProjects(config.projects, s.problems ?? [], s.date)
       if (projects) await saveConfig({ ...config, projects })
       onDone()
-      go(`s/${s.id}`)
+      go(`s/${encodeURIComponent(s.id)}`)
     } catch (e) {
       setErr(String(e))
       setBusy(false)
@@ -625,7 +681,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       <PainInput areas={painAreas({ id: '', title: '', type: live.type })} value={pain} onChange={setPain} />
       <SessionSummary problems={ps} />
       <label>
-        Notiz (optional)
+        Deine Notiz fürs nächste Mal (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Wie lief's, Haut, Knie …" />
       </label>
       <StravaChoice s={{ id: '', date: '', section: 'climbing', type: live.type, status: 'done', title: '', strava }} onChange={setStrava} />
@@ -660,8 +716,14 @@ export function SessionSummary({ problems, onlySent = true }: { problems: Proble
   const steepTotal = steep.reduce((a, b) => a + b.n, 0)
   const shades = ['#94a3b8', '#64748b', '#3b82f6', '#1d4ed8']
   if (!problems.length) return <p className="muted">Noch nichts erfasst.</p>
+  const pace = attemptPace(problems)
   return (
     <>
+      {pace && (
+        <p className="pace-line">
+          Zwischen den Einträgen im Schnitt <b>{pace.restMin.toLocaleString('de-CH')} min</b>, {pace.perHour.toLocaleString('de-CH')} Versuche pro Stunde
+        </p>
+      )}
       {(byGym.length > 0 || byGrade.length > 0) && <div className="trk-label">Pyramide ({onlySent ? 'geschafft' : 'alle'})</div>}
       {byGym.map(({ g, rows }) => (
         <div key={g.id} className="pyr-group">
@@ -739,6 +801,7 @@ function PlannedToday() {
   useEffect(() => {
     ensureRange(t, t)
   }, [t, ensureRange])
+  const { start, sheet } = useStarter()
   const list = sessions
     .filter((s) => s.status === 'planned' && s.date === t && workoutKind(s, config))
     .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
@@ -747,8 +810,8 @@ function PlannedToday() {
     <>
       <div className="trk-label">Heute geplant</div>
       {list.map((s) => (
-        <button key={s.id} className="card planned-start" style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} onClick={() => startWorkout(s, config)}>
-          <span className="ps-icon">{typeInfo(s.type).icon}</span>
+        <button key={s.id} className="card planned-start" style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} onClick={() => start(s)}>
+          <TypeIcon type={s.type} size={26} />
           <span className="ps-body">
             <b>{s.title}</b>
             <span className="muted">
@@ -760,6 +823,7 @@ function PlannedToday() {
           <span className="ps-go">▶</span>
         </button>
       ))}
+      {sheet}
     </>
   )
 }

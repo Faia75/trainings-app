@@ -385,7 +385,7 @@ export function FingerTrainer({ id }: { id?: string }) {
           progress: { done: doneWork, total: workSteps },
         },
       }
-      if (notes.trim()) next.notes = [session.notes, notes.trim()].filter(Boolean).join('\n')
+      if (notes.trim()) next.comment = notes.trim()
       await save(next, stored)
       if (draft) localStorage.removeItem(HANG_DRAFT)
       writeTimer('finger', null)
@@ -472,7 +472,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
         <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
         <label>
-          Notiz (optional)
+          Deine Notiz fürs nächste Mal (optional)
           <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />
         </label>
         {err && <p className="error">{err}</p>}
@@ -586,8 +586,8 @@ export function FingerTrainer({ id }: { id?: string }) {
           </div>
         ) : (
         <div className="hang-ctrl">
-          {running ? <button onClick={pause}>❚❚ Pause</button> : <button onClick={start}>▶ Weiter</button>}
-          <button onClick={skip}>⏭ Weiter</button>
+          {running ? <button onClick={pause}>❚❚ Pause</button> : <button onClick={start}>▶ Fortsetzen</button>}
+          <button onClick={skip}>⏭ Überspringen</button>
           <button onClick={redoRep} disabled={lastWorkIdx() < 0}>↺ Wdh.</button>
           <button onClick={redoBlock} disabled={lastWorkIdx() < 0}>⏮ Übung</button>
           {running ? (
@@ -635,7 +635,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         <p className="hint">Bluetooth geht in Safari nicht. Für Live-Messung die App in Bluefy öffnen. Der Timer funktioniert trotzdem.</p>
       )}
       {saved && !running && stepIdx >= 0 && !finished && dev.status !== 'connected' && (
-        <p className="hint">Training fortgesetzt. Progressor neu verbinden, dann ▶ Weiter.</p>
+        <p className="hint">Training fortgesetzt. Progressor neu verbinden, dann ▶ Fortsetzen.</p>
       )}
       {dev.error && <p className="error">{dev.error}</p>}
       {lostNote}
@@ -755,7 +755,7 @@ export function FingerTrainer({ id }: { id?: string }) {
               </button>
             ) : (
               <button className="btn big primary" onClick={start}>
-                ▶ {stepIdx < 0 ? 'Start' : 'Weiter'}
+                ▶ {stepIdx < 0 ? 'Start' : 'Fortsetzen'}
               </button>
             )}
             {stepIdx >= 0 && (

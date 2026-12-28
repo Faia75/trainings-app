@@ -1,5 +1,6 @@
 // Geplante Einheit als Timer-Routine und zurück: was im Timer wirklich gemacht wurde.
 import { MOB_REST_SEC, exDef, isPerSide, matchExercise, totalSets, type RoutineItem, type TimedRoutine } from './exercises'
+import { rhythmOf, splitNotes, withoutShort } from './planText'
 import type { Exercise, Session } from './types'
 
 /** Seite aus dem Namen, z.B. «Knie zur Wand links». */
@@ -8,13 +9,16 @@ export const sideOf = (name: string): 'R' | 'L' | undefined => (/\blinks\)?$/i.t
 /** Geplante Einheit mit Zeitübungen als Timer-Routine. Geplante Sätze gelten je Seite. */
 export function routineFromSession(s: Session): TimedRoutine {
   const core = s.type === 'strength' || /rumpf/i.test(s.title)
+  const { general, per } = splitNotes(withoutShort(s.notes), s.exercises ?? [])
   return {
     id: `plan-${s.id}`,
     name: s.title,
     kind: core ? 'core' : s.type === 'stretch' ? 'stretch' : 'mobility',
-    note: s.notes,
+    note: general || undefined,
     restSec: core ? 15 : MOB_REST_SEC,
-    items: (s.exercises ?? []).map((e) => {
+    items: (s.exercises ?? []).map((e, i) => {
+      const note = [e.notes, per[i]].filter(Boolean).join('\n')
+      const rhythm = e.rhythm?.length ? e.rhythm : rhythmOf(note)
       const def = (e.code && exDef(e.code)) || matchExercise(e.name)
       return {
         ex: def?.id ?? e.name,
@@ -24,6 +28,8 @@ export function routineFromSession(s: Session): TimedRoutine {
         // Seitstütz rechts/links sind eigene Übungen mit eigener Skizze
         ...(!def || def.perSide ? { side: sideOf(e.name) } : {}),
         sets: Math.max(1, e.sets ?? 1),
+        ...(note ? { note } : {}),
+        ...(rhythm ? { rhythm } : {}),
       }
     }),
   }

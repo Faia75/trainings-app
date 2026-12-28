@@ -1,3 +1,5 @@
+import { beep, say, setSound, soundSettings, type SoundMode } from '../lib/sound'
+import { TypeIcon } from '../components/Icon'
 import { activeInjuries } from '../lib/injuries'
 import { InjuryList } from './InjuryView'
 import { useEffect, useRef, useState } from 'react'
@@ -92,6 +94,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
       { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
       { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health }) => (Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
       { key: 'verletzungen', label: 'Verletzungen & Reha', icon: '🩹', bg: '#ec4899', value: ({ config }) => (activeInjuries(config).length ? `${activeInjuries(config).length} aktiv` : ''), view: () => <InjuryList /> },
+      { key: 'toene', label: 'Töne und Stimme', icon: '🔔', bg: '#2563eb', value: () => SOUND_LABEL[soundSettings().mode], view: () => <SoundPage /> },
       { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
     ],
   },
@@ -320,6 +323,44 @@ const LIMIT_TEXT: Record<keyof ReadinessLimits, string> = {
   fingerStop: 'Finger: kein Fingertraining ab',
   kneeNoRun: 'Knie bei Belastung: nicht laufen ab',
   kneeStop: 'Knie bei Belastung: Beine pausieren ab',
+  exercise: 'Einzelne Übung: vor dem nächsten Mal nachfragen ab',
+}
+
+const SOUND_LABEL: Record<SoundMode, string> = { off: 'Aus', tone: 'Ton', voice: 'Ton und Stimme' }
+function SoundPage() {
+  const [v, setV] = useState(soundSettings)
+  const set = (p: Partial<typeof v>) => {
+    const next = { ...v, ...p }
+    setV(next)
+    setSound(next)
+  }
+  return (
+    <section>
+      <p className="muted">Gilt für die Timer auf diesem Gerät.</p>
+      <div className="seg" role="group" aria-label="Töne">
+        {(Object.keys(SOUND_LABEL) as SoundMode[]).map((m) => (
+          <button key={m} className={v.mode === m ? 'on' : ''} aria-pressed={v.mode === m} onClick={() => set({ mode: m })}>
+            {SOUND_LABEL[m]}
+          </button>
+        ))}
+      </div>
+      {v.mode !== 'off' && (
+        <>
+          <label>
+            Lautstärke
+            <input type="range" min={0.1} max={1} step={0.1} value={v.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={v.loud} onChange={(e) => set({ loud: e.target.checked })} /> Auch bei Stummschaltung (iPhone, iPad)
+          </label>
+          <p className="hint">Dafür hält das Gerät Musik aus anderen Apps an, sobald ein Ton kommt.</p>
+          <button className="btn" onClick={() => (beep(990, 300), say('Rechts. Wand-Frosch. Drücken.'))}>
+            Testen
+          </button>
+        </>
+      )}
+    </section>
+  )
 }
 
 function ReadinessSettings() {
@@ -420,7 +461,7 @@ function StravaSettings() {
     <label key={t} className="check strava-row">
       <input type="checkbox" checked={stravaTypeOn(t, config)} disabled={!!busy} onChange={(e) => toggle(t, e.target.checked)} />
       <span>
-        {typeInfo(t).icon} {typeInfo(t).label}
+        <TypeIcon type={t} /> {typeInfo(t).label}
       </span>
       {busy === t && <span className="spinner" />}
     </label>
@@ -504,7 +545,7 @@ function ColorSettings() {
           <input type="color" value={preview[t] ?? typeInfo(t).color} onChange={(e) => pick(t, e.target.value)} aria-label={`Farbe ${typeInfo(t).label}`} />
         </label>
         <span>
-          {typeInfo(t).icon} {typeInfo(t).label}
+          <TypeIcon type={t} /> {typeInfo(t).label}
         </span>
         {busy === t ? <span className="spinner" /> : custom && (
           <button className="btn small" onClick={() => set(t, undefined)}>

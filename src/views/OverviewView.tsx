@@ -1,3 +1,4 @@
+import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
@@ -465,7 +466,7 @@ function NextDays({ sessions, config, t, plan, withPlan }: P & { plan: Session[]
                   return (
                     <button key={s.id} onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
                       <span>
-                        {typeInfo(s.type).icon} {s.title}
+                        <TypeIcon type={s.type} /> {s.title}
                       </span>
                       <small>
                         {fmtDuration(s.durationMin)}
@@ -842,7 +843,7 @@ function RehabCard({ done, sessions, config, t }: P) {
 }
 
 function GoalsCard({ sessions, config }: P) {
-  const goals = (config.goals ?? []).filter((g) => !g.achieved)
+  const goals = (config.goals ?? []).filter((g) => !g.achieved && !g.paused)
   return (
     <Card title="Ziele" span={3} full to="planung">
       {!goals.length && <p className="muted">Noch keine Ziele eingetragen.</p>}
@@ -852,6 +853,7 @@ function GoalsCard({ sessions, config }: P) {
           return (
             <div key={g.id}>
               <b>{g.text}</b>
+              {g.step && <small>Nächster Schritt: {g.step}</small>}
               {s && <small>{s.now}{s.note && s.pct === undefined ? `, ${s.note}` : ''}</small>}
               {s?.pct !== undefined && (
                 <span className="track" role="img" aria-label={`${s.pct} %`}>

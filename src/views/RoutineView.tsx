@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, MOB_REST_SEC, exDef, routineSec, sideSecOf, sketchOf, type ExCat, type ExDef, type TimedRoutine } from '../lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, MOB_REST_SEC, exDef, routineSec, sideSecOf, sketchOf, waitsForTap, type ExCat, type ExDef, type TimedRoutine } from '../lib/exercises'
 import { searchExercises } from '../lib/exerciseSearch'
 import { Sketch } from '../components/Sketch'
 import { go } from '../lib/router'
@@ -133,7 +133,7 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
   if (kind === 'core')
     return (
       <div className="page tracker">
-        <h2>💪 Rumpf</h2>
+        <h2>Rumpf</h2>
         <p className="muted">Zehn Übungen nacheinander mit Timer. Der Timer zeigt jede Übung als Skizze und die Pause bis zur nächsten.</p>
         {CORE_ROUTINES.map((r) => (
           <RoutineCard key={r.id} r={r} />
@@ -142,7 +142,7 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
     )
   return (
     <div className="page tracker">
-      <h2>🧘 Mobilität & Dehnen</h2>
+      <h2>Mobilität & Dehnen</h2>
       <button className="card free-card" onClick={() => go('mobil')}>
         <span className="free-icon">✍️</span>
         <span>
@@ -210,7 +210,7 @@ function RoutineBuilder({ routine, isOwn }: { routine?: TimedRoutine; isOwn: boo
         ))}
       </div>
       <div className="trk-label">
-        Ablauf · {fmtSec(routineSec(r))} · Wechsel: Übung {r.restSec} s, Seite {sideSecOf(r)} s
+        Ablauf · {fmtSec(routineSec(r))} · Wechsel: {waitsForTap(r) ? 'Übung mit «Weiter»' : `Übung ${r.restSec} s`}, Seite {sideSecOf(r)} s
       </div>
       {r.items.length === 0 && <p className="muted">Unten Übungen antippen, um sie hinzuzufügen.</p>}
       {r.items.map((x, i) => {

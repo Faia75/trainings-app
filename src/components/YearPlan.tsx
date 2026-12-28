@@ -22,7 +22,7 @@ export function YearPlan() {
   const month = Number(today().slice(5, 7))
   const now = phases.find((p) => inPhase(p, month))
   const color = (p?: YearPhase) => (p ? COLORS[phases.indexOf(p) % COLORS.length] : 'var(--card2)')
-  const targets = (config.goals ?? []).filter((g) => g.target && !g.achieved)
+  const targets = (config.goals ?? []).filter((g) => g.target && !g.achieved && !g.paused)
   const upd = (i: number, p: Partial<YearPhase>) => setDraft(phases.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const submit = async () => {
     setBusy(true)
