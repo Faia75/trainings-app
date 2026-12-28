@@ -55,6 +55,7 @@ export interface Problem {
   rope?: 'lead' | 'toprope' // nur Seilklettern
   tags?: string[] // Stil: Crimp, Sloper, Dyno ...
   style?: string // freie Notiz
+  at?: string // Uhrzeit des letzten Versuchs, HH:MM:SS
 }
 
 export interface Exercise {
@@ -68,6 +69,20 @@ export interface Exercise {
   code?: string // id aus der Übungsbibliothek (src/lib/exercises.ts), für Skizze
   stravaType?: string // Strava exercise_type für den Upload
   setsDetail?: { kg?: number; reps?: number; sec?: number }[] // einzelne Sätze (Krafttraining), sec bei Halteübungen
+  group?: string // gleicher Buchstabe = im Wechsel, Pause erst nach der Runde (z.B. "A")
+  rhythm?: Beat[] // Takt innerhalb eines Satzes, z.B. drücken 10 s, sinken lassen 20 s, wiederholt bis zum Satzende
+  pain?: number // Schmerz bei dieser Übung 0–10
+}
+/** Ein Schlag des Takts. */
+export interface Beat {
+  text: string
+  sec: number
+}
+
+/** Kurzfassung einer geplanten Einheit, falls die Zeit knapp ist. */
+export interface ShortVersion {
+  durationMin?: number
+  exercises: Exercise[]
 }
 
 export type Grip = 'half crimp' | 'open hand' | 'full crimp' | 'pinch' | 'sloper' | 'pocket' | 'other'
@@ -284,7 +299,10 @@ export interface Session {
   durationMin?: number
   rpe?: number // 1-10, Anstrengung (Session-RPE)
   intensity?: Intensity
-  notes?: string
+  notes?: string // Plan: Zweck, Regeln, Ausführung
+  comment?: string // eigene Bemerkung nach dem Training
+  short?: ShortVersion // geplante Kurzfassung
+  shortened?: boolean // als Kurzfassung gemacht, zählt als erledigt
   planName?: string // Name des Plans, aus dem die Einheit stammt
   planId?: string // id des Trainingsblocks (config.json planBlocks)
   noCalendar?: boolean // nicht in den Google-Kalender synchronisieren
@@ -349,6 +367,7 @@ export interface ReadinessLimits {
   fingerStop: number // ab hier kein Fingertraining
   kneeNoRun: number // ab hier kein Laufen
   kneeStop: number // ab hier Beine pausieren
+  exercise: number // ab diesem Schmerz fragt die App vor der nächsten Einheit nach der Übung
 }
 
 /** Boulder-Projekt: Versuche und Highpoint kommen aus den Einheiten (Problem.projectId). */
@@ -384,6 +403,9 @@ export interface Goal {
   area?: 'climbing' | 'endurance' | 'health' // ohne = allgemein
   target?: string // Zieldatum YYYY-MM-DD (optional)
   achieved?: string // erreicht am YYYY-MM-DD
+  paused?: boolean // pausiert: zählt erst wieder, wenn die Bedingung erfüllt ist
+  when?: string // Bedingung zum Weitermachen, z.B. "wenn der Schnee weg ist"
+  step?: string // nächster Schritt
   metric?: GoalMetric | null // Messgrösse; ohne Angabe aus dem Text erkannt, null = keine
   log?: { date: string; kg: number }[] // von Hand eingetragen (Einarmzug: Entlastung in kg)
 }

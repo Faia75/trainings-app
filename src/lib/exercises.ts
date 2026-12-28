@@ -1,4 +1,5 @@
 // Übungsbibliothek mit Skizze, Hinweis und passendem Strava-Übungstyp (für den Upload mit Muskelkarte).
+import type { Beat } from './types'
 
 export type ExCat = 'mobility' | 'stretch' | 'strength' | 'core' | 'knee' | 'ankle'
 
@@ -14,6 +15,7 @@ export interface ExDef {
   sec?: number // Standarddauer (Mobilität)
   sets?: number // Standard Sätze (Kraft)
   reps?: number // Standard Wiederholungen (Kraft)
+  rhythm?: Beat[] // üblicher Takt einer Wiederholung
   hold?: boolean // Halteübung: Sätze zählen in Sekunden statt Wiederholungen
 }
 
@@ -117,8 +119,8 @@ export const EXERCISES: ExDef[] = [
   { id: 'reverse-crunch', name: 'Reverse Crunch', cat: 'core', strava: 'REVERSE_CRUNCH', cue: 'Rückenlage, hinter dem Kopf an etwas Festem halten (Bettkante, Hantel). Becken einrollen, Knie Richtung Kopf, langsam absenken. Schwerer: Beine gestreckt oder Dragon-Flag-Negatives.' },
   { id: 'row-crunch', name: 'Sitzendes Rudern (Rumpf)', cat: 'core', strava: 'SIT_UP_GENERIC', cue: 'Sitzend zurückgelehnt, Knie anziehen und strecken, Füsse in der Luft.' },
   // Knie
-  { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Seitlich auf der Stufe, freies Bein daneben. Langsam (3 s) absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15 },
-  { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade in 3 bis 4 s nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6 },
+  { id: 'step-down', name: 'Lateral Step-down', cat: 'knee', strava: 'STEP_DOWN', cue: 'Seitlich auf der Stufe, freies Bein daneben. Langsam (3 s) absenken, Knie über 2./3. Zeh, Becken gerade.', perSide: true, sets: 3, reps: 15, rhythm: [{ text: 'runter', sec: 3 }, { text: 'hoch', sec: 1 }] },
+  { id: 'reverse-nordic', name: 'Reverse Nordics', cat: 'knee', strava: 'SISSY_SQUAT', cue: 'Kniend, Körper gerade in 3 bis 4 s nach hinten lehnen, nur so weit wie schmerzfrei.', sets: 3, reps: 6, rhythm: [{ text: 'zurücklehnen', sec: 3 }, { text: 'hochkommen', sec: 2 }] },
   { id: 'wall-sit', name: 'Wandsitz', cat: 'knee', hold: true, strava: 'WALL_SIT', cue: 'Rücken an der Wand, Knie höchstens 90°, Fersen belastet. 30 bis 45 s ruhig halten. Mit Band in der Kniekehle: Spanish Squat.', sets: 4, sec: 40 },
   { id: 'hip-abduction', name: 'Seitliches Beinheben', cat: 'knee', strava: 'ABDUCTOR_SIDE_LEG_RAISE', cue: 'Seitenlage, oberes Bein gestreckt und leicht nach hinten. Ferse führt, langsam heben und senken.', perSide: true, sets: 3, reps: 15 },
   { id: 'copenhagen', name: 'Copenhagen Plank', cat: 'knee', hold: true, strava: 'SL_COPENHAGEN_PLANK', cue: 'Seitstütz, oberes Bein auf der Bank. Hüfte heben, 10 bis 20 s halten. Leichter: Knie statt Fuss auflegen.', perSide: true, sets: 3, sec: 20 },
@@ -203,6 +205,8 @@ export interface RoutineItem {
   perSide?: boolean
   side?: 'R' | 'L' // nur diese Seite (z.B. «Knie zur Wand links»), statt rechts und links
   sets?: number // Sätze (je Seite bei perSide), Standard 1
+  note?: string // Hinweis aus dem Plan, statt des Standardtexts
+  rhythm?: Beat[] // Takt innerhalb des Satzes
 }
 
 export interface TimedRoutine {
@@ -216,7 +220,8 @@ export interface TimedRoutine {
 }
 
 // Wechselzeiten bei Mobilität und Dehnen
-export const MOB_REST_SEC = 30 // zur nächsten Übung
+export const MOB_REST_SEC = 30 // zur nächsten Übung: Richtwert für die Dauer, der Timer wartet auf «Weiter»
+const READY_SEC = 5 // nach «Weiter»: in Position gehen
 export const MOB_SIDE_SEC = 10 // von rechts nach links, auch zwischen zwei Sätzen
 
 const it = (ex: string, sec?: number): RoutineItem => ({ ex, sec: sec ?? exDef(ex)?.sec ?? 45 })
@@ -313,7 +318,7 @@ export const CORE_ROUTINES: TimedRoutine[] = [
 // ---------- Timer-Schritte ----------
 
 export interface TimerStep {
-  kind: 'prep' | 'work' | 'rest' | 'side' | 'set'
+  kind: 'prep' | 'work' | 'rest' | 'side' | 'set' | 'wait' // wait: neue Übung ansehen, weiter erst auf Tippen (sec = Richtwert)
   sec: number
   item?: number // Index in items
   side?: 'R' | 'L'
@@ -325,6 +330,9 @@ export const isPerSide = (x: RoutineItem) => !x.side && !!(exDef(x.ex)?.perSide 
 export const totalSets = (x: RoutineItem) => (x.sets ?? 1) * (isPerSide(x) ? 2 : 1)
 
 export const sideSecOf = (r: TimedRoutine) => r.sideSec ?? (r.kind === 'core' ? 5 : MOB_SIDE_SEC)
+
+/** Mobilität und Dehnen: vor jeder neuen Übung auf «Weiter» warten. Rumpf und Finger-Aufwärmen haben kurze feste Pausen. */
+export const waitsForTap = (r: TimedRoutine) => r.kind !== 'core' && r.restSec >= MOB_REST_SEC
 
 export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
   const steps: TimerStep[] = [{ kind: 'prep', sec: prepSec, item: 0 }]
@@ -338,6 +346,7 @@ export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
     const next = r.items[i + 1]
     // «… links» und gleich danach «… rechts»: nur ein Seitenwechsel
     if (next && x.side && next.side && next.side !== x.side && next.ex === x.ex) steps.push({ kind: 'side', sec: sideSecOf(r), item: i + 1, set: 0 })
+    else if (next && waitsForTap(r)) steps.push({ kind: 'wait', sec: r.restSec - READY_SEC, item: i + 1, set: 0 }, { kind: 'prep', sec: READY_SEC, item: i + 1, set: 0 })
     else if (next && r.restSec) steps.push({ kind: 'rest', sec: r.restSec, item: i + 1, set: 0 })
   })
   return steps

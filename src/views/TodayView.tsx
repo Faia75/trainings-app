@@ -1,9 +1,10 @@
+import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { HabitTicks } from '../components/Habits'
 import { PainScale } from '../components/PainInput'
 import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
-import { sessionColor, typeInfo } from '../lib/categories'
+import { sessionColor } from '../lib/categories'
 import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
@@ -15,7 +16,10 @@ import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '..
 import { planWarnings } from '../lib/recovery'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
-import { startWorkout, workoutKind } from '../lib/workout'
+import { useStarter } from '../components/Start'
+import { QuickPain } from '../components/QuickPain'
+import { shortLine, shortOf } from '../lib/planText'
+import { workoutKind } from '../lib/workout'
 import type { BodyPart, Reaction, Session } from '../lib/types'
 import { ResumeCard } from './SessionTracker'
 
@@ -34,6 +38,7 @@ export function TodayView() {
   const vitals = useMemo(() => mergeHealth(health, { ...checks, [t]: stored }), [health, checks, stored, t])
   const slept = vitals[t].sleepMin
   const check: DayCheck = stored.sleep === undefined && slept ? { ...stored, sleep: sleepGrade(slept) } : stored
+  const { start, sheet } = useStarter([check, setCheck])
   const [undo, setUndo] = useState<{ before: Session; after: Session } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -60,7 +65,7 @@ export function TodayView() {
     <div className="page heute">
       <h2>{dayLabel(t)}</h2>
       {liveEntries().map((e) => (
-        <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
+        <ResumeCard key={e.key} title={e.title} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
       ))}
       {undo && (
         <div className="card undo">
@@ -81,8 +86,6 @@ export function TodayView() {
         </div>
       )}
       <div className="cols">
-        <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} />
-        <FollowUps sessions={sessions} check={check} />
         <section>
           <h3>Heute geplant</h3>
           {open.length ? (
@@ -94,6 +97,7 @@ export function TodayView() {
                 warnings={warnings.get(s.id) ?? []}
                 moveTo={nextFreeDay(s, sessions, config)}
                 busy={busy}
+                onStart={(short) => start(s, short)}
                 onAccept={(a) => accept(s, a)}
                 onPostpone={() => postpone(s)}
                 onKeep={() => keep(s)}
@@ -106,6 +110,8 @@ export function TodayView() {
             + Einheit
           </button>
         </section>
+        <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} yesterday={checks[addDays(t, -1)]} />
+        <FollowUps sessions={sessions} check={check} />
         <RehabToday check={check} onCheck={setCheck} />
         <HabitTicks sessions={sessions} />
         {done.length > 0 && (
@@ -129,6 +135,7 @@ export function TodayView() {
           {tomorrow.length ? tomorrow.map((s) => <SessionCard key={s.id} s={s} mode="all" details={warnings.get(s.id)} />) : <p className="muted">Nichts geplant.</p>}
         </section>
       </div>
+      {sheet}
     </div>
   )
 }
@@ -184,7 +191,7 @@ function Choice<T extends number>({ label, value, options, onChange }: { label: 
 /** Finger und Knie fragt der Check immer, andere Stellen bei Bedarf oder solange dort eine Verletzung aktiv ist. */
 const EXTRA = PARTS.filter((p) => p.key !== 'finger' && p.key !== 'knee')
 
-function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
+function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yesterday?: DayCheck; check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
   const { config } = useStore()
   const tracked = trackedParts(config)
   const watched = EXTRA.filter((x) => tracked.includes(x.key))
@@ -193,6 +200,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
   const [edit, setEdit] = useState(!complete)
   const extras = optional.filter((x) => check[x.key])
   const [more, setMore] = useState(false)
+  const [sleepEdit, setSleepEdit] = useState(false)
   const [parts, setParts] = useState<string[]>(() => extras.map((x) => x.key))
   const set = (p: Partial<DayCheck>) => onChange({ ...check, ...p })
   const slept = vitals[day].sleepMin
@@ -220,26 +228,32 @@ function CheckCard({ check, onChange, vitals, day, fromWatch }: { check: DayChec
   return (
     <div className="card day-check">
       <b>Wie geht's dir heute?</b>
-      <Choice label={slept ? `Schlaf (${fromWatch ? 'Uhr: ' : ''}${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      {fromWatch && !sleepEdit ? (
+        <button className="watch-sleep" onClick={() => setSleepEdit(true)}>
+          Schlaf (Uhr): <b>{fmtDuration(slept!)}</b>, {['', 'gut', 'mittel', 'schlecht'][check.sleep!]} <span>ändern</span>
+        </button>
+      ) : (
+        <Choice label={slept ? `Schlaf (${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
+      )}
       {body}
       <button className="link-more" onClick={() => go('gesundheit/schlaf')}>
         Verlauf von Schlaf, Ruhepuls und HRV ›
       </button>
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired, tiredAt: day === today() ? clockOf(Date.now()) : undefined })} />
-      <PainScale label="Finger" value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
+      <QuickPain label="Finger" yesterday={yesterday?.finger} value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
       {!!check.finger && (
         <label className="check">
           <input type="checkbox" checked={!!check.sharp} onChange={(e) => set({ sharp: e.target.checked || undefined })} /> stechender Schmerz
         </label>
       )}
-      <PainScale label={painLabel('knee')} hint={KNEE_HINT} value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined }) })} />
+      <QuickPain label={painLabel('knee')} hint={KNEE_HINT} yesterday={yesterday?.knee} value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined }) })} />
       {!!check.knee && (
         <label className="check">
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
         </label>
       )}
       {watched.map((x) => (
-        <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+        <QuickPain key={x.key} label={x.label} yesterday={yesterday?.[x.key]} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
       ))}
       <button className="goal-toggle" aria-expanded={more || extras.length > 0} onClick={() => setMore(!more)}>
         {more || extras.length ? '▾' : '▸'} Sonst etwas?
@@ -290,6 +304,7 @@ function PlannedCard({
   warnings,
   moveTo,
   busy,
+  onStart,
   onAccept,
   onPostpone,
   onKeep,
@@ -299,20 +314,23 @@ function PlannedCard({
   warnings: string[]
   moveTo: string
   busy: boolean
+  onStart: (short?: boolean) => void
   onAccept: (a: Advice) => void
   onPostpone: () => void
   onKeep: () => void
 }) {
   const { config } = useStore()
   const kind = workoutKind(s, config)
+  const short = kind === 'routine' || kind === 'sets' ? shortOf(s) : undefined
+  const inWords = !short && shortLine(s)
   const details = sessionDetails(s, { noMeta: true })
   return (
     <div className="card today-card" style={{ borderLeftColor: sessionColor(s, 'all') }}>
       <button className="today-open" onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
         <b>
-          {typeInfo(s.type).icon} {s.title}
+          <TypeIcon type={s.type} /> {s.title}
         </b>
-        <span className="sub">{[s.time, fmtDuration(s.durationMin), details[0]].filter(Boolean).join(' · ')}</span>
+        <span className="sub clamp3">{[s.time, fmtDuration(s.durationMin), details[0]].filter(Boolean).join(' · ')}</span>
       </button>
       {s.adjusted && <p className="today-adj">Angepasst: {s.adjusted}</p>}
       {warnings.map((w) => (
@@ -342,10 +360,16 @@ function PlannedCard({
         </div>
       )}
       {kind && (
-        <button className="btn primary today-start" onClick={() => startWorkout(s, config)}>
-          ▶ Starten
+        <button className="btn primary today-start" onClick={() => onStart()}>
+          Starten
         </button>
       )}
+      {short && (
+        <button className="btn today-short" onClick={() => onStart(true)}>
+          Wenig Zeit? Kurzfassung, ca. {short.durationMin} min
+        </button>
+      )}
+      {inWords && <p className="sub">Wenig Zeit: {inWords}</p>}
     </div>
   )
 }
@@ -382,7 +406,7 @@ function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }
     return (
       <div key={key} className="card">
         <b>
-          {typeInfo(s.type).icon} {s.title}
+          <TypeIcon type={s.type} /> {s.title}
         </b>
         <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
         {ask.map((k, i) => (

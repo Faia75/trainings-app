@@ -63,7 +63,7 @@ function Exercises({ injury, due }: { injury: Injury; due: Injury['exercises'] }
     try {
       const s = rehabSession(injury, picked, t, newId(), 'planned')
       await save(s)
-      startWorkout(s, config)
+      startWorkout(s, config, sessions)
     } finally {
       setBusy(false)
     }

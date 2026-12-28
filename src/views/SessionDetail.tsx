@@ -1,16 +1,22 @@
+import { TypeIcon } from '../components/Icon'
 import { normHold, setText } from '../lib/exerciseLog'
 import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
 import { uploadsToStrava } from '../lib/strava'
 import { exDef, matchExercise, sketchOf } from '../lib/exercises'
 import { sideOf } from '../lib/routine'
-import { startWorkout, workoutKind, type WorkoutKind } from '../lib/workout'
+import { useStarter } from '../components/Start'
+import { LastComment } from '../components/LastComment'
+import { shortOf } from '../lib/planText'
+import { lastComment } from '../lib/sets'
+import { workoutKind, type WorkoutKind } from '../lib/workout'
 
 const WORKOUT_HINT: Record<WorkoutKind, string> = {
   campus: 'Sprossen-Ansicht mit Pausen-Timer',
   finger: 'Hangboard-Timer',
   routine: 'Intervall-Timer mit Skizzen',
-  sets: 'Sätze abhaken mit Pausen-Timer',
+  sets: 'Satz für Satz mit Pausen-Timer',
+  climb: 'Boulder und Routen erfassen',
 }
 import { useEffect, useState } from 'react'
 import { PAIN_LABEL, PainInput, loadsKnee, painAreas, type PainKey } from '../components/PainInput'
@@ -37,7 +43,8 @@ import { CampusRow } from './CampusView'
 import { Bolt } from '../components/Bolt'
 
 export function SessionDetail({ id }: { id: string }) {
-  const { get, save, remove, config } = useStore()
+  const { get, save, remove, config, sessions } = useStore()
+  const { start, sheet } = useStarter()
   const s = get(id)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -57,6 +64,8 @@ export function SessionDetail({ id }: { id: string }) {
   }
   const update = (patch: Partial<Session>) => run(() => save({ ...s, ...patch }, s))
   // Mit Puls zeigt die Einheit ihre Zonen, die grobe Intensität braucht es dann nicht
+  const kind = workoutKind(s, config)
+  const short = kind === 'routine' || kind === 'sets' ? shortOf(s) : undefined
   const zones = s.section === 'endurance' && zoneTimes(s, config).total > 0
   const intensity = zones ? undefined : s.section === 'endurance' ? enduranceIntensity(s, config) : s.intensity
 
@@ -64,7 +73,7 @@ export function SessionDetail({ id }: { id: string }) {
     <div className="page detail">
       <div className="detail-head" style={{ borderColor: t.color }}>
         <span className="type" style={{ color: t.color }}>
-          {t.icon} {t.label}
+          <TypeIcon type={s.type} /> {t.label}
           {isInterval(s) && (
             <span className="power">
               <Bolt /> Intervall
@@ -76,6 +85,7 @@ export function SessionDetail({ id }: { id: string }) {
           {dayLabel(s.date)}
           {s.time ? `, ${s.time}` : ''} · {STATUS_LABEL[s.status]}
           {s.planName ? ` · Plan: ${s.planName}` : ''}
+          {s.shortened ? ' · Kurzfassung' : ''}
           {s.source === 'strava' ? ' · via Strava' : ''}
         </p>
       </div>
@@ -99,6 +109,14 @@ export function SessionDetail({ id }: { id: string }) {
       </div>
 
       {s.adjusted && <p className="today-adj">Angepasst: {s.adjusted}</p>}
+      {s.status === 'planned' && <LastComment c={lastComment(sessions, s)} />}
+      {s.comment && (
+        <p className="notes own">
+          <b>Deine Notiz</b>
+          {'\n'}
+          {s.comment}
+        </p>
+      )}
       {s.notes && <p className="notes">{s.notes}</p>}
 
       {s.steps && s.steps.length > 0 && (
@@ -165,9 +183,14 @@ export function SessionDetail({ id }: { id: string }) {
       {err && <p className="error">{err}</p>}
       <div className="actions">
         {s.status !== 'done' && workoutKind(s, config) && (
-          <button className="btn primary start-workout" onClick={() => startWorkout(s, config)}>
-            ▶ Workout starten
+          <button className="btn primary start-workout" onClick={() => start(s)}>
+            Workout starten
             <small>{s.finger?.blocks.some((b) => b.mode === 'pull') ? 'Tindeq mit Live-Kraftkurve' : WORKOUT_HINT[workoutKind(s, config)!]}</small>
+          </button>
+        )}
+        {s.status === 'planned' && short && (
+          <button className="btn" onClick={() => start(s, true)}>
+            Kurzfassung starten, ca. {short.durationMin} min
           </button>
         )}
         {s.status === 'planned' && (
@@ -188,6 +211,7 @@ export function SessionDetail({ id }: { id: string }) {
           </button>
         )}
       </div>
+      {sheet}
     </div>
   )
 }
@@ -215,6 +239,7 @@ function ExerciseRow({ e: raw, planned, disabled, onToggle }: { e: Exercise; pla
           ? e.setsDetail.map(setText).join(' · ')
           : [e.sets && (e.sets > 1 || !e.durationSec || (planned && d?.perSide && !sideOf(e.name))) && setsText(e, planned, d ? !!d.perSide : undefined), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
       </span>
+      {e.pain !== undefined && <span className={`sub ${e.pain >= 3 ? 'warn' : ''}`}>Schmerz {e.pain}/10</span>}
       {e.notes && <span className="sub">{e.notes}</span>}
     </span>
   )

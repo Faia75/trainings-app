@@ -1,3 +1,4 @@
+import { useTrainingMode } from '../lib/training'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
@@ -66,6 +67,7 @@ export function CampusView({ sub, id }: { sub?: string; id?: string }) {
     liveChanged()
   }, [live])
   useWakeLock(!!live)
+  useTrainingMode(!!live && !ending && sub !== 'routine')
 
   if (sub === 'routine') return <RoutineEditor key={id} routine={(config.campusRoutines ?? []).find((r) => r.id === id)} />
   if (!live) return <Setup onStart={(routine) => setLive({ startedAt: Date.now(), routine, item: 0, set: 0, entries: [], draft: emptyDraft() })} />
@@ -78,7 +80,7 @@ function Setup({ onStart }: { onStart: (r?: CampusRoutine) => void }) {
   const list = config.campusRoutines ?? []
   return (
     <div className="page tracker">
-      <h2>🪜 Campusboard</h2>
+      <h2>Campusboard</h2>
       <button className="trk-save" onClick={() => onStart()}>
         ▶ Freie Session
       </button>
@@ -182,7 +184,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
         <button className="trk-back" onClick={() => go('tracker')} aria-label="Zurück">
           ‹
         </button>
-        <b>🪜 {r ? r.name : 'Campusboard'}</b>
+        <b>{r ? r.name : 'Campusboard'}</b>
         <span className="muted">Gesamt {clock}</span>
       </div>
       {!live.restUntil && (
@@ -529,7 +531,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       campus: { entries, ...(live.routine ? { routine: live.routine.name, routineId: live.routine.id } : {}) },
     }
     Object.assign(s, painOrNone(pain))
-    if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
+    if (notes.trim()) s.comment = notes.trim()
     try {
       if (asRoutine && entries.length) {
         // Gleiche Sequenzen zu Sätzen zusammenfassen
@@ -573,7 +575,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas({ id: '', title: '', type: 'campus' })} value={pain} onChange={setPain} />
       <label>
-        Notiz (optional)
+        Deine Notiz fürs nächste Mal (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Finger, Ellbogen, Gefühl …" />
       </label>
       {!live.routine && entries.length > 0 && (

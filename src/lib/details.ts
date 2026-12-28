@@ -28,6 +28,7 @@ export function sessionDetails(s: Session, opts?: { noMeta?: boolean }): string[
     out.push(s.exercises.map(normHold).map((x) => `${x.name}${x.sets ? ` ${x.sets}×${x.reps ?? ''}` : ''}${x.durationSec ? ` ${x.durationSec}s` : ''}${x.load ? ` (${x.load})` : ''}`).join(' · '))
   const meta = [fmtDuration(s.durationMin), s.intensity && { easy: 'locker', moderate: 'mittel', hard: 'hart' }[s.intensity], s.rpe && `RPE ${s.rpe}`].filter(Boolean)
   if (meta.length && !opts?.noMeta) out.push(meta.join(' · '))
+  if (s.comment) out.push(`Notiz: ${s.comment.split('\n')[0]}`)
   if (s.notes) out.push(s.notes.split('\n')[0])
   return out
 }

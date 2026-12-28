@@ -1,5 +1,5 @@
 import { RpeInput } from '../components/Rating'
-import { PainInput, painAreas, painOrNone } from '../components/PainInput'
+import { PainInput, PainScale, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { safeSet } from '../lib/idb'
 import { liveChanged } from '../lib/live'
@@ -11,30 +11,28 @@ import { WorkoutProgress } from '../components/WorkoutProgress'
 import { SketchStrip } from './RoutineView'
 import { fmtSec } from './RoutineTimer'
 import { Sketch } from '../components/Sketch'
-import { fmtDuration, today } from '../lib/dates'
-import { setText } from '../lib/exerciseLog'
-import { beep } from '../lib/progressor'
+import { fmtDuration, shortDate, today } from '../lib/dates'
+import { setText, setsText } from '../lib/exerciseLog'
+import { withoutShort, splitNotes } from '../lib/planText'
+import { useWakeLock } from '../lib/progressor'
+import { groupsOf, lastComment, lastTime, nextSet, restAfter, type OrderItem, type SetPos } from '../lib/sets'
+import { beep, unlockSound } from '../lib/sound'
+import { useTrainingMode } from '../lib/training'
+import type { LiveItem, LiveSet } from '../lib/workout'
+import { AnimatedSketch } from '../components/SketchAnim'
+import { LastComment } from '../components/LastComment'
+import { Pace } from '../components/Pace'
+import { useUndo } from '../components/Undo'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { AppConfig, Exercise, Session, StrengthRoutine } from '../lib/types'
 
 // Krafttraining live erfassen: Übungen mit Skizze, Sätze mit kg und Wiederholungen, Pausen-Timer.
 
-interface LiveSet {
-  kg?: number
-  reps?: number
-  sec?: number // Halteübung: Sekunden statt Wiederholungen
-  done: boolean
-}
-interface LiveItem {
-  ex: string // Bibliotheks-id oder freier Name
-  name?: string // Name aus dem Plan (z.B. "Lateral Step-down links")
-  note?: string
-  timed?: boolean // Sätze in Sekunden
-  sets: LiveSet[]
-}
 interface LiveStrength {
   startedAt: number
+  endedAt?: number // auf «Beenden» getippt: ab hier zählt die Zeit nicht mehr
+  short?: boolean // Kurzfassung
   items: LiveItem[]
   restSec: number
   restUntil?: number
@@ -72,6 +70,20 @@ export function addCoreToStrength(id: string, done: number, sec: number, log?: W
   safeSet(KEY, JSON.stringify({ ...live, core: [...(live.core ?? []), { id, done, sec, log }] }))
 }
 
+const itemName = (x: LiveItem) => x.name ?? exDef(x.ex)?.name ?? x.ex
+const order = (items: LiveItem[]): OrderItem[] => items.map((x) => ({ name: itemName(x), group: x.group, skipped: x.skipped, sets: x.sets }))
+/** Übung aus der Bibliothek, mit dem Gewicht vom letzten Mal. */
+const fromLibrary = (id: string, sessions: Session[]): LiveItem => {
+  const d = exDef(id)
+  const last = lastTime(sessions, { name: d?.name ?? id, code: id })
+  return withTime({
+    ex: id,
+    ...(last ? { last } : {}),
+    sets: Array.from({ length: d?.sets ?? 3 }, (_, k) => ({ ...(d?.hold ? { sec: d.sec } : { reps: d?.reps }), kg: (last?.sets[k] ?? last?.sets.at(-1))?.kg, done: false })),
+  })
+}
+const LIST = 'ta-kraft-liste'
+
 /** Letzte Krafteinheit mit erfassten Übungen aus der Bibliothek (für "Wie letztes Mal"). */
 function lastItems(sessions: Session[]): LiveItem[] | undefined {
   const last = sessions
@@ -90,9 +102,19 @@ export function StrengthLog() {
   const [saveAs, setSaveAs] = useState<string | null>(null)
   const [savedMsg, setSavedMsg] = useState('')
   const own = config.strengthRoutines ?? []
-  const [finish, setFinish] = useState(false)
+  const [list, setListState] = useState(() => localStorage.getItem(LIST) === '1')
+  const setList = (v: boolean) => (setListState(v), safeSet(LIST, v ? '1' : '0'))
+  const [menu, setMenu] = useState<number | null>(null)
+  const [hurts, setHurts] = useState<number | null>(null)
+  const [replace, setReplace] = useState<number | null>(null)
+  const undo = useUndo()
+  const training = !!live && !live.endedAt
+  useWakeLock(training)
+  useTrainingMode(training)
   const [now, setNow] = useState(() => Date.now())
+  const latest = useRef(live)
   const setLive = (l: LiveStrength | null) => {
+    latest.current = l
     setLiveState(l)
     if (l) safeSet(KEY, JSON.stringify(l))
     else localStorage.removeItem(KEY)
@@ -111,7 +133,8 @@ export function StrengthLog() {
   })
 
   // Nach der letzten Serie einer Übung zur nächsten scrollen
-  const curKey = live ? live.items.findIndex((x) => x.sets.some((st) => !st.done)) : -1
+  const next = live ? nextSet(order(live.items)) : undefined
+  const curKey = next?.i ?? -1
   const prevCur = useRef(curKey)
   useEffect(() => {
     if (curKey > prevCur.current) document.querySelector('.str-item.cur')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -122,7 +145,7 @@ export function StrengthLog() {
     const prev = lastItems(sessions)
     return (
       <div className="page tracker">
-        <h2>🏋️ Krafttraining</h2>
+        <h2>Krafttraining</h2>
         <p className="muted">Übungen wählen, pro Satz Gewicht und Wiederholungen (bei Halteübungen Sekunden) eintragen und abhaken. Nach jedem Satz läuft die Pause.</p>
         <button className="trk-save" onClick={() => (setLive({ startedAt: Date.now(), items: [], restSec: 120 }), setPicker(true))}>
           ▶ Neues Training
@@ -149,7 +172,31 @@ export function StrengthLog() {
     )
   }
 
+  /** Rückgängig arbeitet auf dem neusten Stand, damit inzwischen Eingetragenes bleibt. */
+  const change = (fn: (l: LiveStrength) => LiveStrength) => latest.current && setLive(fn(latest.current))
   const upd = (i: number, item: LiveItem) => setLive({ ...live, items: live.items.map((x, j) => (j === i ? item : x)) })
+  const insert = <T,>(l: T[], at: number, x: T) => [...l.slice(0, at), x, ...l.slice(at)]
+  const removeItem = (i: number) => {
+    const gone = live.items[i]
+    setLive({ ...live, items: live.items.filter((_, j) => j !== i) })
+    undo.offer(`${itemName(gone)} entfernt`, () => change((l) => ({ ...l, items: insert(l.items, i, gone) })))
+  }
+  const removeSet = (i: number) => {
+    const gone = live.items[i].sets.at(-1)!
+    upd(i, { ...live.items[i], sets: live.items[i].sets.slice(0, -1) })
+    if (gone.done) undo.offer('Erledigter Satz entfernt', () => change((l) => ({ ...l, items: l.items.map((x, j) => (j === i ? { ...x, sets: [...x.sets, gone] } : x)) })))
+  }
+  const skip = (i: number, skipped: boolean) => {
+    upd(i, { ...live.items[i], skipped: skipped || undefined })
+    if (skipped) undo.offer(`${itemName(live.items[i])} ausgelassen`, () => change((l) => ({ ...l, items: l.items.map((x, j) => (j === i ? { ...x, skipped: undefined } : x)) })))
+  }
+  /** Neuer Wert gilt auch für die folgenden offenen Sätze, die bisher gleich waren. */
+  const setValue = (i: number, k: number, ns: LiveSet) => {
+    const old = live.items[i].sets[k]
+    const follow = (s: LiveSet) => ({ ...s, ...(s.kg === old.kg ? { kg: ns.kg } : {}), ...(s.reps === old.reps ? { reps: ns.reps } : {}), ...(s.sec === old.sec ? { sec: ns.sec } : {}) })
+    upd(i, { ...live.items[i], sets: live.items[i].sets.map((x, j) => (j === k ? ns : j > k && !x.done ? follow(x) : x)) })
+  }
+  const end = (l = live) => setLive({ ...l, restUntil: undefined, endedAt: Date.now() })
   const toggle = (i: number, k: number) => {
     const item = live.items[i]
     const nowDone = !item.sets[k].done
@@ -158,46 +205,157 @@ export function StrengthLog() {
     const sets = item.sets.map((s, j) =>
       j === k ? { ...s, done: nowDone } : nowDone && j > k && !s.done ? { ...s, kg: s.kg ?? cur.kg, reps: s.reps ?? cur.reps, sec: s.sec ?? cur.sec } : s,
     )
-    setLive({ ...live, items: live.items.map((x, j) => (j === i ? { ...item, sets } : x)), restUntil: nowDone ? Date.now() + live.restSec * 1000 : live.restUntil })
+    const l = { ...live, items: live.items.map((x, j) => (j === i ? { ...item, sets } : x)) }
+    if (!nowDone) return setLive(l)
+    unlockSound() // Ton am Pausenende: iOS gibt ihn nur nach einer Berührung frei
+    // Nach dem allerletzten Satz: keine Pause, direkt zum Abschluss
+    if (!list && !nextSet(order(l.items))) return end(l)
+    setLive({ ...l, restUntil: restAfter(order(l.items), { i, k }) ? Date.now() + live.restSec * 1000 : undefined })
   }
-  const mins = Math.max(1, Math.round((now - live.startedAt) / 60000))
-  // Aktuelle Übung = erste mit offenem Satz; aktueller Satz = erster offener Satz darin
-  const curIdx = live.items.findIndex((x) => x.sets.some((s) => !s.done))
-  const cur = curIdx >= 0 ? live.items[curIdx] : undefined
-  const curSet = cur ? cur.sets.findIndex((s) => !s.done) : -1
-  const nameOf = (x: LiveItem) => x.name ?? exDef(x.ex)?.name ?? x.ex
+  const mins = Math.max(1, Math.round(((live.endedAt ?? now) - live.startedAt) / 60000))
+  const curIdx = next?.i ?? -1
+  const cur = next && live.items[next.i]
+  const plan = live.planId ? get(live.planId) : undefined
+  const anyDone = live.items.some((x) => x.sets.some((s) => s.done)) || !!live.core?.some((c) => c.done > 0)
+  const rules = plan && withoutShort(splitNotes(plan.notes, plan.exercises ?? []).general)
 
-  if (finish) return <Finish live={live} min={mins} onBack={() => setFinish(false)} onSaved={() => setLive(null)} save={save} plan={live.planId ? get(live.planId) : undefined} config={config} />
+  if (live.endedAt) return <Finish live={live} min={mins} onBack={() => setLive({ ...live, endedAt: undefined })} onSaved={() => setLive(null)} save={save} plan={plan} config={config} />
 
-  return (
-    <div className="page tracker strength">
+  const overlays = (
+    <>
+      {undo.bar}
+      {menu !== null && live.items[menu] && (
+        <Sheet title={itemName(live.items[menu])} onClose={() => setMenu(null)}>
+          <button className="btn" onClick={() => (skip(menu, !live.items[menu].skipped), setMenu(null))}>
+            {live.items[menu].skipped ? 'Doch machen' : 'Heute auslassen'}
+          </button>
+          <button className="btn" onClick={() => (setReplace(menu), setMenu(null))}>
+            Durch andere Übung ersetzen
+          </button>
+          <button className="btn" onClick={() => (setHurts(menu), setMenu(null))}>
+            Schmerzt
+          </button>
+          <button className="btn danger" onClick={() => (removeItem(menu), setMenu(null))}>
+            Übung entfernen
+          </button>
+        </Sheet>
+      )}
+      {hurts !== null && live.items[hurts] && (
+        <Sheet title={itemName(live.items[hurts])} onClose={() => setHurts(null)}>
+          <PainScale label="Schmerz bei dieser Übung" value={live.items[hurts].pain} onChange={(pain) => upd(hurts, { ...live.items[hurts], pain })} />
+          <div className="row2">
+            <button className="btn" onClick={() => (skip(hurts, true), setHurts(null))}>
+              Übung auslassen
+            </button>
+            <button className="btn primary" onClick={() => setHurts(null)}>
+              Weitermachen
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {routinePicker && (
+        <RoutinePicker
+          own={own}
+          timed={[...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])]}
+          onStrength={(r) => {
+            setLive({ ...live, items: [...live.items, ...fromRoutine(r)], title: live.items.length || live.core?.length ? live.title : r.name })
+            setRoutinePicker(false)
+          }}
+          onTimed={(r) => go(`routine/${r.id}?kraft=1`)}
+          onClose={() => setRoutinePicker(false)}
+        />
+      )}
+      {(picker || replace !== null) && (
+        <Picker
+          onPick={(id) => {
+            const item = fromLibrary(id, sessions)
+            if (replace !== null) upd(replace, { ...item, ...(live.items[replace].group ? { group: live.items[replace].group } : {}) })
+            else setLive({ ...live, items: [...live.items, item] })
+            setPicker(false)
+            setReplace(null)
+          }}
+          onClose={() => (setPicker(false), setReplace(null))}
+        />
+      )}
+    </>
+  )
+  const head = (
+    <>
       <div className="trk-head">
-        <b>{live.planId ? '📋' : '🏋️'} {live.title ?? 'Krafttraining'}</b>
+        <button className="trk-back" onClick={() => go('heute')} aria-label="Zurück, Training läuft weiter">
+          ‹
+        </button>
+        <b>
+          {live.title ?? 'Krafttraining'}
+          {live.short && <small> · Kurzfassung</small>}
+        </b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
+        {live.items.length > 0 && (
+          <button className="btn small" onClick={() => setList(!list)}>
+            {list ? 'Satz' : 'Liste'}
+          </button>
+        )}
       </div>
-      {live.planId && get(live.planId)?.notes && <p className="plan-rules">{get(live.planId)!.notes}</p>}
       {live.items.length > 0 && (
         <WorkoutProgress
-          items={live.items.map((x) => ({ label: nameOf(x), total: x.sets.length, done: x.sets.filter((s) => s.done).length }))}
+          items={live.items.map((x) => ({ label: itemName(x), total: x.sets.length, done: x.skipped ? x.sets.length : x.sets.filter((s) => s.done).length }))}
           current={curIdx >= 0 ? curIdx : live.items.length}
         />
       )}
+      {plan && <LastComment c={lastComment(sessions, plan)} />}
+    </>
+  )
+
+  if (!list && next && cur)
+    return (
+      <div className="page tracker strength focus">
+        {head}
+        <SetFocus
+          key={next.i}
+          live={live}
+          pos={next}
+          restLeft={restLeft}
+          onRest={(restUntil) => setLive({ ...live, restUntil })}
+          onChange={(ns) => setValue(next.i, next.k, ns)}
+          onDone={() => toggle(next.i, next.k)}
+          onHurts={() => setHurts(next.i)}
+          onSkip={() => skip(next.i, true)}
+          onMenu={() => setMenu(next.i)}
+        />
+        {rules && (
+          <details className="card plan-card">
+            <summary>Hinweise zum Training</summary>
+            <p className="plan-rules">{rules}</p>
+          </details>
+        )}
+        <button className="btn trk-end" onClick={() => (anyDone ? end() : alertHint('Noch kein Satz erledigt'))}>
+          Training beenden
+        </button>
+        {overlays}
+      </div>
+    )
+
+  return (
+    <div className="page tracker strength">
+      {head}
+      {rules && <p className="plan-rules">{rules}</p>}
       {live.items.map((it, i) => {
         const d = exDef(it.ex)
         const allDone = it.sets.length > 0 && it.sets.every((s) => s.done)
         return (
-          <div key={i} className={`card str-item ${i === curIdx ? 'cur' : ''} ${allDone ? 'done-all' : ''}`}>
+          <div key={i} className={`card str-item ${i === curIdx ? 'cur' : ''} ${allDone || it.skipped ? 'done-all' : ''}`}>
             <div className="str-head">
               {d && <Sketch {...sketchOf(d)} size={64} />}
               <span>
                 <b>{it.name ?? d?.name ?? it.ex}</b>
-                <span className="sub">
+                <span className="sub clamp3">
+                  {[it.skipped && 'Ausgelassen', it.pain !== undefined && `Schmerz ${it.pain}/10`, partners(live.items, i) && 'im Wechsel', it.target && `Ziel ${it.target}`].filter(Boolean).map((t) => `${t} · `)}
                   {it.note ?? d?.cue}
                   {d?.perSide && !/links|rechts/i.test(it.name ?? '') ? (it.timed ? ' · Sekunden je Seite' : ' · Wdh. je Seite') : ''}
                 </span>
               </span>
-              <button className="icon" onClick={() => setLive({ ...live, items: live.items.filter((_, j) => j !== i) })} aria-label="Übung entfernen">
-                ✕
+              <button className="icon" onClick={() => setMenu(i)} aria-label={`${itemName(it)}: Auslassen, Ersetzen, Entfernen`}>
+                ⋯
               </button>
             </div>
             <div className="str-sets">
@@ -206,7 +364,7 @@ export function StrengthLog() {
               <span className="str-h">{it.timed ? 'Sek.' : 'Wdh.'}</span>
               <span />
               {it.sets.map((s, k) => (
-                <SetRow key={k} n={k + 1} s={s} timed={it.timed} onChange={(ns) => upd(i, { ...it, sets: it.sets.map((x, j) => (j === k ? ns : x)) })} onToggle={() => toggle(i, k)} />
+                <SetRow key={k} n={k + 1} s={s} timed={it.timed} onChange={(ns) => setValue(i, k, ns)} onToggle={() => toggle(i, k)} />
               ))}
             </div>
             <div className="str-actions">
@@ -214,7 +372,7 @@ export function StrengthLog() {
                 ＋ Satz
               </button>
               {it.sets.length > 0 && (
-                <button className="btn small" onClick={() => upd(i, { ...it, sets: it.sets.slice(0, -1) })}>
+                <button className="btn small" onClick={() => removeSet(i)}>
                   − Satz
                 </button>
               )}
@@ -229,12 +387,18 @@ export function StrengthLog() {
           <div key={`core${i}`} className="card str-item">
             <div className="str-head">
               <span>
-                <b>{r.kind === 'core' ? '💪' : '🧘'} {r.name}</b>
+                <b>{r.name}</b>
                 <span className="sub">
                   {c.done}/{r.items.length} Übungen · {r.items[0].sec}/{r.restSec} s{c.done === r.items.length ? ' · komplett ✓' : ''}
                 </span>
               </span>
-              <button className="icon" onClick={() => setLive({ ...live, core: live.core!.filter((_, j) => j !== i) })} aria-label="Routinen-Block entfernen">
+              <button
+                className="icon"
+                onClick={() => {
+                  setLive({ ...live, core: live.core!.filter((_, j) => j !== i) })
+                  undo.offer(`${r.name} entfernt`, () => change((l) => ({ ...l, core: insert(l.core ?? [], i, c) })))
+                }}
+                aria-label="Routinen-Block entfernen">
                 ✕
               </button>
             </div>
@@ -256,8 +420,8 @@ export function StrengthLog() {
           </button>
         ))}
       </div>
-      <button className="trk-save" disabled={!live.items.some((x) => x.sets.some((s) => s.done)) && !live.core?.some((c) => c.done > 0)} onClick={() => setFinish(true)}>
-        ■ Training beenden
+      <button className="trk-save" disabled={!anyDone} onClick={() => end()}>
+        Training beenden
       </button>
       {live.items.length > 0 &&
         (saveAs === null ? (
@@ -304,36 +468,182 @@ export function StrengthLog() {
           <button onClick={() => setLive({ ...live, restUntil: undefined })}>⏭</button>
           {cur && (
             <span className="rest-next">
-              Als Nächstes: <b>{nameOf(cur)}</b> · Satz {curSet + 1}/{cur.sets.length}
-              {cur.sets[curSet]?.kg ? ` · ${cur.sets[curSet].kg} kg` : ''}
-              {cur.sets[curSet]?.reps ? ` × ${cur.sets[curSet].reps}` : cur.sets[curSet]?.sec ? ` · ${cur.sets[curSet].sec} s` : ''}
+              Als Nächstes: <b>{itemName(cur)}</b> · Satz {next!.k + 1}/{cur.sets.length}
+              {cur.sets[next!.k]?.kg ? ` · ${cur.sets[next!.k].kg} kg` : ''}
+              {cur.sets[next!.k]?.reps ? ` × ${cur.sets[next!.k].reps}` : cur.sets[next!.k]?.sec ? ` · ${cur.sets[next!.k].sec} s` : ''}
             </span>
           )}
         </div>
       )}
-      {routinePicker && (
-        <RoutinePicker
-          own={own}
-          timed={[...CORE_ROUTINES, ...DEFAULT_ROUTINES, ...(config.mobilityRoutines ?? [])]}
-          onStrength={(r) => {
-            setLive({ ...live, items: [...live.items, ...fromRoutine(r)], title: live.items.length || live.core?.length ? live.title : r.name })
-            setRoutinePicker(false)
-          }}
-          onTimed={(r) => go(`routine/${r.id}?kraft=1`)}
-          onClose={() => setRoutinePicker(false)}
-        />
-      )}
-      {picker && (
-        <Picker
-          onPick={(id) => {
-            const d = exDef(id)
-            setLive({ ...live, items: [...live.items, withTime({ ex: id, sets: Array.from({ length: d?.sets ?? 3 }, () => ({ ...(d?.hold ? { sec: d.sec } : { reps: d?.reps }), done: false })) })] })
-            setPicker(false)
-          }}
-          onClose={() => setPicker(false)}
-        />
-      )}
+      {overlays}
     </div>
+  )
+}
+
+
+/** Übungen, mit denen sich diese abwechselt. */
+const partners = (items: LiveItem[], i: number): string | undefined => {
+  const g = groupsOf(order(items)).find((x) => x.includes(i))
+  const others = g?.filter((j) => j !== i && !items[j].skipped) ?? []
+  return others.length ? others.map((j) => itemName(items[j])).join(', ') : undefined
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="sheet" onClick={onClose}>
+      <div className="sheet-body" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <b>{title}</b>
+          <button className="icon" onClick={onClose} aria-label="Schliessen">
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** Ein Satz pro Bildschirm: grosse Tasten, letzter Wert, Pause darüber. */
+function SetFocus({
+  live,
+  pos,
+  restLeft,
+  onRest,
+  onChange,
+  onDone,
+  onHurts,
+  onSkip,
+  onMenu,
+}: {
+  live: LiveStrength
+  pos: SetPos
+  restLeft: number
+  onRest: (until: number | undefined) => void
+  onChange: (s: LiveSet) => void
+  onDone: () => void
+  onHurts: () => void
+  onSkip: () => void
+  onMenu: () => void
+}) {
+  const it = live.items[pos.i]
+  const s = it.sets[pos.k]
+  const d = exDef(it.ex)
+  const other = partners(live.items, pos.i)
+  const rhythm = it.rhythm ?? d?.rhythm
+  const resting = !!live.restUntil && restLeft > 0
+  const perSide = (d?.perSide || /\b(pro|je) Seite\b/i.test(itemName(it))) && !/links|rechts/i.test(itemName(it))
+  const kgStep = Math.abs(s.kg ?? 0) >= 10 || !s.kg ? 2.5 : 0.5
+  const addKg = (sign: 1 | -1) => {
+    const kg = (s.kg ?? 0) + sign * kgStep
+    onChange({ ...s, kg: (s.kg ?? 0) >= 0 ? Math.max(0, kg) : kg })
+  }
+  const key = it.timed ? 'sec' : 'reps'
+  const amount = s[key]
+  return (
+    <>
+      <div className={`focus-rest ${resting ? 'on' : ''}`}>
+        {resting ? (
+          <>
+            <span>Pause</span>
+            <b>{`${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`}</b>
+            <button onClick={() => onRest((live.restUntil ?? 0) + 30000)}>+30 s</button>
+            <button onClick={() => onRest(undefined)}>Überspringen</button>
+          </>
+        ) : null}
+      </div>
+      <div className="card focus-card">
+        <div className="focus-ex">
+          {d && <AnimatedSketch still {...sketchOf(d)} size={112} />}
+          <div>
+            {resting && <span className="next-tag">Als Nächstes</span>}
+            <h2>{itemName(it)}</h2>
+            <span className="focus-set">
+              Satz {pos.k + 1} von {it.sets.length}
+              {perSide ? ', je Seite' : ''}
+            </span>
+          </div>
+          <button className="icon" onClick={onMenu} aria-label="Übung auslassen, ersetzen oder entfernen">
+            ⋯
+          </button>
+        </div>
+        {other && <p className="focus-line">Im Wechsel mit {other}</p>}
+        {it.target && (
+          <p className="focus-line">
+            Ziel: <b>{it.target}</b>
+          </p>
+        )}
+        {it.last && it.last.sets.length > 0 && (
+          <p className="focus-line">
+            Letztes Mal ({shortDate(it.last.date)}): <b>{setsText(it.last.sets)}</b>
+          </p>
+        )}
+        {it.pain !== undefined && <p className="focus-line warn">Schmerz {it.pain}/10 eingetragen</p>}
+        <Stepper label="kg" value={s.kg} onChange={(kg) => onChange({ ...s, kg })} onStep={addKg} />
+        <Stepper
+          label={it.timed ? 'Sekunden' : 'Wiederholungen'}
+          value={amount}
+          onChange={(v) => onChange({ ...s, [key]: v })}
+          onStep={(sign) => onChange({ ...s, [key]: Math.max(0, (amount ?? 0) + sign * (it.timed ? 5 : 1)) })}
+        />
+        {rhythm ? (
+          <Pace key={`${pos.i}-${pos.k}`} rhythm={rhythm} rounds={it.timed ? Math.max(1, Math.round((amount ?? 0) / rhythm.reduce((a, b) => a + b.sec, 0))) : Math.max(1, amount ?? 1)} label={`Takt: ${rhythm.map((b) => `${b.sec} s ${b.text}`).join(', ')}`} />
+        ) : it.timed && amount ? (
+          <Pace key={`${pos.i}-${pos.k}`} rhythm={[{ text: 'Halten', sec: amount }]} rounds={1} label={`Timer ${amount} s`} />
+        ) : null}
+        <button className="trk-save focus-done" onClick={onDone}>
+          Satz fertig
+        </button>
+        <div className="row2">
+          <button className="btn" onClick={onHurts}>
+            Schmerzt
+          </button>
+          <button className="btn" onClick={onSkip}>
+            Auslassen
+          </button>
+        </div>
+        {(it.note ?? d?.cue) && <p className="focus-note">{it.note ?? d?.cue}</p>}
+      </div>
+    </>
+  )
+}
+
+function Stepper({ label, value, onChange, onStep }: { label: string; value?: number; onChange: (v: number | undefined) => void; onStep: (sign: 1 | -1) => void }) {
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button onClick={() => onStep(-1)} aria-label={`${label} weniger`}>
+        −
+      </button>
+      <label>
+        <NumInput value={value} label={label} onChange={onChange} />
+        <span>{label}</span>
+      </label>
+      <button onClick={() => onStep(1)} aria-label={`${label} mehr`}>
+        +
+      </button>
+    </div>
+  )
+}
+
+/** Zahlenfeld, das «12,5» annimmt und beim Antippen den alten Wert markiert. */
+function NumInput({ value, label, onChange }: { value?: number; label: string; onChange: (v: number | undefined) => void }) {
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={label}
+      value={text ?? value ?? ''}
+      placeholder="0"
+      onFocus={(e) => e.target.select()}
+      onBlur={() => setText(null)}
+      onChange={(e) => {
+        const t = e.target.value.replace(',', '.')
+        setText(e.target.value)
+        if (t === '') onChange(undefined)
+        else if (Number.isFinite(Number(t))) onChange(Number(t))
+      }}
+    />
   )
 }
 
@@ -502,9 +812,12 @@ function Finish({
         load: kgs.length === 1 ? (kgs[0] ? `${kgs[0]} kg` : undefined) : `${Math.min(...kgs)}–${Math.max(...kgs)} kg`,
         setsDetail: done.map((s) => (it.timed ? { kg: s.kg, sec: s.sec } : { kg: s.kg, reps: s.reps })),
         done: done.length > 0,
+        pain: it.pain,
+        group: it.group,
       }
     })
-    .filter((e) => e.sets > 0)
+    .filter((e) => e.sets > 0 || e.pain !== undefined) // wegen Schmerz Ausgelassenes bleibt stehen
+    .map(({ setsDetail, load, ...e }) => (e.sets ? { ...e, load, setsDetail } : { ...e, sets: undefined }))
   for (const c of live.core ?? []) {
     const r = timedRoutine(c.id, config)
     r?.items.forEach((x, i) => {
@@ -534,7 +847,9 @@ function Finish({
       exercises: exercises.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as unknown as Exercise),
     }
     Object.assign(s, painOrNone(pain))
-    if (notes) s.notes = [plan?.notes, notes].filter(Boolean).join('\n')
+    if (notes.trim()) s.comment = notes.trim()
+    delete s.short
+    if (live.short) s.shortened = true
     if (strava !== undefined) s.strava = strava
     try {
       await save(s, plan)
@@ -570,13 +885,14 @@ function Finish({
         .map((e) => (
           <div key={e.name} className="muted">
             {e.name}: {e.setsDetail?.map(setText).join(', ')}
+            {e.pain !== undefined && ` (Schmerz ${e.pain}/10)`}
           </div>
         ))}
       {coreNames.length > 0 && <div className="muted">Routinen: {coreNames.join(', ')}</div>}
       <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas(plan ?? { id: '', title: '', type: 'strength' })} value={pain} onChange={setPain} />
       <label>
-        Notiz (optional)
+        Deine Notiz fürs nächste Mal (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <StravaChoice s={{ ...(plan ?? { id: '', date: '', section: 'climbing', type: 'strength', status: 'done', title: '' }), strava }} onChange={setStrava} />

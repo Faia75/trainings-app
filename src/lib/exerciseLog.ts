@@ -1,6 +1,7 @@
 // Verlauf und Vorschläge für Knie- und Kraftübungen (Wiederholungen, Gewicht, Schmerz).
 import { addDays, shortDate } from './dates'
 import { exDef, matchExercise, type ExDef } from './exercises'
+import { loadRange } from './planText'
 import { typeInfo } from './categories'
 import { partLabel } from './injuries'
 import type { BodyPart, Exercise, Session } from './types'
@@ -26,11 +27,11 @@ export const setText = (x: SetEntry) => `${x.kg ? `${x.kg} kg × ` : ''}${x.sec 
 
 /** Zählbar sind Übungen mit Wiederholungen, keine Dehnungen und Mobilisationen. */
 const counts = (e: Exercise) => !!(e.reps || e.setsDetail?.some((x) => x.reps || (x.sec && isHold(e)))) && !['mobility', 'stretch'].includes(defOf(exKey(e))?.cat ?? '') && (e.stravaType ?? defOf(exKey(e))?.strava) !== 'STRETCH'
-const isLeg = (key: string) => ['knee', 'ankle'].includes(defOf(key)?.cat ?? '') || /squat|kniebeuge|kreuzheb|deadlift|bss/i.test(`${key} ${defOf(key)?.name ?? ''}`)
+export const isLeg = (key: string) => ['knee', 'ankle'].includes(defOf(key)?.cat ?? '') || /squat|kniebeuge|kreuzheb|deadlift|bss/i.test(`${key} ${defOf(key)?.name ?? ''}`)
 
 const kgOf = (load?: string) => {
-  const m = /(\d+(?:[.,]\d+)?)\s*kg/i.exec(load ?? '')
-  return m ? Number(m[1].replace(',', '.')) : undefined
+  const r = loadRange(load)
+  return r && Math.abs(r.lo)
 }
 export const setsOf = (raw: Exercise): SetEntry[] => {
   const e = normHold(raw)

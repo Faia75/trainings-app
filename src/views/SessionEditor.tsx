@@ -1,3 +1,4 @@
+import { TypeIcon } from '../components/Icon'
 import { normHold } from '../lib/exerciseLog'
 import { allDevices, holdOf } from '../lib/devices'
 import { useState } from 'react'
@@ -110,7 +111,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
             style={{ '--c': typeInfo(x).color } as React.CSSProperties}
             onClick={() => setType(x)}
           >
-            {typeInfo(x).icon} {typeInfo(x).label}
+            <TypeIcon type={x} /> {typeInfo(x).label}
           </button>
         ))}
       </div>
@@ -231,6 +232,12 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
         Notizen
         <textarea rows={3} value={s.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} />
       </label>
+      {s.status === 'done' && (
+        <label>
+          Deine Notiz fürs nächste Mal
+          <textarea rows={2} value={s.comment ?? ''} onChange={(e) => set('comment', e.target.value || undefined)} />
+        </label>
+      )}
       {s.section === 'endurance' && t !== 'strength' && <StepsEditor steps={s.steps ?? []} onChange={(x) => set('steps', x)} />}
       <StravaChoice s={s} onChange={(v) => set('strava', v)} />
 

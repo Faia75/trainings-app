@@ -35,7 +35,7 @@ export function SectionNav({ section, tab, sports }: { section: SectionFilter; t
       : section === 'endurance'
         ? [
             { key: 'alle', label: 'Übersicht', path: 'ausdauer/alle' },
-            ...(sports ?? ENDURANCE_TYPES).map((t) => ({ key: t, label: `${typeInfo(t).icon} ${typeInfo(t).label}`, path: `ausdauer/${t}` })),
+            ...(sports ?? ENDURANCE_TYPES).map((t) => ({ key: t, label: typeInfo(t).label, path: `ausdauer/${t}` })),
           ]
         : section === 'health'
           ? HEALTH_TABS.map((t) => ({ key: t.key, label: t.label, path: `gesundheit/${t.key}` }))

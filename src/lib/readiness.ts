@@ -32,7 +32,7 @@ export interface DayCheck {
 }
 export const checkFile = (date: string) => `checkins/${date.slice(0, 4)}.json`
 
-export const DEFAULT_LIMITS: ReadinessLimits = { fingerEasy: 2, fingerStop: 4, kneeNoRun: 3, kneeStop: 5 }
+export const DEFAULT_LIMITS: ReadinessLimits = { fingerEasy: 2, fingerStop: 4, kneeNoRun: 3, kneeStop: 5, exercise: 3 }
 export const limitsOf = (c: AppConfig): ReadinessLimits => ({ ...DEFAULT_LIMITS, ...c.readiness })
 
 export type Action = 'easyFinger' | 'fewer' | 'lighterLegs' | 'postpone' | 'skip'

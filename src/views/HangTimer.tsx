@@ -1,3 +1,5 @@
+import { TimerControls } from '../components/TimerControls'
+import { unlockSound } from '../lib/sound'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clockOf, fmtDuration, toISO } from '../lib/dates'
 import { beep, useWakeLock } from '../lib/progressor'
@@ -339,17 +341,17 @@ function Runner({
         </div>
       )}
       </div>
-      <div className="hang-ctrl">
-        <button onClick={() => (pausedLeft === null ? setPausedLeft(left) : (setEndAt(Date.now() + pausedLeft * 1000), setPausedLeft(null)))}>
-          {pausedLeft === null ? '⏸ Pause' : '▶ Weiter'}
-        </button>
-        <button onClick={skip}>⏭ Weiter</button>
-        {lastWork() >= 0 && <button onClick={redoRep}>↺ Wdh.</button>}
-        {lastWork() >= 0 && <button onClick={redoBlock}>⏮ Übung</button>}
-        <button className="stop" onClick={() => onEnd(Math.max(doneReps, passedReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0)), { idx, endAt, pausedLeft: left })}>
-          ■ Beenden
-        </button>
-      </div>
+      <TimerControls
+        paused={pausedLeft !== null}
+        onPause={() => setPausedLeft(left)}
+        onResume={() => (unlockSound(), setEndAt(Date.now() + (pausedLeft ?? 0) * 1000), setPausedLeft(null))}
+        onSkip={skip}
+        more={[
+          { label: '↺ Wdh.', onClick: redoRep, disabled: lastWork() < 0 },
+          { label: '⏮ Übung', onClick: redoBlock, disabled: lastWork() < 0 },
+          { label: 'Beenden', onClick: () => onEnd(Math.max(doneReps, passedReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0)), { idx, endAt, pausedLeft: left }) },
+        ]}
+      />
     </div>
   )
 }
@@ -401,7 +403,7 @@ function Finish({
       ...painOrNone(pain),
       finger: { ...session.finger, blocks, progress: { done: doneReps, total } },
     }
-    if (notes) next.notes = [session.notes, notes].filter(Boolean).join('\n')
+    if (notes.trim()) next.comment = notes.trim()
     try {
       await save(next, stored)
       if (isDraft) localStorage.removeItem(HANG_DRAFT)
@@ -438,7 +440,7 @@ function Finish({
       <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
       <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
       <label>
-        Notiz (optional)
+        Deine Notiz fürs nächste Mal (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />
       </label>
       {err && <p className="error">{err}</p>}

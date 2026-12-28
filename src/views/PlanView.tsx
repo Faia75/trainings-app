@@ -1,3 +1,4 @@
+import { TypeIcon } from '../components/Icon'
 import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, newId } from '../lib/store'
@@ -393,7 +394,7 @@ export function PlanView({ edit }: { edit?: string }) {
                     <button className="plan-s-main" onClick={() => go(`s/${encodeURIComponent((it.done ?? s).id)}`)}>
                       <span className="plan-s-t">
                         <b>
-                          {typeInfo(s.type).icon} {s.title}
+                          <TypeIcon type={s.type} /> {s.title}
                         </b>
                         <span className={`plan-st ${it.state}`}>{{ done: '✓', planned: '', missed: '✗', extra: 'ungeplant ✓' }[it.state]}</span>
                       </span>
@@ -666,7 +667,8 @@ function GoalsCard({ filter }: { filter: Filter }) {
     setExpandedRaw(v)
   }
   const shown = goals.filter((g) => filter === 'all' || !g.area || g.area === filter)
-  const active = shown.filter((g) => !g.achieved)
+  const active = shown.filter((g) => !g.achieved && !g.paused)
+  const paused = shown.filter((g) => !g.achieved && g.paused)
   const done = shown.filter((g) => g.achieved)
 
   const persist = async (next: Goal[]) => {
@@ -695,6 +697,8 @@ function GoalsCard({ filter }: { filter: Filter }) {
   useEffect(() => {
     if (expanded) ensureRange(addDays(today(), -365), today())
   }, [expanded, ensureRange])
+  const patch = (g: Goal, p: Partial<Goal>) => persist(goals.map((x) => (x.id === g.id ? { ...x, ...p } : x)))
+  const [edit, setEdit] = useState<string | null>(null)
   const progressRow = (g: Goal) => {
     const st = goalState(g, sessions)
     if (!st) return null
@@ -746,7 +750,21 @@ function GoalsCard({ filter }: { filter: Filter }) {
           {g.target && ` · Ziel bis ${longDate(g.target)}`}
           {g.achieved && ` · erreicht ${longDate(g.achieved)}`}
         </span>
-        {!g.achieved && progressRow(g)}
+        {g.paused && !g.achieved && <span className="goal-when">Pausiert{g.when ? `, weiter ${g.when}` : ''}</span>}
+        {g.step && !g.achieved && (
+          <span className="goal-step">
+            Nächster Schritt: <b>{g.step}</b>
+          </span>
+        )}
+        {!g.achieved && !g.paused && progressRow(g)}
+        {!g.achieved &&
+          (edit === g.id ? (
+            <GoalEdit g={g} busy={busy} onCancel={() => setEdit(null)} onSave={(p) => patch(g, p).then(() => setEdit(null))} />
+          ) : (
+            <button className="goal-toggle" onClick={() => setEdit(g.id)}>
+              {g.paused ? 'Fortsetzen oder ändern' : 'Pausieren, nächster Schritt'}
+            </button>
+          ))}
       </div>
       <button className="icon goal-del" disabled={busy} onClick={() => del(g)} aria-label="Ziel löschen">
         ✕
@@ -759,9 +777,9 @@ function GoalsCard({ filter }: { filter: Filter }) {
       <div className="goals-head">
         <button className="goals-toggle" onClick={() => (setExpanded(!expanded), expanded && setOpen(false))} aria-expanded={expanded}>
           <span className="goals-caret">{expanded ? '▾' : '▸'}</span>
-          <b>🎯 Ziele</b>
+          <b>Ziele</b>
           <span className="muted small">
-            {active.length} offen{done.length ? ` · ${done.length} erreicht` : ''}
+            {active.length} aktiv{paused.length ? ` · ${paused.length} pausiert` : ''}{done.length ? ` · ${done.length} erreicht` : ''}
           </span>
         </button>
         <button className="btn small" onClick={() => (open ? setOpen(false) : (setOpen(true), setExpanded(true)))}>
@@ -771,7 +789,7 @@ function GoalsCard({ filter }: { filter: Filter }) {
       {!expanded && active.length > 0 && (
         <div className="goals-peek" onClick={() => setExpanded(true)}>
           {active.slice(0, 3).map((g) => (
-            <span key={g.id}>{g.text}</span>
+            <span key={g.id}>{g.step ?? g.text}</span>
           ))}
           {active.length > 3 && <span>+{active.length - 3}</span>}
         </div>
@@ -800,8 +818,10 @@ function GoalsCard({ filter }: { filter: Filter }) {
           </button>
         </div>
       )}
-      {active.length === 0 && !open && <p className="muted small">Noch keine Langzeitziele. Trag ein, worauf du hintrainierst.</p>}
+      {active.length + paused.length === 0 && !open && <p className="muted small">Noch keine Langzeitziele. Trag ein, worauf du hintrainierst.</p>}
       {[...active].sort((a, b) => (a.target ?? '9').localeCompare(b.target ?? '9')).map(row)}
+      {paused.length > 0 && <div className="trk-label">Pausiert</div>}
+      {paused.map(row)}
       {done.length > 0 && (
         <button className="goal-toggle" onClick={() => setShowDone(!showDone)}>
           {showDone ? '▾' : '▸'} Erreicht ({done.length})
@@ -811,5 +831,34 @@ function GoalsCard({ filter }: { filter: Filter }) {
         </>
       )}
     </div>
+  )
+}
+
+/** Ziel pausieren (mit Bedingung) und den nächsten Schritt festhalten. */
+function GoalEdit({ g, busy, onSave, onCancel }: { g: Goal; busy: boolean; onSave: (p: Partial<Goal>) => void; onCancel: () => void }) {
+  const [paused, setPaused] = useState(!!g.paused)
+  const [when, setWhen] = useState(g.when ?? '')
+  const [step, setStep] = useState(g.step ?? '')
+  return (
+    <span className="goal-form">
+      <span className="seg" role="group" aria-label="Stand des Ziels">
+        <button className={paused ? '' : 'on'} aria-pressed={!paused} onClick={() => setPaused(false)}>
+          Aktiv
+        </button>
+        <button className={paused ? 'on' : ''} aria-pressed={paused} onClick={() => setPaused(true)}>
+          Pausiert
+        </button>
+      </span>
+      {paused && <input value={when} aria-label="Weiter, wenn" placeholder="Weiter, z.B. wenn der Schnee weg ist" onChange={(e) => setWhen(e.target.value)} />}
+      <input value={step} aria-label="Nächster Schritt" placeholder="Nächster Schritt" onChange={(e) => setStep(e.target.value)} />
+      <span className="row2">
+        <button className="btn small primary" disabled={busy} onClick={() => onSave({ paused: paused || undefined, when: (paused && when.trim()) || undefined, step: step.trim() || undefined })}>
+          Speichern
+        </button>
+        <button className="btn small" onClick={onCancel}>
+          Abbrechen
+        </button>
+      </span>
+    </span>
   )
 }

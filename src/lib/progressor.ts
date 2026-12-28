@@ -1,3 +1,4 @@
+export { beep } from './sound'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Progressor } from '@hangtime/grip-connect'
 
@@ -148,24 +149,6 @@ export function useProgressor() {
   )
 
   return { status, error, battery, connect, disconnect, tare, subscribe, last }
-}
-
-/** Kurze Pieptöne für Countdown / Start / Ende. */
-let ctx: AudioContext | null = null
-export function beep(freq = 880, ms = 120) {
-  try {
-    ctx ??= new AudioContext()
-    if (ctx.state === 'suspended') ctx.resume()
-    const o = ctx.createOscillator()
-    const g = ctx.createGain()
-    o.frequency.value = freq
-    g.gain.value = 0.15
-    o.connect(g).connect(ctx.destination)
-    o.start()
-    o.stop(ctx.currentTime + ms / 1000)
-  } catch {
-    /* ignore */
-  }
 }
 
 /** Bildschirm während des Trainings anlassen. Das Gerät hebt die Sperre beim Wechsel in eine andere App auf, darum danach neu anfordern. */
