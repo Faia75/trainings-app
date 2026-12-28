@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, exDef, routineSec, sketchOf, type ExCat, type ExDef, type TimedRoutine } from '../lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, EX_CAT_LABEL, MOB_REST_SEC, exDef, routineSec, sideSecOf, sketchOf, type ExCat, type ExDef, type TimedRoutine } from '../lib/exercises'
 import { searchExercises } from '../lib/exerciseSearch'
 import { Sketch } from '../components/Sketch'
 import { go } from '../lib/router'
@@ -172,7 +172,7 @@ function RoutineBuilder({ routine, isOwn }: { routine?: TimedRoutine; isOwn: boo
   const [r, setR] = useState<TimedRoutine>(() =>
     routine
       ? { ...routine, id: isOwn ? routine.id : newId(), name: isOwn ? routine.name : `${routine.name} (angepasst)`, items: routine.items.map((x) => ({ ...x })) }
-      : { id: newId(), name: 'Meine Routine', kind: 'mobility', restSec: 5, items: [] },
+      : { id: newId(), name: 'Meine Routine', kind: 'mobility', restSec: MOB_REST_SEC, items: [] },
   )
   const [cat, setCat] = useState<ExCat>('mobility')
   const [busy, setBusy] = useState(false)
@@ -210,7 +210,7 @@ function RoutineBuilder({ routine, isOwn }: { routine?: TimedRoutine; isOwn: boo
         ))}
       </div>
       <div className="trk-label">
-        Ablauf · {fmtSec(routineSec(r))} · {r.restSec} s Wechselzeit
+        Ablauf · {fmtSec(routineSec(r))} · Wechsel: Übung {r.restSec} s, Seite {sideSecOf(r)} s
       </div>
       {r.items.length === 0 && <p className="muted">Unten Übungen antippen, um sie hinzuzufügen.</p>}
       {r.items.map((x, i) => {

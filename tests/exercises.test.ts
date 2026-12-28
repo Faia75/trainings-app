@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { ANIMS, poseAt, timeline } from '../src/components/SketchAnim'
 import { POSES, SKETCH_IDS, type P } from '../src/components/Sketch'
-import { DEFAULT_ROUTINES, EXERCISES, exDef, matchExercise, routineSec } from '../src/lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, EXERCISES, exDef, matchExercise, routineSec, routineSteps } from '../src/lib/exercises'
 import { EX_INFO } from '../src/lib/exerciseInfo'
 
 const id = (name: string) => matchExercise(name)?.id
@@ -70,6 +70,16 @@ test('Routinen verweisen auf vorhandene Übungen und dauern so lange, wie ihr Na
     const sec = routineSec(r)
     expect(Math.abs(sec / 60 - Number(min)), `${r.name}: ${(sec / 60).toFixed(1)} min`).toBeLessThanOrEqual(1)
   }
+})
+
+test('Wechselzeiten: Mobilität und Dehnen 30 s zur nächsten Übung und 10 s je Seite, Finger-Aufwärmen und Rumpf bleiben kurz', () => {
+  const secs = (r: (typeof DEFAULT_ROUTINES)[number], kind: string) => [...new Set(routineSteps(r).filter((s) => s.kind === kind).map((s) => s.sec))]
+  for (const r of DEFAULT_ROUTINES) {
+    const finger = r.id === 'warmup-finger'
+    expect(secs(r, 'rest'), r.id).toEqual([finger ? 5 : 30])
+    for (const s of secs(r, 'side')) expect(s, r.id).toBe(finger ? 5 : 10)
+  }
+  for (const r of CORE_ROUTINES) expect(secs(r, 'rest'), r.id).toEqual([15])
 })
 
 test('Seitenansichten: Hände, Knie und Füsse gehen in der Bewegung nicht unter den Boden', () => {
