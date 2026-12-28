@@ -584,7 +584,7 @@ function Finish({
         {busy ? 'Speichere …' : '✓ Training speichern'}
       </button>
       <button className="btn" onClick={onBack}>
-        Zurück zum Training
+        ▶ Training fortsetzen
       </button>
     </div>
   )

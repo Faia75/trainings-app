@@ -62,6 +62,8 @@ export function HangTimer({ id }: { id: string }) {
   const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
   const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number) ?? 0)
   const [doneReps, setDoneReps] = useState((saved?.data?.doneReps as number) ?? 0)
+  const [notes, setNotes] = useState('')
+  const [init, setInit] = useState<RunState | undefined>(() => saved ?? undefined)
   const crimpTool = session?.finger?.tool === 'crimpblock' || blocks.some((b) => b.mode === 'lift')
   const base = (): Omit<LiveTimer, 'phase' | 'idx' | 'endAt' | 'pausedLeft'> => ({
     route,
@@ -69,7 +71,7 @@ export function HangTimer({ id }: { id: string }) {
     icon: crimpTool ? '🧱' : '✋',
     startedAt,
     draftId: draft?.id,
-    data: { blocks },
+    data: { blocks, doneReps },
   })
 
   if (!session) return <div className="page"><p className="muted">Training nicht gefunden.</p></div>
@@ -93,18 +95,20 @@ export function HangTimer({ id }: { id: string }) {
         title={session.title}
         crimp={crimp}
         blocks={blocks}
-        init={saved?.phase === 'run' ? saved : undefined}
+        init={init}
+        initDone={doneReps}
         onState={(st, sub) => writeTimer('hang', { ...base(), startedAt: startedAt || Date.now(), phase: 'run', ...st, sub })}
-        onEnd={(reps) => {
+        onEnd={(reps, st) => {
           const end = Date.now()
           setDoneReps(reps)
+          setInit(st)
           setEndedAt(end)
           setPhase('done')
-          writeTimer('hang', { ...base(), phase: 'done', idx: 0, endAt: end, pausedLeft: null, sub: `${reps} ${crimp ? 'Züge' : 'Hangs'}`, data: { blocks, doneReps: reps, endedAt: end } })
+          writeTimer('hang', { ...base(), phase: 'done', ...st, sub: `${reps} ${crimp ? 'Züge' : 'Hangs'}`, data: { blocks, doneReps: reps, endedAt: end } })
         }}
       />
     )
-  return <Finish crimp={crimp} session={session} stored={stored} blocks={blocks} startedAt={startedAt} endedAt={endedAt} doneReps={doneReps} isDraft={!!draft} />
+  return <Finish crimp={crimp} session={session} stored={stored} blocks={blocks} startedAt={startedAt} endedAt={endedAt} doneReps={doneReps} isDraft={!!draft} notes={notes} setNotes={setNotes} onResume={() => setPhase('run')} />
 }
 
 function Setup({ title, blocks, setBlocks, onStart, crimp }: { title: string; blocks: FingerBlock[]; setBlocks: (b: FingerBlock[]) => void; onStart: () => void; crimp: boolean }) {
@@ -162,13 +166,15 @@ function Runner({
   onEnd,
   crimp,
   init,
+  initDone,
   onState,
 }: {
   title: string
   blocks: FingerBlock[]
-  onEnd: (doneReps: number) => void
+  onEnd: (doneReps: number, st: RunState) => void
   crimp: boolean
-  init?: LiveTimer
+  init?: RunState
+  initDone: number // nach «Fortsetzen»: schon Gemachtes zählt weiter
   onState: (st: RunState, sub: string) => void
 }) {
   const steps = useMemo(() => buildSteps(blocks), [blocks])
@@ -189,7 +195,8 @@ function Runner({
   const step = steps[idx]
   const left = pausedLeft ?? Math.max(0, (endAt - now) / 1000)
   const secLeft = Math.ceil(left)
-  const doneReps = steps.slice(0, idx).filter((s) => s.kind === 'work').length
+  const passedReps = steps.slice(0, idx).filter((s) => s.kind === 'work').length
+  const doneReps = Math.max(initDone, passedReps)
   const totalReps = steps.filter((s) => s.kind === 'work').length
   // Stand sichern, damit das Training unter "Aufzeichnen" fortgesetzt werden kann
   const report = useRef(onState)
@@ -199,7 +206,12 @@ function Runner({
   }, [idx, endAt, pausedLeft, doneReps, totalReps, crimp])
 
   const goTo = (i: number) => {
-    if (i >= steps.length) return onEnd(totalReps)
+    if (i >= steps.length) {
+      // «Fortsetzen» nach dem Ende beginnt angehalten vor dem letzten Zug
+      const w = steps.findLastIndex((s) => s.kind === 'work')
+      const last = w > 0 && steps[w - 1].kind !== 'work' ? w - 1 : w
+      return onEnd(totalReps, { idx: last, endAt: Date.now(), pausedLeft: Math.min(steps[last].sec, 10) })
+    }
     setIdx(i)
     setEndAt(Date.now() + steps[i].sec * 1000)
     setPausedLeft(null)
@@ -334,7 +346,7 @@ function Runner({
         <button onClick={skip}>⏭ Weiter</button>
         {lastWork() >= 0 && <button onClick={redoRep}>↺ Wdh.</button>}
         {lastWork() >= 0 && <button onClick={redoBlock}>⏮ Übung</button>}
-        <button className="stop" onClick={() => onEnd(doneReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0))}>
+        <button className="stop" onClick={() => onEnd(Math.max(doneReps, passedReps + (step.kind === 'work' && progress > 0.8 ? 1 : 0)), { idx, endAt, pausedLeft: left })}>
           ■ Beenden
         </button>
       </div>
@@ -351,6 +363,9 @@ function Finish({
   endedAt,
   doneReps,
   isDraft,
+  notes,
+  setNotes,
+  onResume,
 }: {
   crimp: boolean
   session: Session
@@ -360,13 +375,15 @@ function Finish({
   endedAt: number
   doneReps: number
   isDraft: boolean
+  notes: string
+  setNotes: (s: string) => void
+  onResume: () => void
 }) {
   const { save } = useStore()
   const total = buildSteps(blocks).filter((s) => s.kind === 'work').length
   const [quality, setQuality] = useState<number>()
   const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
-  const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const min = Math.max(1, Math.round((endedAt - startedAt) / 60000))
@@ -427,6 +444,9 @@ function Finish({
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}
+      </button>
+      <button className="btn" disabled={busy} onClick={onResume}>
+        ▶ Training fortsetzen
       </button>
       <button className="btn" onClick={() => (isDraft && localStorage.removeItem(HANG_DRAFT), writeTimer('hang', null), go(crimp ? 'crimpblock' : 'hangboard'))}>
         Verwerfen
