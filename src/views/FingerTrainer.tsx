@@ -228,7 +228,9 @@ export function FingerTrainer({ id }: { id?: string }) {
     return () => cancelAnimationFrame(raf)
   }, [running, step, stepIdx, enter, dev.last, target])
   // Stand sichern, damit das Training unter "Aufzeichnen" fortgesetzt oder abgebrochen werden kann
-  const doneWork = steps.slice(0, Math.max(0, stepIdx)).filter((s) => s.kind === 'work').length
+  // Nach «Fortsetzen» am Schluss zählt schon Gemachtes weiter
+  const [doneMin, setDoneMin] = useState((saved?.data?.doneMin as number | undefined) ?? 0)
+  const doneWork = Math.max(doneMin, steps.slice(0, Math.max(0, stepIdx)).filter((s) => s.kind === 'work').length)
   const workSteps = steps.filter((s) => s.kind === 'work').length
   useEffect(() => {
     if (!route || !session || stepIdx < 0) return
@@ -244,9 +246,9 @@ export function FingerTrainer({ id }: { id?: string }) {
       endAt: Date.now() + left * 1000,
       pausedLeft: running ? null : left,
       draftId: draft?.id,
-      data: { results, adj, endedAt },
+      data: { results, adj, endedAt, doneMin },
     })
-  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft, adj, endedAt])
+  }, [route, session, stepIdx, running, results, finished, doneWork, workSteps, startedAt, draft, adj, endedAt, doneMin])
   // Fertig durchgelaufen: direkt zum Abschluss
   const canFinish = finished && !!session && session.status !== 'done'
   useEffect(() => {
@@ -289,6 +291,21 @@ export function FingerTrainer({ id }: { id?: string }) {
     // kurze Vorbereitung (max. 10 s) vor der Wiederholung, falls davor eine Pause liegt
     if (w > 0 && steps[w - 1].kind !== 'work') jump(w - 1, 10)
     else jump(w)
+  }
+  // Nach dem Ende doch weitermachen. Schon ganz durch: angehalten vor dem letzten Zug
+  const resumeTraining = () => {
+    if (finished) {
+      const w = lastWorkIdx()
+      const i = w > 0 && steps[w - 1].kind !== 'work' ? w - 1 : w
+      const sec = Math.min(steps[i].sec, 10)
+      setDoneMin(doneWork)
+      setStepIdx(i)
+      setRemaining(sec)
+      setRepPeak(0)
+      pausedLeft.current = sec
+    }
+    setSureCancel(false)
+    setEndedAt(0)
   }
   const redoBlock = () => {
     const w = lastWorkIdx()
@@ -462,11 +479,9 @@ export function FingerTrainer({ id }: { id?: string }) {
         <button className="trk-save" disabled={saving} onClick={saveResults}>
           {saving ? 'Speichere …' : '✓ Training speichern'}
         </button>
-        {!finished && (
-          <button className="btn" onClick={() => setEndedAt(0)}>
-            ‹ Zurück zum Training
-          </button>
-        )}
+        <button className="btn" disabled={saving} onClick={resumeTraining}>
+          ▶ Training fortsetzen
+        </button>
         <button className={`btn ${sureCancel ? 'danger' : ''}`} onClick={() => (sureCancel ? cancel() : setSureCancel(true))}>
           {sureCancel ? 'Wirklich verwerfen? Nichts wird gespeichert' : 'Verwerfen'}
         </button>

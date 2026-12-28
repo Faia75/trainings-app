@@ -634,7 +634,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
         {busy ? 'Speichere …' : '✓ Session speichern'}
       </button>
       <button className="btn" onClick={onBack}>
-        ‹ Zurück zur Erfassung
+        ▶ Training fortsetzen
       </button>
     </div>
   )

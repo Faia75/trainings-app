@@ -49,7 +49,7 @@ export function writeTimer(kind: TimerKind, t: LiveTimer | null) {
  * Zustand beim Zurückkehren: lief der Timer weiter und ist der Schritt inzwischen vorbei,
  * geht es pausiert beim nächsten Schritt weiter (nichts wird im Hintergrund "abgespult").
  */
-export function resumeState(t: LiveTimer, stepSec: (i: number) => number | undefined, forcePause = false) {
+export function resumeState(t: Pick<LiveTimer, 'idx' | 'endAt' | 'pausedLeft'>, stepSec: (i: number) => number | undefined, forcePause = false) {
   if (t.pausedLeft !== null) return { idx: t.idx, endAt: t.endAt, pausedLeft: t.pausedLeft }
   const left = (t.endAt - Date.now()) / 1000
   if (left > 0) return forcePause ? { idx: t.idx, endAt: t.endAt, pausedLeft: left } : { idx: t.idx, endAt: t.endAt, pausedLeft: null }

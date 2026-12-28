@@ -193,6 +193,10 @@ export function SessionDetail({ id }: { id: string }) {
 /** Bibliotheks-Übung über code, sonst über den Namen (z.B. "Lateral Step-down links") */
 const libraryOf = (e: Exercise) => (e.code && exDef(e.code)) || matchExercise(e.name)
 
+/** Bei Zeitübungen zählen Sätze je Seite: 2 = einmal je Seite, 4 = zweimal je Seite. */
+const setsText = (e: Exercise, perSide?: boolean) =>
+  e.durationSec && !(e.sets! % 2) && (perSide ?? e.sets === 2) ? (e.sets === 2 ? 'je Seite' : `${e.sets! / 2}× je Seite`) : `${e.sets} Sätze`
+
 /** Übung einer Einheit: Kästchen hakt ab, der Rest öffnet die Übungsbibliothek (falls die Übung dort steht). */
 function ExerciseRow({ e: raw, disabled, onToggle }: { e: Exercise; disabled: boolean; onToggle: () => void }) {
   const e = normHold(raw)
@@ -204,7 +208,7 @@ function ExerciseRow({ e: raw, disabled, onToggle }: { e: Exercise; disabled: bo
       <span className="sub">
         {e.setsDetail?.length
           ? e.setsDetail.map(setText).join(' · ')
-          : [e.sets && (e.sets > 1 || !e.durationSec) && (e.durationSec && e.sets === 2 ? 'je Seite' : `${e.sets} Sätze`), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
+          : [e.sets && (e.sets > 1 || !e.durationSec) && setsText(e, d ? !!d.perSide : undefined), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
       </span>
       {e.notes && <span className="sub">{e.notes}</span>}
     </span>
