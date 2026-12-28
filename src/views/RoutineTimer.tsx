@@ -2,7 +2,7 @@ import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
+import { CORE_ROUTINES, DEFAULT_ROUTINES, MOB_REST_SEC, exDef, matchExercise, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { Sketch } from '../components/Sketch'
 import { AnimatedSketch } from '../components/SketchAnim'
@@ -113,7 +113,7 @@ function routineFromSession(s: Session): TimedRoutine {
     name: s.title,
     kind: core ? 'core' : s.type === 'stretch' ? 'stretch' : 'mobility',
     note: s.notes,
-    restSec: core ? 15 : 5,
+    restSec: core ? 15 : MOB_REST_SEC,
     items: (s.exercises ?? []).map((e) => ({
       ex: (e.code && exDef(e.code) ? e.code : matchExercise(e.name)?.id) ?? e.name,
       sec: e.durationSec ?? 45,

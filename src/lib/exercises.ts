@@ -210,18 +210,22 @@ export interface TimedRoutine {
   note?: string
   items: RoutineItem[]
   restSec: number // Pause / Wechselzeit zwischen den Übungen
-  sideSec?: number // Seitenwechsel bei perSide (Standard 5 s)
+  sideSec?: number // Seitenwechsel bei perSide (Standard: MOB_SIDE_SEC, Rumpf 5 s)
 }
+
+// Wechselzeiten bei Mobilität und Dehnen
+export const MOB_REST_SEC = 30 // zur nächsten Übung
+export const MOB_SIDE_SEC = 10 // von rechts nach links
 
 const it = (ex: string, sec?: number): RoutineItem => ({ ex, sec: sec ?? exDef(ex)?.sec ?? 45 })
 
 export const DEFAULT_ROUTINES: TimedRoutine[] = [
   {
     id: 'climb-20',
-    name: 'Kletter-Mobility komplett (20 min)',
+    name: 'Kletter-Mobility komplett (27 min)',
     kind: 'mobility',
     note: 'Deckt alles Wichtige fürs Klettern ab: Schultern, Brustwirbelsäule, Unterarme und Finger, Hüfte für hohe Tritte und Frosch-Positionen.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [
       it('arm-circles', 60),
       it('dislocates', 60),
@@ -243,50 +247,50 @@ export const DEFAULT_ROUTINES: TimedRoutine[] = [
   },
   {
     id: 'warmup-8',
-    name: 'Aufwärmen vor dem Klettern (7 min)',
+    name: 'Aufwärmen vor dem Klettern (10 min)',
     kind: 'mobility',
     note: 'Kurz und aktiv, vor Bouldern, Board oder Hangboard.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('arm-circles', 45), it('shoulder-cars', 30), it('cat-cow', 45), it('tendon-glides', 60), it('wrist-circles', 60), it('worlds-greatest', 30), it('deep-squat', 45)],
   },
   {
     id: 'warmup-finger',
-    name: 'Aufwärmen Fingerkraft (9 min)',
+    name: 'Aufwärmen Fingerkraft (13 min)',
     kind: 'mobility',
     note: 'Vor jedem Finger- oder Hangboard-Training: Schultern, Rumpf und Fingersehnen. Danach folgt das stufenweise Aufwärmen am Gerät.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('arm-circles', 45), it('dislocates', 45), it('shoulder-cars', 30), it('cat-cow', 30), it('wire-ring-roll', 30), it('grip-ring', 30), it('tendon-glides', 90), it('finger-curls-single', 60)],
   },
   {
     id: 'hips-12',
-    name: 'Hüfte & Beine (12 min)',
+    name: 'Hüfte & Beine (15 min)',
     kind: 'stretch',
     note: 'Für hohe Tritte, Frosch und Drop-Knee. Beugt und dreht die Knie stark: bei gereiztem Knie die knieschonende Routine nehmen.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('hip-flexor', 45), it('ninety-ninety', 60), it('frog', 75), it('pigeon', 60), it('pancake', 60), it('hamstring', 40), it('quad-stretch', 40), it('deep-squat', 60)],
   },
   {
     id: 'hips-knee-8',
-    name: 'Hüfte knieschonend (8 min)',
+    name: 'Hüfte knieschonend (10 min)',
     kind: 'stretch',
     note: 'Hüfte und Adduktoren im Liegen, ohne Druck und Drehung im Knie. Zieht es innen am Knie, weniger weit gehen.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('wall-frog', 90), it('half-frog', 45), it('figure-four', 45), it('wall-straddle', 90), it('hamstring', 40)],
   },
   {
     id: 'shoulders-10',
-    name: 'Schultern & Oberkörper (9 min)',
+    name: 'Schultern & Oberkörper (12 min)',
     kind: 'mobility',
     note: 'Ausgleich zur Zugbelastung: Brust öffnen, Brustwirbelsäule drehen, Lat lang machen.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('dislocates', 60), it('shoulder-cars', 30), it('open-book', 45), it('thread-needle', 40), it('doorway-pec', 45), it('childs-lat', 60), it('cobra', 45)],
   },
   {
     id: 'cooldown-10',
-    name: 'Abend-Dehnen nach dem Klettern (9 min)',
+    name: 'Abend-Dehnen nach dem Klettern (12 min)',
     kind: 'stretch',
     note: 'Ruhig halten und atmen, nicht federn.',
-    restSec: 5,
+    restSec: MOB_REST_SEC,
     items: [it('forearm-flex', 60), it('forearm-ext', 45), it('doorway-pec', 45), it('childs-lat', 60), it('hip-flexor', 40), it('pigeon', 45), it('quad-stretch', 30)],
   },
 ]
@@ -311,12 +315,14 @@ export interface TimerStep {
   side?: 'R' | 'L'
 }
 
+export const sideSecOf = (r: TimedRoutine) => r.sideSec ?? (r.kind === 'core' ? 5 : MOB_SIDE_SEC)
+
 export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
   const steps: TimerStep[] = [{ kind: 'prep', sec: prepSec, item: 0 }]
   r.items.forEach((x, i) => {
     const def = exDef(x.ex)
     if (def?.perSide ?? x.perSide) {
-      steps.push({ kind: 'work', sec: x.sec, item: i, side: 'R' }, { kind: 'side', sec: r.sideSec ?? 5, item: i }, { kind: 'work', sec: x.sec, item: i, side: 'L' })
+      steps.push({ kind: 'work', sec: x.sec, item: i, side: 'R' }, { kind: 'side', sec: sideSecOf(r), item: i }, { kind: 'work', sec: x.sec, item: i, side: 'L' })
     } else steps.push({ kind: 'work', sec: x.sec, item: i })
     if (i < r.items.length - 1 && r.restSec) steps.push({ kind: 'rest', sec: r.restSec, item: i + 1 })
   })

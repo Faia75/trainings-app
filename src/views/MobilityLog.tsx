@@ -2,7 +2,7 @@ import { RpeInput } from '../components/Rating'
 import { safeSet } from '../lib/idb'
 import { useEffect, useRef, useState } from 'react'
 import { StravaChoice } from '../components/StravaChoice'
-import { EXERCISES, EX_CAT_LABEL, exDef, sketchOf, type ExCat } from '../lib/exercises'
+import { EXERCISES, EX_CAT_LABEL, MOB_SIDE_SEC, exDef, sketchOf, type ExCat } from '../lib/exercises'
 import { Sketch } from '../components/Sketch'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { fmtDuration, today } from '../lib/dates'
@@ -38,7 +38,6 @@ interface LiveMobility {
 }
 
 export const MOBIL_KEY = 'ta-live-mobil'
-const SWITCH_SEC = 5
 const load = (): LiveMobility | null => {
   try {
     return JSON.parse(localStorage.getItem(MOBIL_KEY) ?? 'null')
@@ -90,7 +89,7 @@ export function MobilityLog() {
     const sec = live.items[hold.i]?.sets[hold.k]?.sec ?? 0
     if (hold.phase === 'right') {
       beep(660, 200)
-      setLive({ ...live, hold: { ...hold, phase: 'switch', endAt: Date.now() + SWITCH_SEC * 1000 } })
+      setLive({ ...live, hold: { ...hold, phase: 'switch', endAt: Date.now() + MOB_SIDE_SEC * 1000 } })
     } else if (hold.phase === 'switch') {
       beep(880, 150)
       setLive({ ...live, hold: { ...hold, phase: 'left', endAt: Date.now() + sec * 1000 } })

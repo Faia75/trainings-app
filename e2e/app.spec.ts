@@ -563,6 +563,28 @@ test('Mobilität: Übung wiederholen, nach dem Beenden fortsetzen, beides steht 
   await expect(page.getByText('2 Sätze · 45 s')).toBeVisible()
 })
 
+test('Geplante Mobilität: 10 s für den Seitenwechsel, 30 s bis zur nächsten Übung', async ({ page }) => {
+  const gh = await setup(page)
+  gh.set(MONTH, [
+    {
+      id: 'mob', date: DAY, section: 'health', type: 'mobility', status: 'planned', title: 'Hüfte', durationMin: 10, intensity: 'easy',
+      exercises: [{ name: 'Taube', code: 'pigeon', sets: 2, durationSec: 30 }, { name: 'Tiefe Hocke', code: 'deep-squat', sets: 1, durationSec: 30 }],
+    },
+  ])
+  await page.goto('/#/routine/plan?plan=mob')
+  await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  const next = page.getByRole('button', { name: '⏭ Weiter' })
+  const sec = page.locator('.routine-sec')
+  await next.click() // Vorbereitung
+  await next.click() // rechts
+  await expect(page.locator('.hang-phase')).toHaveText('Seite wechseln')
+  await expect(sec).toHaveText(/^(10|9)$/)
+  await next.click()
+  await next.click() // links
+  await expect(page.locator('.hang-phase')).toHaveText('Pause')
+  await expect(sec).toHaveText(/^(30|29)$/)
+})
+
 test('Fingertraining: nach dem Durchlauf fortsetzen, letzten Zug wiederholen, alle Züge bleiben', async ({ page }) => {
   const gh = await setup(page)
   await page.goto('/#/train/kurz')
