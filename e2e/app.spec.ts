@@ -388,6 +388,7 @@ test('Übungsbibliothek: Suche filtert, bleibt nach «Zurück» stehen und läss
   await page.goto('/#/uebungen')
   const box = page.getByRole('searchbox', { name: 'Übungen durchsuchen' })
   const tiles = page.locator('.ex-tile')
+  await expect(tiles.first()).toBeVisible()
   const all = await tiles.count()
 
   await box.fill('kreuzheben')
