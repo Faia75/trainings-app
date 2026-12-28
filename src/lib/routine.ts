@@ -32,6 +32,7 @@ export function routineFromSession(s: Session): TimedRoutine {
 /** Gemachte Zeit eines Satzes bzw. einer Seite. */
 export interface WorkLog {
   item: number // Position in der Routine
+  set: number // Satz der Übung, ab 0
   side?: 'R' | 'L'
   sec: number
 }
@@ -39,16 +40,19 @@ export interface WorkLog {
 const MIN_SEC = 5
 
 /** Eintrag für einen Arbeitsschritt mit so viel Restzeit, undefined = nicht gemacht. */
-export function workDone(step: { item?: number; side?: 'R' | 'L'; sec: number }, left: number): WorkLog | undefined {
+export function workDone(step: { item?: number; set?: number; side?: 'R' | 'L'; sec: number }, left: number): WorkLog | undefined {
   const sec = Math.round(step.sec - Math.max(0, left))
   if (sec < Math.min(MIN_SEC, step.sec)) return undefined
-  return { item: step.item ?? 0, ...(step.side ? { side: step.side } : {}), sec }
+  return { item: step.item ?? 0, set: step.set ?? 0, ...(step.side ? { side: step.side } : {}), sec }
 }
+
+/** Eintrag dazu; nochmals Gemachtes ersetzt den alten Eintrag. */
+export const addWork = (log: WorkLog[], w?: WorkLog): WorkLog[] => (w ? [...log.filter((l) => l.item !== w.item || l.set !== w.set || l.side !== w.side), w] : log)
 
 /** Alles nach Plan gemacht (ohne Timer eingetragen). */
 export const fullLog = (r: TimedRoutine, items = r.items.length): WorkLog[] =>
   r.items.slice(0, items).flatMap((x, item) =>
-    Array.from({ length: totalSets(x) }, (_, k): WorkLog => ({ item, sec: x.sec, ...(isPerSide(x) ? { side: k % 2 ? 'L' : 'R' } : x.side ? { side: x.side } : {}) })),
+    Array.from({ length: totalSets(x) }, (_, k): WorkLog => ({ item, set: isPerSide(x) ? k >> 1 : k, sec: x.sec, ...(isPerSide(x) ? { side: k % 2 ? 'L' : 'R' } : x.side ? { side: x.side } : {}) })),
   )
 
 export const doneCount = (log: WorkLog[]) => new Set(log.map((l) => l.item)).size

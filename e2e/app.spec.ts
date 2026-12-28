@@ -559,9 +559,8 @@ test('Mobilität: Übung wiederholen, nach dem Beenden fortsetzen, beides steht 
   await page.getByRole('button', { name: '✓ Speichern' }).click()
   type E = { exercises: { sets: number; done: boolean }[]; notes: string }
   const last = () => (gh.get<(S & E)[]>(MONTH) ?? []).find((s) => s.notes === 'Hüfte eng')
-  await expect.poll(() => last()?.exercises.map((e) => e.sets)).toEqual([2, 2, 1, 1, 1, 2, 1])
+  await expect.poll(() => last()?.exercises.map((e) => e.sets)).toEqual([1, 2, 1, 1, 1, 2, 1])
   expect(last()!.exercises.every((e) => e.done)).toBe(true)
-  await expect(page.getByText('2 Sätze · 45 s')).toBeVisible()
 })
 
 test('Geplante Mobilität: 10 s für den Seitenwechsel, 30 s bis zur nächsten Übung', async ({ page }) => {
@@ -655,12 +654,14 @@ test('Mobilität: Satz oder ganze Übung wiederholen', async ({ page }) => {
   await expect(set).toHaveText(/Satz 2\/3/)
   for (let i = 0; i < 4; i++) await step() // Satz 2 und 3 mit Pausen
   await expect(page.locator('.hang-phase')).toHaveText('Pause')
+  // Satz 2 lief zweimal, zählt aber einmal
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ta-live-routine')!).data.log.length)).toBe(3)
   await page.getByRole('button', { name: 'Wandgleiten: Übung wiederholen' }).click()
   await expect(set).toHaveText(/Satz 1\/3/)
   for (let i = 0; i < 2; i++) await step()
   await page.getByRole('button', { name: '■ Beenden' }).click()
   await page.getByRole('button', { name: '✓ Speichern' }).click()
-  await expect.poll(() => (saved(gh, 'mob') as unknown as { exercises: { sets: number; done: boolean }[] }).exercises.map((e) => [e.sets, e.done])).toEqual([[5, true], [1, false]])
+  await expect.poll(() => (saved(gh, 'mob') as unknown as { exercises: { sets: number; done: boolean }[] }).exercises.map((e) => [e.sets, e.done])).toEqual([[1, true], [1, false]])
 })
 
 test('Fingertraining: nach dem Durchlauf fortsetzen, letzten Zug wiederholen, alle Züge bleiben', async ({ page }) => {

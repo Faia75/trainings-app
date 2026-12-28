@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { routineSec, routineSteps } from '../src/lib/exercises'
-import { doneCount, fullLog, loggedExercise, routineFromSession, workDone, type WorkLog } from '../src/lib/routine'
+import { addWork, doneCount, fullLog, loggedExercise, routineFromSession, workDone, type WorkLog } from '../src/lib/routine'
 import type { Exercise, Session } from '../src/lib/types'
 
 const plan = (exercises: Exercise[], o: Partial<Session> = {}) =>
@@ -38,9 +38,11 @@ test('Zwei Sätze einer Übung ohne Seiten sind keine zwei Seiten; Rumpf pausier
 test('Gespeichert wird die gemachte Zeit, Weggetipptes gilt nicht als gemacht', () => {
   const r = plan([{ name: 'Wandgleiten', code: 'wall-slide', sets: 3, durationSec: 40 }, { name: 'Brust im Türrahmen', code: 'doorway-pec', sets: 1, durationSec: 60 }, { name: 'Lat-Dehnung', code: 'chair-lat', sets: 2, durationSec: 60 }])
   expect(workDone({ sec: 40, item: 0 }, 38)).toBeUndefined()
-  expect(workDone({ sec: 40, item: 0 }, 22.4)).toEqual({ item: 0, sec: 18 })
-  const log: WorkLog[] = [{ item: 0, sec: 40 }, { item: 0, sec: 18 }, { item: 1, side: 'R', sec: 60 }]
+  expect(workDone({ sec: 40, item: 0 }, 22.4)).toEqual({ item: 0, set: 0, sec: 18 })
+  const log: WorkLog[] = [{ item: 0, set: 0, sec: 40 }, { item: 0, set: 1, sec: 18 }, { item: 1, set: 0, side: 'R', sec: 60 }]
   expect(doneCount(log)).toBe(2)
+  // Nochmals gemacht ersetzt den alten Eintrag
+  expect(addWork(log, { item: 0, set: 1, sec: 40 }).filter((l) => l.item === 0).map((l) => l.sec)).toEqual([40, 40])
   expect(loggedExercise(r.items[0], 0, log)).toMatchObject({ sets: 2, durationSec: 29, notes: '40 s, 18 s', done: true })
   expect(loggedExercise(r.items[1], 1, log)).toMatchObject({ sets: 1, durationSec: 60, notes: 'rechts 60 s', done: true })
   expect(loggedExercise(r.items[2], 2, log)).toMatchObject({ sets: 2, durationSec: 60, done: false })

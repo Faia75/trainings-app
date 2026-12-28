@@ -3,7 +3,7 @@ import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE_ROUTINES, DEFAULT_ROUTINES, exDef, isPerSide, routineSec, routineSteps, sketchOf, type TimedRoutine } from '../lib/exercises'
-import { doneCount, fullLog, itemName, loggedExercise, routineFromSession, workDone, type WorkLog } from '../lib/routine'
+import { addWork, doneCount, fullLog, itemName, loggedExercise, routineFromSession, workDone, type WorkLog } from '../lib/routine'
 import { WorkoutProgress } from '../components/WorkoutProgress'
 import { Sketch } from '../components/Sketch'
 import { AnimatedSketch } from '../components/SketchAnim'
@@ -71,10 +71,10 @@ export function RoutineTimer({ id, intoStrength, planId, then }: { id: string; i
         initLog={log}
         onState={(st, sub, data) => writeTimer('routine', { ...base(sub), phase: 'run', ...st, data })}
         onEnd={(st, lg, tl) => {
-          const n = doneCount(tl ? [...lg, tl] : lg)
+          const n = doneCount(addWork(lg, tl))
           if (intoStrength) {
             writeTimer('routine', null)
-            addCoreToStrength(routine.id, n, Math.round((Date.now() - startedAt) / 1000), tl ? [...lg, tl] : lg)
+            addCoreToStrength(routine.id, n, Math.round((Date.now() - startedAt) / 1000), addWork(lg, tl))
             return go('kraft')
           }
           if (then) {
@@ -97,7 +97,7 @@ export function RoutineTimer({ id, intoStrength, planId, then }: { id: string; i
       r={routine}
       startedAt={startedAt}
       endedAt={endedAt}
-      log={tail ? [...log, tail] : log}
+      log={addWork(log, tail)}
       notes={notes}
       setNotes={setNotes}
       plan={plan}
@@ -214,7 +214,7 @@ function Runner({
   const [log, setLog] = useState(() => {
     // Satz lief zu Ende, während die Ansicht zu war
     const w = init && first.idx > init.idx && steps[init.idx]?.kind === 'work' ? workDone(steps[init.idx], 0) : undefined
-    return w ? [...initLog, w] : initLog
+    return addWork(initLog, w)
   })
   const lastBeep = useRef(-1)
   useWakeLock(true)
@@ -237,7 +237,7 @@ function Runner({
   const goTo = (i: number, maxSec = Infinity) => {
     // Beim Weitergehen zählt die gemachte Zeit, auch wenn der Satz vorzeitig endet
     const w = i === idx + 1 && step.kind === 'work' ? workDone(step, left) : undefined
-    const nextLog = w ? [...log, w] : log
+    const nextLog = addWork(log, w)
     if (w) setLog(nextLog)
     if (i >= steps.length) {
       // «Fortsetzen» nach dem Ende beginnt angehalten vor dem letzten Satz
@@ -254,10 +254,14 @@ function Runner({
     const w = steps.findIndex((s) => s.kind === 'work' && s.item === steps[k].item && (whole || s.set === steps[k].set))
     return w > 0 && steps[w - 1].kind !== 'work' ? w - 1 : w
   }
-  // Wiederholen wie im Fingertraining: laufender bzw. eben gemachter Satz oder ganze Übung, Gemachtes zählt weiter
+  // Wiederholen wie im Fingertraining: laufender bzw. eben gemachter Satz oder ganze Übung, der alte Durchgang wird gelöscht
   const redoIdx = steps.findLastIndex((s, i) => i <= idx && s.kind === 'work')
   const redoName = redoIdx < 0 ? '' : `${itemName(r.items[steps[redoIdx].item!])}: `
-  const redo = (whole: boolean) => goTo(leadIn(redoIdx, whole), LEAD_SEC)
+  const redo = (whole: boolean) => {
+    const { item, set } = steps[redoIdx]
+    goTo(leadIn(redoIdx, whole), LEAD_SEC)
+    setLog(log.filter((l) => l.item !== item || (!whole && l.set !== set)))
+  }
 
   useEffect(() => {
     if (pausedLeft !== null || !step) return
