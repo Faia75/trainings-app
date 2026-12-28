@@ -533,7 +533,7 @@ test('Mobilität: Übung wiederholen, nach dem Beenden fortsetzen, beides steht 
   await expect(page.getByRole('button', { name: 'Übung wiederholen' })).toBeDisabled()
   await page.clock.runFor(56_500) // 10 s Vorbereitung + 45 s Armkreisen: jetzt Pause
   await expect(ex).toHaveText(/^Als Nächstes: Schulter/)
-  await page.getByRole('button', { name: /^Armkreisen.* wiederholen$/ }).click()
+  await page.getByRole('button', { name: /^Armkreisen.*: Übung wiederholen$/ }).click()
   await expect(ex).toHaveText(/^Als Nächstes: Armkreisen/)
   await page.clock.runFor(56_500)
   await expect(ex).toHaveText(/^Als Nächstes: Schulter/)
@@ -640,6 +640,27 @@ test('Geplante Mobilität: alle Sätze laufen, übersprungene Zeit wird nicht ge
     [1, 60, true, undefined],
     [2, 60, false, undefined],
   ])
+})
+
+test('Mobilität: Satz oder ganze Übung wiederholen', async ({ page }) => {
+  const gh = await setup(page)
+  gh.set(MONTH, [{ id: 'mob', date: DAY, section: 'health', type: 'mobility', status: 'planned', title: 'Schulter', exercises: [{ name: 'Wandgleiten', code: 'wall-slide', sets: 3, durationSec: 40 }, { name: 'Lat-Dehnung', code: 'chair-lat', sets: 1, durationSec: 60 }] }])
+  await page.goto('/#/routine/plan?plan=mob')
+  await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  const set = page.locator('.wo-prog-head b')
+  const step = () => page.clock.fastForward(61_000)
+  for (let i = 0; i < 4; i++) await step() // Vorbereitung, Satz 1, Pause, Satz 2
+  await expect(set).toHaveText(/Satz 3\/3/)
+  await page.getByRole('button', { name: 'Wandgleiten: Satz wiederholen' }).click()
+  await expect(set).toHaveText(/Satz 2\/3/)
+  for (let i = 0; i < 4; i++) await step() // Satz 2 und 3 mit Pausen
+  await expect(page.locator('.hang-phase')).toHaveText('Pause')
+  await page.getByRole('button', { name: 'Wandgleiten: Übung wiederholen' }).click()
+  await expect(set).toHaveText(/Satz 1\/3/)
+  for (let i = 0; i < 2; i++) await step()
+  await page.getByRole('button', { name: '■ Beenden' }).click()
+  await page.getByRole('button', { name: '✓ Speichern' }).click()
+  await expect.poll(() => (saved(gh, 'mob') as unknown as { exercises: { sets: number; done: boolean }[] }).exercises.map((e) => [e.sets, e.done])).toEqual([[5, true], [1, false]])
 })
 
 test('Fingertraining: nach dem Durchlauf fortsetzen, letzten Zug wiederholen, alle Züge bleiben', async ({ page }) => {

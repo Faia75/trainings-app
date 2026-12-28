@@ -249,15 +249,15 @@ function Runner({
     setPausedLeft(null)
     lastBeep.current = -1
   }
-  /** Schritt, mit dem der Satz von Arbeitsschritt k beginnt: kurze Vorbereitung davor, sonst gleich der Satz. */
-  const leadIn = (k: number) => {
-    const w = steps.findIndex((s) => s.kind === 'work' && s.item === steps[k].item && s.set === steps[k].set)
+  /** Schritt, mit dem der Satz (oder die ganze Übung) von Schritt k beginnt: kurze Vorbereitung davor, sonst gleich der Satz. */
+  const leadIn = (k: number, whole = false) => {
+    const w = steps.findIndex((s) => s.kind === 'work' && s.item === steps[k].item && (whole || s.set === steps[k].set))
     return w > 0 && steps[w - 1].kind !== 'work' ? w - 1 : w
   }
-  // Wiederholen: während eines Satzes diesen, in der Pause danach den eben gemachten
+  // Wiederholen wie im Fingertraining: laufender bzw. eben gemachter Satz oder ganze Übung, Gemachtes zählt weiter
   const redoIdx = steps.findLastIndex((s, i) => i <= idx && s.kind === 'work')
-  const redoItem = redoIdx < 0 ? -1 : steps[redoIdx].item!
-  const redo = () => goTo(leadIn(redoIdx), LEAD_SEC)
+  const redoName = redoIdx < 0 ? '' : `${itemName(r.items[steps[redoIdx].item!])}: `
+  const redo = (whole: boolean) => goTo(leadIn(redoIdx, whole), LEAD_SEC)
 
   useEffect(() => {
     if (pausedLeft !== null || !step) return
@@ -314,8 +314,11 @@ function Runner({
           {pausedLeft === null ? '⏸ Pause' : '▶ Weiter'}
         </button>
         <button onClick={() => goTo(idx + 1)}>⏭ Weiter</button>
-        <button onClick={redo} disabled={redoItem < 0} aria-label={redoItem < 0 ? 'Übung wiederholen' : `${itemName(r.items[redoItem])} wiederholen`}>
-          ↺ Wiederholen
+        <button onClick={() => redo(false)} disabled={redoIdx < 0} aria-label={`${redoName}Satz wiederholen`}>
+          ↺ Satz
+        </button>
+        <button onClick={() => redo(true)} disabled={redoIdx < 0} aria-label={`${redoName}Übung wiederholen`}>
+          ⏮ Übung
         </button>
         <button
           className="stop"
