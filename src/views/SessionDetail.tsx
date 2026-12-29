@@ -31,7 +31,7 @@ import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
 import { applyTests, evaluateTests, refKey, refLabel, refName, resolveBlocks } from '../lib/fingerProfile'
 import { isWarmup } from '../lib/fingerSteps'
-import { stepsMin, stepText } from '../lib/steps'
+import { rideOf, stepsMin, stepText } from '../lib/steps'
 import { GripSketch } from '../components/GripSketch'
 import { holdOf } from '../lib/devices'
 import type { Exercise, FingerBlock, FingerResult, Pain, Session } from '../lib/types'
@@ -126,7 +126,7 @@ export function SessionDetail({ id }: { id: string }) {
             {s.steps.map((x, i) => (
               <li key={i}>
                 <i style={{ background: ZONES[x.zone - 1]?.color }} />
-                {stepText(x)}
+                {stepText(x, rideOf(s, config))}
               </li>
             ))}
           </ol>

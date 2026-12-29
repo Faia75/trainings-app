@@ -1,10 +1,10 @@
 import { normHold } from './exerciseLog'
 import { fmtDuration } from './dates'
-import { stepText } from './steps'
-import type { Session } from './types'
+import { rideOf, stepText } from './steps'
+import type { AppConfig, Session } from './types'
 
 /** Kurze Detailzeilen einer Einheit (Planung, Kalender-Detailansicht). */
-export function sessionDetails(s: Session, opts?: { noMeta?: boolean }): string[] {
+export function sessionDetails(s: Session, config: AppConfig, opts?: { noMeta?: boolean }): string[] {
   const out: string[] = []
   for (const b of s.finger?.blocks ?? []) {
     const parts = [`${b.sets > 1 ? `${b.sets}× ` : ''}${b.reps}×${b.hangSec} s`]
@@ -18,7 +18,7 @@ export function sessionDetails(s: Session, opts?: { noMeta?: boolean }): string[
   if (s.board) out.push(`${s.board.name}${s.board.angle ? ` ${s.board.angle}°` : ''}`)
   if (s.campus?.routine) out.push(`Campus: ${s.campus.routine}`)
   if (s.problems?.length) out.push(`${s.problems.length} Boulder · ${s.problems.filter((p) => p.sent).length} Tops`)
-  if (s.steps?.length) out.push(s.steps.map(stepText).join(' · '))
+  if (s.steps?.length) out.push(s.steps.map((x) => stepText(x, rideOf(s, config))).join(' · '))
   const e = s.endurance
   if (e) {
     const p = [e.distanceKm && `${e.distanceKm.toFixed(1)} km`, e.elevationM && `${Math.round(e.elevationM)} hm`, e.avgHr && `Ø ${Math.round(e.avgHr)} bpm`, e.avgWatts && `Ø ${Math.round(e.avgWatts)} W`].filter(Boolean)

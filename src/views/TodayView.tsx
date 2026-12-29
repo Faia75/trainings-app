@@ -323,7 +323,7 @@ function PlannedCard({
   const kind = workoutKind(s, config)
   const short = kind === 'routine' || kind === 'sets' ? shortOf(s) : undefined
   const inWords = !short && shortLine(s)
-  const details = sessionDetails(s, { noMeta: true })
+  const details = sessionDetails(s, config, { noMeta: true })
   return (
     <div className="card today-card" style={{ borderLeftColor: sessionColor(s, 'all') }}>
       <button className="today-open" onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>

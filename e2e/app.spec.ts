@@ -357,6 +357,24 @@ test('Woche als frei markieren und Intervalle planen', async ({ page }) => {
   await expect(page.getByText('Ablauf (1 h 09)')).toBeVisible()
 })
 
+test('FTP eintragen und Watt bei einer Radeinheit sehen', async ({ page }) => {
+  const gh = await setup(page)
+  await page.goto('/#/einstellungen/ftp')
+  await page.getByLabel('Aus dem Rampentest').fill('280')
+  await page.getByRole('button', { name: '75 % übernehmen' }).click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Aktuell gilt 210 W')).toBeVisible()
+  await expect.poll(() => gh.get<{ ftp?: { watts: number }[] }>('config.json').ftp?.[0].watts).toBe(210)
+  await page.goto('/#/neu?date=2026-03-12&type=ride')
+  await page.getByRole('button', { name: '+ Ablauf mit Intervallen' }).click()
+  const step = page.locator('.editor-block').nth(1)
+  await step.getByText('Leistung', { exact: true }).click()
+  await step.getByLabel('% der FTP von', { exact: true }).fill('90')
+  await step.getByLabel('% der FTP bis', { exact: true }).fill('95')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByText('4 × 8 min 189–200 W (90–95 %), 3 min locker')).toBeVisible()
+})
+
 test('unveränderte Dateien werden nicht erneut geladen', async ({ page }) => {
   const gh = await setup(page)
   await page.goto('/#/heute')

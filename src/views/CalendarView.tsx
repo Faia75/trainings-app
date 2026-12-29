@@ -41,7 +41,7 @@ function periodTitle(p: Period, start: string) {
 }
 
 export function CalendarView() {
-  const { sessions, ensureRange } = useStore()
+  const { sessions, ensureRange, config } = useStore()
   const [period, setPeriod] = usePeriod()
   const [selected, setSelected] = useState(today())
   const [filter, setFilterState] = useState<Filter>(loadSection)
@@ -210,7 +210,7 @@ export function CalendarView() {
                   </button>
                 </div>
                 {detail ? (
-                  list.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={sessionDetails(s, { noMeta: true }).slice(0, 3)} />)
+                  list.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={sessionDetails(s, config, { noMeta: true }).slice(0, 3)} />)
                 ) : (
                   <div className="wk-pills">
                     {list.map((s) => (
@@ -303,7 +303,7 @@ export function CalendarView() {
               + Einheit
             </button>
           </div>
-          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={detail ? sessionDetails(s, { noMeta: true }).slice(0, 3) : undefined} />) : <p className="muted">Nichts eingetragen.</p>}
+          {dayList.length ? dayList.map((s) => <SessionCard key={s.id} s={s} mode={filter} details={detail ? sessionDetails(s, config, { noMeta: true }).slice(0, 3) : undefined} />) : <p className="muted">Nichts eingetragen.</p>}
           <HabitLine list={habits.get(selected)} />
         </>
       )}

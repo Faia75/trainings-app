@@ -206,6 +206,13 @@ export interface WorkoutStep {
   km?: number // … oder Strecke in km
   zone: number // Pulszone 1–5
   restMin?: number // lockere Pause (Z1) nach jeder Wiederholung
+  // Leistung, nur Rad. Ohne FTP gilt weiter die Pulszone (zone)
+  pct?: [number, number] // Bereich in % der FTP, z.B. [90, 95]
+  ramp?: boolean // pct ist von/bis statt Bereich
+  restPct?: [number, number] // Pause in % der FTP
+  rpm?: [number, number] // Trittfrequenz
+  watts?: number // feste Watt statt Prozent, z.B. Stufentest
+  addWatts?: number // mit watts: jede Wiederholung so viel mehr
 }
 
 export type CampusStyle = 'ladder' | 'double' | 'bump' | 'max' | 'other'
@@ -332,9 +339,17 @@ export interface StrengthRoutine {
   items: { ex: string; name?: string; sets: { kg?: number; reps?: number; sec?: number }[] }[]
 }
 
+/** FTP ab einem Datum (Rad). Es gilt der jüngste Eintrag bis heute. */
+export interface FtpEntry {
+  date: string
+  watts: number
+  note?: string
+}
+
 export interface AppConfig {
   hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt (Laufen, Langlauf, Berg)
   hrZones?: HrZones // Grenzen für mittel/hart und eigene Werte fürs Velo; ohne Eintrag geschätzt
+  ftp?: FtpEntry[] // FTP mit Verlauf; scripts/intervals-sync.mjs im Daten-Repo überträgt sie zu intervals.icu
   bodyKg?: number // Körpergewicht, für Fingerkraft in % davon
   readiness?: Partial<ReadinessLimits> // Grenzen der Vorschläge auf der Seite "Heute"
   injuries?: Injury[] // Verletzungen mit Übungen und Fragen

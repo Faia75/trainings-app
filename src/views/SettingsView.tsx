@@ -18,6 +18,8 @@ import { WATCH_EVENT, isStale, watchText } from '../lib/watch'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
+import { FtpSettings } from '../components/FtpSettings'
+import { ftpOn } from '../lib/power'
 import { DeviceSettings } from './DeviceSettings'
 import { balances, refKey, refName, refVals } from '../lib/fingerProfile'
 import type { FingerRef, ReadinessLimits } from '../lib/types'
@@ -93,6 +95,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         view: () => <GymSettings />,
       },
       { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
+      { key: 'ftp', label: 'FTP Rad', icon: '🚴', bg: '#ea580c', value: ({ config }) => (ftpOn(config.ftp, today()) ? `${ftpOn(config.ftp, today())} W` : ''), view: () => <FtpSettings /> },
       { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health, watch }) => (watch && !watch.ok ? '⚠️ Fehler' : watch && isStale(watch) ? '⚠️ kein Abgleich' : watch || Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
       { key: 'verletzungen', label: 'Verletzungen & Reha', icon: '🩹', bg: '#ec4899', value: ({ config }) => (activeInjuries(config).length ? `${activeInjuries(config).length} aktiv` : ''), view: () => <InjuryList /> },
       { key: 'toene', label: 'Töne und Stimme', icon: '🔔', bg: '#2563eb', value: () => SOUND_LABEL[soundSettings().mode], view: () => <SoundPage /> },
