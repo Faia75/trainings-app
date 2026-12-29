@@ -437,6 +437,34 @@ export const POSES: Record<string, Pose> = {
     l1: [[56, 45], [56, 64]], l2: [[55, 46], [55, 64]],
     props: [{ k: 'rect', x: 30, y: -2, w: 4, h: 66 }],
   },
+  // Wandsitz, das nahe Bein wird nach vorn gestreckt.
+  'wall-sit-extension': {
+    h: [38, 17], n: [37, 25], p: [37, 45],
+    a1: [[43, 35], [50, 43]], a2: [[42, 36], [49, 43]],
+    l1: [[56, 44], [75, 42]], l2: [[55, 46], [55, 64]],
+    props: [{ k: 'rect', x: 30, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M66,60 A22,22 0 0,0 77,49 M72,50 L77,49 L78,54', dash: true, accent: true }],
+  },
+  // Kurze Schrittstellung, unten: vorderes Knie über den Zehen, hinteres Knie knapp über dem Boden.
+  'short-step-lunge': {
+    h: [50, 17], n: [49, 25], p: [48, 46],
+    a1: [[42.9, 34.6], [51, 44]], a2: [[41.5, 35], [49, 45]],
+    l1: [[63.8, 49.5], [57, 63]], l2: [[46, 61.5], [31, 63.5]],
+    props: [{ k: 'line', d: 'M57,63 L63,64', accent: true }, { k: 'line', d: 'M74,38 L74,52 M71,49 L74,52 L77,49', dash: true, accent: true }],
+  },
+  // Frontal zur Wand, beide Hände an der Wand, Fersen hoch, Knie vorn, Knie bis Kopf eine Linie.
+  'assisted-sissy-squat': {
+    h: [43.2, 11], n: [47.4, 18], p: [59, 36.5],
+    a1: [[59.1, 20.5], [71, 23]], a2: [[58.9, 21.4], [71, 25]],
+    l1: [[67.9, 49.8], [55, 57.5]], l2: [[66.7, 50.5], [53.8, 58.1]],
+    props: [{ k: 'rect', x: 72, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M55,57.5 L61,63', accent: true }, { k: 'line', d: 'M37,17 L30,25 M30.5,20 L30,25 L35,24.5', dash: true, accent: true }],
+  },
+  // Einbeinig im Vierfüssler: Standknie schwebt über dem Boden, der andere Fuss liegt in seiner Kniekehle.
+  'single-leg-bear-squat': {
+    h: [76, 40], n: [68, 42], p: [45, 43],
+    a1: [[68.3, 53.5], [73, 64]], a2: [[70, 53], [75, 64]],
+    l1: [[48.4, 58.6], [34, 63]], l2: [[57, 54], [45.5, 57]],
+    props: [{ k: 'line', d: 'M44,34 L42,22 M39,25.5 L42,22 L45.5,24.5', dash: true, accent: true }],
+  },
   'hip-abduction': {
     h: [18, 55], n: [27, 58], p: [54, 59],
     a1: [[37, 53], [41, 63]], a2: [[19, 64], [12, 60]],
