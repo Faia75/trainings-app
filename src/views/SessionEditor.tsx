@@ -9,6 +9,7 @@ import { newId, useStore } from '../lib/store'
 import type { Exercise, FingerBlock, Grip, Hand, Intensity, Problem, Section, Session, SessionType, Status } from '../lib/types'
 import { CRIMP_TEMPLATES, FINGER_TEMPLATES } from '../lib/templates'
 import { StepsEditor } from '../components/StepsEditor'
+import { cleanSteps, sessionFtp } from '../lib/power'
 import { stepsMin } from '../lib/steps'
 import { StravaChoice } from '../components/StravaChoice'
 
@@ -43,7 +44,7 @@ const emptyCrimp = (): FingerBlock => ({
 const perHand = (b: FingerBlock) => b.mode === 'lift' || (b.mode === 'pull' && b.hand !== 'both')
 
 export function SessionEditor({ id, date, type, plan }: { id?: string; date?: string; type?: SessionType; plan?: string }) {
-  const { get, save } = useStore()
+  const { get, save, config } = useStore()
   const existing = id ? get(id) : undefined
   const initType: SessionType = existing?.type ?? type ?? 'boulder'
   const [s, setS] = useState<Session>(
@@ -81,7 +82,10 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
       if (clean.problems?.length === 0) delete clean.problems
       if (clean.exercises?.length === 0) delete clean.exercises
       if (!clean.steps?.length) delete clean.steps
-      else if (!clean.durationMin) clean.durationMin = stepsMin(clean.steps)
+      else {
+        clean.steps = cleanSteps(clean.steps)
+        if (!clean.durationMin) clean.durationMin = stepsMin(clean.steps)
+      }
       if (clean.quality === undefined) delete clean.quality
       if (clean.interval === undefined) delete clean.interval
       if (clean.strava === undefined) delete clean.strava
@@ -238,7 +242,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
           <textarea rows={2} value={s.comment ?? ''} onChange={(e) => set('comment', e.target.value || undefined)} />
         </label>
       )}
-      {s.section === 'endurance' && t !== 'strength' && <StepsEditor steps={s.steps ?? []} onChange={(x) => set('steps', x)} />}
+      {s.section === 'endurance' && t !== 'strength' && <StepsEditor ride={t === 'ride' ? { ftp: sessionFtp(s, config) } : undefined} steps={s.steps ?? []} onChange={(x) => set('steps', x)} />}
       <StravaChoice s={s} onChange={(v) => set('strava', v)} />
 
       {showFinger && <FingerEditor blocks={s.finger?.blocks ?? []} onChange={(blocks) => set('finger', { ...s.finger, blocks })} />}

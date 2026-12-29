@@ -380,7 +380,7 @@ export function PlanView({ edit }: { edit?: string }) {
               {its.map((it) => {
                 const s = it.done && it.state === 'extra' ? it.done : it.s
                 const actual = it.state === 'done' && it.done ? { ...it.s, ...pickActual(it.done) } : s
-                const det = sessionDetails(actual, { noMeta: true })
+                const det = sessionDetails(actual, config, { noMeta: true })
                 const isOpen = openIds.has(s.id)
                 const warn = it.state === 'planned' ? (warnings.get(s.id) ?? []) : []
                 const toggle = () =>

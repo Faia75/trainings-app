@@ -38,7 +38,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 | `strava/YYYY-MM.json` | Importierte Aktivitäten, mit Kennzahlen aus den Sekundenwerten (`scripts/activity-stats.mjs` im Daten-Repo) |
 | `curves/<id>.json` | Kraftkurven einer Einheit, erst beim Öffnen geladen |
 | `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
-| `config.json` | Einstellungen, Routinen, Blöcke, Ziele, Projekte |
+| `config.json` | Einstellungen, FTP mit Verlauf, Routinen, Blöcke, Ziele, Projekte |
 
 Die Typen stehen in `src/lib/types.ts`.
 
