@@ -242,6 +242,7 @@ export const ANIMS: Record<string, Anim> = {
     frames: [{ h: [70, 47], n: [63, 51], p: [38, 53], l1: [[23, 55], [6, 57]], l2: [[23, 56], [6, 58]], props: [{ k: 'circle', x: 34, y: 59.5, r: 4 }] }],
   },
   'figure-four': { hold: 1.8, frames: [{ a1: [[36, 60], [48, 63]], a2: [[37, 61], [49, 64]], l1: [[70, 58], [64, 46]], l2: [[64, 45], [76, 60]] }] },
+  'single-leg-stand': { move: 1, hold: 1.6, holdOther: 1.8, frames: [{ h: [45.2, 12.4] }] },
   'calf-raise': {
     move: 3,
     back: 1.2,
