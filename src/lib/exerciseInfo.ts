@@ -658,6 +658,16 @@ export const EX_INFO: Record<string, ExInfo> = {
     easier: 'Beidbeinig auf ebenem Boden',
     harder: 'Einbeinig, später mit Gewicht',
   },
+  'single-leg-stand': {
+    t: { strength: S('ankle') },
+    feel: 'Viele kleine Korrekturen im Fuss und rund ums Sprunggelenk des Standbeins. Die Seite im Timer ist das Standbein.',
+    steps: ['Neben eine Wand stehen, ohne sie zu berühren. Standbein gestreckt, Oberkörper aufrecht.', 'Den anderen Fuss an die Kniekehle des Standbeins legen, Hände hinter dem Rücken halten.', '10 s ruhig stehen, dann Augen schliessen.', 'Nach 20 s den Kopf mit geschlossenen Augen in den Nacken legen, bis 60 s halten.'],
+    tips: ['Druck auf Ferse, grossen und kleinen Zeh verteilen.', 'Vor dem Augenschliessen ruhig ausatmen.', 'Zeit pro Bein notieren.'],
+    errors: ['Hüpfen oder den Fuss versetzen.', 'Der Fuss löst sich von der Kniekehle.'],
+    caution: 'Immer eine Wand in Griffweite und freien Boden rundum. Bei Schwindel Augen öffnen und absetzen.',
+    easier: 'Augen offen lassen oder Fingerspitzen an die Wand',
+    harder: 'Barfuss auf einer weichen Matte',
+  },
   'soleus-raise': {
     t: { strength: S('calf', 'ankle') },
     feel: 'Tief unten in der Wade.',

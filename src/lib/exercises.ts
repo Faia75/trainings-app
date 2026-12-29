@@ -127,6 +127,7 @@ export const EXERCISES: ExDef[] = [
   // Sprunggelenk
   { id: 'ankle-band-mob', name: 'Band-Mobilisation Sprunggelenk', cat: 'ankle', strava: 'STRETCH', cue: 'Band vorne in die Beugefalte, unterhalb der Knöchel, zieht nach hinten. Ausfallschritt, hinteres Bein lang. Knie über die Zehen nach vorn schieben, Ferse bleibt am Boden, 2 s halten.', perSide: true, sets: 3, reps: 10 },
   { id: 'tib-raise', name: 'Tibialis Raises an der Wand', cat: 'ankle', strava: 'TIBIALIS_RAISE', cue: 'Rücken an der Wand, Beine gestreckt, Fersen vor der Wand. Fussspitzen hochziehen, abwechselnd Zehen gestreckt und eingezogen.', sets: 3, reps: 20 },
+  { id: 'single-leg-stand', name: 'Einbeinstand', cat: 'ankle', hold: true, strava: 'STRETCH', cue: 'Standbein gestreckt, anderer Fuss an der Kniekehle, Hände hinter dem Rücken. Nach 10 s Augen zu, nach 20 s Kopf in den Nacken.', perSide: true, sets: 2, sec: 60 },
   { id: 'calf-raise', name: 'Wadenheben', cat: 'ankle', strava: 'STANDING_CALF_RAISE', cue: 'Ballen auf der Stufe, Knie gestreckt. Hoch auf die Zehen, 1 s halten, in 3 s tief ablassen.', sets: 3, reps: 15 },
   { id: 'soleus-raise', name: 'Wadenheben sitzend (Soleus)', cat: 'ankle', strava: 'SEATED_CALF_RAISE', cue: 'Sitzend, Knie 90°, Gewicht auf dem Oberschenkel. Fersen hoch, kurz halten, langsam senken.', sets: 3, reps: 15 },
 ]
@@ -160,6 +161,7 @@ const ALIASES: [RegExp, string][] = [
   [/push.?up.?plus/i, 'pushup-plus'],
   [/(explosiv|plyo|klatsch|clap).*(liegest|push.?up)/i, 'explosive-pushup'],
   [/soleus/i, 'soleus-raise'],
+  [/einbein.?stand|auf einem bein stehen|(single|one).?leg.?(stand|balance)/i, 'single-leg-stand'],
   [/calf.?raise/i, 'calf-raise'],
   [/abdukt|hip.?abduct/i, 'hip-abduction'],
   [/hammer.*(dreh|rotat)|pronation|supination/i, 'hammer-rotation'],

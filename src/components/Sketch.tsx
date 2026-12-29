@@ -412,6 +412,13 @@ export const POSES: Record<string, Pose> = {
     props: [{ k: 'line', d: 'M66,36 L56,34 M59,31 L56,34 L59,37', dash: true, accent: true }],
   },
   // Fuss als Linie: Ballen auf der Stufe, Ferse hoch.
+  // Seitlich: Fuss des freien Beins an der Kniekehle, Hände hinter dem Rücken. Der Pfeil zeigt den Kopf in den Nacken.
+  'single-leg-stand': {
+    h: [50, 11], n: [50, 19], p: [50, 39],
+    a1: [[43, 28.5], [44, 38]], a2: [[45, 29], [45, 38.5]],
+    l1: [[59, 48], [47.5, 52]], l2: [[50, 51.5], [50, 64]],
+    props: [{ k: 'line', d: 'M55,1 A12,12 0 0,0 39,6 M39.5,1 L39,6 L44,6', dash: true, accent: true }],
+  },
   'calf-raise': {
     h: [48, -1], n: [48, 7], p: [47, 26],
     a1: [[57, 14], [67, 12]], a2: [[56, 15], [67, 14]],
