@@ -10,6 +10,8 @@ export interface Backend {
   versions(): Promise<Map<string, string> | null>
   /** Dateinamen in einem Ordner. */
   list(dir: string): Promise<string[]>
+  /** Startet einen Workflow im Daten-Repo über repository_dispatch. Fehlt, wenn der Speicher das nicht kann. */
+  dispatch?(event: string): Promise<void>
 }
 
 export interface GithubSettings {
@@ -113,6 +115,17 @@ export class GithubBackend implements Backend {
     if (!r.ok) await fail(r)
     const j = (await r.json()) as { name: string; type: string }[]
     return j.filter((e) => e.type === 'file').map((e) => e.name)
+  }
+
+  /** Braucht nur «Contents: write», also dieselben Rechte wie das Speichern. */
+  async dispatch(event: string) {
+    const r = await fetch(`https://api.github.com/repos/${this.s.owner}/${this.s.repo}/dispatches`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ event_type: event }),
+    })
+    if (r.status === 403 || r.status === 404) throw new Error('Das Token darf den Abgleich nicht starten')
+    if (!r.ok) await fail(r)
   }
 
   /** Prüft Token und Repo-Zugriff. */
