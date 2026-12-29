@@ -33,6 +33,12 @@ const STAND: Pick<Pose, 'h' | 'n' | 'p' | 'l1' | 'l2'> = {
   l2: [[49, 51.5], [48, 64]],
 }
 
+/** Wand hinter dem Körper: nur dünne Fugen, damit die Figur gut sichtbar bleibt. */
+export const BRICKS: Prop[] = [
+  ...[2, 17, 32, 47].map((y): Prop => ({ k: 'rect', x: 12, y, w: 76, h: 0.8 })),
+  ...[[30, 2], [70, 2], [18, 17], [50, 17], [82, 17], [30, 32], [70, 32], [18, 47], [50, 47], [82, 47]].map(([x, y]): Prop => ({ k: 'rect', x, y, w: 0.8, h: y === 47 ? 17 : 15 })),
+]
+
 export const POSES: Record<string, Pose> = {
   // ---------- Mobilität & Dehnen ----------
   'arm-circles': {
@@ -451,18 +457,18 @@ export const POSES: Record<string, Pose> = {
     l1: [[63.8, 49.5], [57, 63]], l2: [[46, 61.5], [31, 63.5]],
     props: [{ k: 'line', d: 'M57,63 L63,64', accent: true }, { k: 'line', d: 'M74,38 L74,52 M71,49 L74,52 L77,49', dash: true, accent: true }],
   },
-  // Hand am Pfosten neben dem Körper, Fersen hoch, Knie vorn, Knie bis Kopf eine Linie.
+  // Wand neben dem Körper (im Hintergrund), nahe Hand stützt daran, Fersen hoch, Knie vorn, Knie bis Kopf eine Linie.
   'assisted-sissy-squat': {
     h: [34, 14], n: [39, 20.5], p: [53, 38],
     a1: [[46.9, 28.9], [58, 26]], a2: [[36, 32], [42, 42]],
     l1: [[63.4, 50.2], [50, 57]], l2: [[62.2, 51], [48.8, 57.8]],
-    props: [{ k: 'rect', x: 56, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M50,57 L57,63', accent: true }, { k: 'line', d: 'M70,44 L79,49 M74,49.5 L79,49 L77,44.5', dash: true, accent: true }],
+    props: [...BRICKS, { k: 'line', d: 'M50,57 L57,63', accent: true }, { k: 'line', d: 'M78,44 L87,49 M82,49.5 L87,49 L85,44.5', dash: true, accent: true }],
   },
-  // Einbeinig im Vierfüssler: Standknie schwebt über dem Boden, das andere Bein ist hinten in der Luft.
+  // Einbeinig im Vierfüssler: Standknie schwebt über dem Boden, der andere Fuss liegt in seiner Kniekehle.
   'single-leg-bear-squat': {
     h: [76, 40], n: [68, 42], p: [45, 43],
     a1: [[68.3, 53.5], [73, 64]], a2: [[70, 53], [75, 64]],
-    l1: [[48.4, 58.6], [34, 63]], l2: [[34, 54.8], [20, 50]],
+    l1: [[48.4, 58.6], [34, 63]], l2: [[57, 54], [45.5, 57]],
     props: [{ k: 'line', d: 'M44,34 L42,22 M39,25.5 L42,22 L45.5,24.5', dash: true, accent: true }],
   },
   'hip-abduction': {

@@ -2,7 +2,7 @@
 // Jede Pose überschreibt nur, was sich bewegt. Zahlen in Pfaden (Requisiten) werden mit interpoliert.
 
 import { useEffect, useRef, useState } from 'react'
-import { POSES, Sketch, fingerCurl, hammerTurn, glideHand, ringSqueeze, wireRing, type P, type Pose } from './Sketch'
+import { BRICKS, POSES, Sketch, fingerCurl, hammerTurn, glideHand, ringSqueeze, wireRing, type P, type Pose } from './Sketch'
 
 type Frame = Partial<Pose>
 interface Anim {
@@ -277,14 +277,14 @@ export const ANIMS: Record<string, Anim> = {
         h: [49, -1], n: [49, 7], p: [49, 29.5],
         a1: [[49.3, 18.5], [58, 26]], a2: [[45.5, 18], [47, 29]],
         l1: [[50.9, 45.4], [47.5, 60]], l2: [[49.6, 45.6], [46.3, 60.4]],
-        props: [{ k: 'rect', x: 56, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M47.5,60 L57,63', accent: true }],
+        props: [...BRICKS, { k: 'line', d: 'M47.5,60 L57,63', accent: true }],
       },
     ],
   },
   'single-leg-bear-squat': {
     move: 1,
     back: 3,
-    frames: [{ h: [71.3, 46.4], n: [64, 43.2], p: [43, 34], a1: [[67.5, 53.8], [73, 64]], a2: [[69.5, 53.4], [75, 64]], l1: [[41, 49.5], [34, 63]], l2: [[28.5, 31], [15, 27]] }],
+    frames: [{ h: [71.3, 46.4], n: [64, 43.2], p: [43, 34], a1: [[67.5, 53.8], [73, 64]], a2: [[69.5, 53.4], [75, 64]], l1: [[41, 49.5], [34, 63]], l2: [[51, 47.5], [38.5, 48]] }],
   },
   'hip-abduction': { move: 2, back: 1.2, hold: 0.8, frames: [{ l1: [[72, 59], [90, 61]] }] },
   copenhagen: { hold: 2, frames: [{ p: [45, 55], l1: [[31, 51], [17, 47]], l2: [[31, 59], [18, 63]] }] },
