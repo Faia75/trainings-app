@@ -9,6 +9,7 @@ import { anyLive } from './live'
 import { addDays, monthKey, monthsBetween, today } from './dates'
 import { applyColors, applyGroupColors, normalize } from './categories'
 import { HEALTH_LOAD, healthFile, type HealthDay } from './health'
+import { WATCH_FILE, type WatchStatus } from './watch'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
 // Ablage im Daten-Repo:
@@ -52,6 +53,9 @@ interface StoreValue {
   saveCheck: (date: string, c: DayCheck) => Promise<void>
   /** Schlaf, Ruhepuls und HRV je Datum, von der Uhr. */
   health: Record<string, HealthDay>
+  /** Letzter Abgleich mit intervals.icu, null = noch keiner. */
+  watch: WatchStatus | null
+  loadWatch: () => Promise<WatchStatus | null>
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -147,6 +151,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   const checksSha = useRef<Record<string, string | undefined>>({})
   const [health, setHealth] = useState(boot.health)
   const healthRef = useRef(health)
+  const [watch, setWatch] = useState<WatchStatus | null>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
 
   // Zwischenspeicher gebündelt schreiben; ist kein Platz da, läuft die App ohne ihn weiter
@@ -293,6 +298,17 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       report(e)
     }
   }, [backend, versions, report])
+
+  const loadWatch = useCallback(async () => {
+    try {
+      const r = await backend.read<WatchStatus>(WATCH_FILE)
+      setWatch(r?.data ?? null)
+      return r?.data ?? null
+    } catch (e) {
+      report(e)
+      return null
+    }
+  }, [backend, report])
 
   const reload = useCallback(async () => {
     const months = [...loaded.current]
@@ -572,7 +588,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
 
   const healthDays = useMemo(() => Object.fromEntries(Object.entries(health).map(([d, h]) => [d, h.data])), [health])
 
-  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck, health: healthDays }
+  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck, health: healthDays, watch, loadWatch }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

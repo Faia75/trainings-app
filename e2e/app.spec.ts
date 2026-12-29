@@ -275,6 +275,23 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await expect(page.getByRole('heading', { name: 'Schlaf Ø 7 h 18' })).toBeVisible()
 })
 
+test('Garmin: Fehler beim Abgleich ist sichtbar, «Jetzt abgleichen» holt das neue Ergebnis', async ({ page }) => {
+  const gh = await setup(page)
+  gh.set('intervals-status.json', { at: `${DAY}T05:00:00Z`, ok: false, okAt: '2026-03-09T20:00:00Z', errors: ['Tageswerte: 503 weg'] })
+  await page.goto('/#/einstellungen')
+  await expect(page.locator('.set-row', { hasText: 'Garmin' })).toContainText('Fehler')
+  await page.locator('.set-row', { hasText: 'Garmin' }).click()
+  const card = page.locator('.watch-sync')
+  await expect(card).toContainText('Fehler beim Abgleich, heute 06:00. Zuletzt geklappt: 9.3. 21:00.')
+  await expect(card).toContainText('Tageswerte: 503 weg')
+  await card.getByRole('button', { name: 'Jetzt abgleichen' }).click()
+  await expect.poll(() => gh.dispatched).toEqual(['intervals-sync'])
+  gh.set('intervals-status.json', { at: `${DAY}T07:01:00Z`, ok: true, okAt: `${DAY}T07:01:00Z`, planned: 2, changed: 1 })
+  await page.clock.runFor(6000)
+  await expect(card).toContainText('Abgeglichen heute 08:01. 2 Workouts in den nächsten zwei Wochen.')
+  await expect(card.getByRole('button', { name: 'Jetzt abgleichen' })).toBeEnabled()
+})
+
 test('Knie: Nachfrage nach langem Langlauf, Auswertung zeigt ab wann es reagiert', async ({ page }) => {
   const gh = await setup(page)
   const ski = (id: string, date: string, durationMin: number, o = {}) => ({ id, date, section: 'endurance', type: 'xcski', status: 'done', title: 'Langlauf', durationMin, ...o })

@@ -39,6 +39,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 | `curves/<id>.json` | Kraftkurven einer Einheit, erst beim Öffnen geladen |
 | `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
 | `config.json` | Einstellungen, FTP mit Verlauf, Routinen, Blöcke, Ziele, Projekte |
+| `intervals-status.json` | Letzter Abgleich mit intervals.icu, gezeigt unter Einstellungen → Garmin (`watch.ts`) |
 
 Die Typen stehen in `src/lib/types.ts`.
 
