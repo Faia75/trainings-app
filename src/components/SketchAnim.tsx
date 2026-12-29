@@ -2,7 +2,7 @@
 // Jede Pose überschreibt nur, was sich bewegt. Zahlen in Pfaden (Requisiten) werden mit interpoliert.
 
 import { useEffect, useRef, useState } from 'react'
-import { BRICKS, POSES, Sketch, fingerCurl, hammerTurn, glideHand, ringSqueeze, wireRing, type P, type Pose } from './Sketch'
+import { POSES, Sketch, fingerCurl, hammerTurn, glideHand, ringSqueeze, wireRing, type P, type Pose } from './Sketch'
 
 type Frame = Partial<Pose>
 interface Anim {
@@ -274,10 +274,10 @@ export const ANIMS: Record<string, Anim> = {
     back: 3,
     frames: [
       {
-        h: [49, -1], n: [49, 7], p: [49, 29.5],
-        a1: [[49.3, 18.5], [58, 26]], a2: [[45.5, 18], [47, 29]],
-        l1: [[50.9, 45.4], [47.5, 60]], l2: [[49.6, 45.6], [46.3, 60.4]],
-        props: [...BRICKS, { k: 'line', d: 'M47.5,60 L57,63', accent: true }],
+        h: [54, -1], n: [54, 7], p: [54.3, 29.7],
+        a1: [[60.6, 17.0], [71, 23]], a2: [[62.2, 15.7], [71, 25]],
+        l1: [[56.8, 45.5], [53, 60]], l2: [[55.5, 45.8], [51.8, 60.6]],
+        props: [{ k: 'rect', x: 72, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M53,60 L61,63', accent: true }],
       },
     ],
   },

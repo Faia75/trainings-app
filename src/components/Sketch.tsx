@@ -33,12 +33,6 @@ const STAND: Pick<Pose, 'h' | 'n' | 'p' | 'l1' | 'l2'> = {
   l2: [[49, 51.5], [48, 64]],
 }
 
-/** Wand hinter dem Körper: nur dünne Fugen, damit die Figur gut sichtbar bleibt. */
-export const BRICKS: Prop[] = [
-  ...[2, 17, 32, 47].map((y): Prop => ({ k: 'rect', x: 12, y, w: 76, h: 0.8 })),
-  ...[[30, 2], [70, 2], [18, 17], [50, 17], [82, 17], [30, 32], [70, 32], [18, 47], [50, 47], [82, 47]].map(([x, y]): Prop => ({ k: 'rect', x, y, w: 0.8, h: y === 47 ? 17 : 15 })),
-]
-
 export const POSES: Record<string, Pose> = {
   // ---------- Mobilität & Dehnen ----------
   'arm-circles': {
@@ -457,12 +451,12 @@ export const POSES: Record<string, Pose> = {
     l1: [[63.8, 49.5], [57, 63]], l2: [[46, 61.5], [31, 63.5]],
     props: [{ k: 'line', d: 'M57,63 L63,64', accent: true }, { k: 'line', d: 'M74,38 L74,52 M71,49 L74,52 L77,49', dash: true, accent: true }],
   },
-  // Wand neben dem Körper (im Hintergrund), nahe Hand stützt daran, Fersen hoch, Knie vorn, Knie bis Kopf eine Linie.
+  // Frontal zur Wand, beide Hände an der Wand, Fersen hoch, Knie vorn, Knie bis Kopf eine Linie.
   'assisted-sissy-squat': {
-    h: [34, 14], n: [39, 20.5], p: [53, 38],
-    a1: [[46.9, 28.9], [58, 26]], a2: [[36, 32], [42, 42]],
-    l1: [[63.4, 50.2], [50, 57]], l2: [[62.2, 51], [48.8, 57.8]],
-    props: [...BRICKS, { k: 'line', d: 'M50,57 L57,63', accent: true }, { k: 'line', d: 'M78,44 L87,49 M82,49.5 L87,49 L85,44.5', dash: true, accent: true }],
+    h: [43.2, 11], n: [47.4, 18], p: [59, 36.5],
+    a1: [[59.1, 20.5], [71, 23]], a2: [[58.9, 21.4], [71, 25]],
+    l1: [[67.9, 49.8], [55, 57.5]], l2: [[66.7, 50.5], [53.8, 58.1]],
+    props: [{ k: 'rect', x: 72, y: -2, w: 4, h: 66 }, { k: 'line', d: 'M55,57.5 L61,63', accent: true }, { k: 'line', d: 'M37,17 L30,25 M30.5,20 L30,25 L35,24.5', dash: true, accent: true }],
   },
   // Einbeinig im Vierfüssler: Standknie schwebt über dem Boden, der andere Fuss liegt in seiner Kniekehle.
   'single-leg-bear-squat': {

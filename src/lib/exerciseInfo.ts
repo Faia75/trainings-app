@@ -672,13 +672,13 @@ export const EX_INFO: Record<string, ExInfo> = {
   'assisted-sissy-squat': {
     t: { strength: S('quad') },
     feel: 'Vorne am ganzen Oberschenkel, tief unten auch Dehnung.',
-    steps: ['Seitlich neben eine Wand stehen, Füsse hüftbreit, eine Hand flach auf Brusthöhe an die Wand.', 'Fersen heben, Knie nach vorn schieben, Oberkörper gleich weit nach hinten lehnen.', 'In 3 s so tief wie kontrolliert und schmerzfrei, von den Knien bis zum Kopf eine Linie.', 'Mit den Oberschenkeln hochdrücken, die Hand hilft nur so viel wie nötig.'],
-    tips: ['Gesäss leicht anspannen, so bleibt die Hüfte gestreckt.', 'Mit wenig Tiefe starten und zuerst die Tiefe steigern.', 'Nach jedem Satz umdrehen, damit die andere Hand stützt.'],
+    steps: ['Frontal zur Wand stehen, Füsse hüftbreit und eine gute Fusslänge entfernt, beide Hände auf Schulterhöhe an die Wand.', 'Fersen heben, Knie nach vorn schieben, Oberkörper gleich weit nach hinten lehnen.', 'In 3 s so tief wie kontrolliert und schmerzfrei, von den Knien bis zum Kopf eine Linie.', 'Mit den Oberschenkeln hochdrücken, die Hände halten nur das Gleichgewicht.'],
+    tips: ['Gesäss leicht anspannen, so bleibt die Hüfte gestreckt.', 'Mit wenig Tiefe starten und zuerst die Tiefe steigern.', 'Stossen die Knie an die Wand: etwas weiter weg stehen.'],
     errors: ['Hüfte knickt ein, es wird eine normale Kniebeuge.', 'Unten federn oder fallen lassen.'],
     caution: 'Hohe Last auf Kniescheibe und Sehne. Erst einbauen, wenn Wandsitz und Reverse Nordics höchstens 2/10 machen. Abbrechen ab 3/10.',
     tempo: '3 s runter, 2 s hoch. 3 Wiederholungen in Reserve.',
     easier: 'Nur ein Viertel der Tiefe',
-    harder: 'Tiefer, dann mit weniger Hilfe der Hand',
+    harder: 'Tiefer, dann nur noch mit den Fingerspitzen',
   },
   'single-leg-bear-squat': {
     t: { strength: S('quad', 'shoulder', 'abs') },
