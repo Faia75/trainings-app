@@ -14,6 +14,7 @@ import { ZONES, zoneLimits, zonesFromThreshold, type ZoneLimits } from '../lib/z
 import { addDays, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
+import { WATCH_EVENT, isStale, watchText } from '../lib/watch'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
@@ -92,7 +93,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         view: () => <GymSettings />,
       },
       { key: 'ausdauer', label: 'Pulszonen', icon: '❤️', bg: '#dc2626', value: ({ config }) => `Z2 bis ${config.hrEasyMax}`, view: () => <EnduranceSettings /> },
-      { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health }) => (Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
+      { key: 'uhr', label: 'Garmin: Workouts & Schlaf', icon: '⌚', bg: '#0f766e', value: ({ health, watch }) => (watch && !watch.ok ? '⚠️ Fehler' : watch && isStale(watch) ? '⚠️ kein Abgleich' : watch || Object.keys(health).length ? 'verbunden' : 'nicht eingerichtet'), view: () => <WatchSettings /> },
       { key: 'verletzungen', label: 'Verletzungen & Reha', icon: '🩹', bg: '#ec4899', value: ({ config }) => (activeInjuries(config).length ? `${activeInjuries(config).length} aktiv` : ''), view: () => <InjuryList /> },
       { key: 'toene', label: 'Töne und Stimme', icon: '🔔', bg: '#2563eb', value: () => SOUND_LABEL[soundSettings().mode], view: () => <SoundPage /> },
       { key: 'heute', label: 'Vorschläge auf „Heute“', icon: '☀️', bg: '#d97706', view: () => <ReadinessSettings /> },
@@ -109,7 +110,8 @@ export const SETTINGS_PAGES = GROUPS_SETTINGS.flatMap((g) => g.pages)
 /** Einstellungen wie in iOS: Übersicht mit gruppierten Zeilen, Details auf eigener Seite (#/einstellungen/<key>). */
 export function SettingsView({ sub }: { sub?: string }) {
   const ctx = useStore()
-  const { config } = ctx
+  const { config, loadWatch } = ctx
+  useEffect(() => void loadWatch(), [loadWatch])
   const page = sub ? SETTINGS_PAGES.find((p) => p.key === sub) : undefined
   if (page)
     return (
@@ -208,6 +210,67 @@ function StorageSettings() {
   )
 }
 
+const SYNC_POLL_MS = 5000
+const SYNC_WAIT_MS = 3 * 60_000
+
+/** Letzter Abgleich mit intervals.icu und «Jetzt abgleichen». */
+function WatchSync({ repo }: { repo: string }) {
+  const { backend, watch, loadWatch, sync, reload } = useStore()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => void (alive.current = false)
+  }, [])
+  const start = async () => {
+    setBusy(true)
+    setMsg('Abgleich läuft, das dauert etwa eine Minute …')
+    try {
+      await sync() // Ungesendetes zuerst hochladen, sonst fehlt es im Abgleich
+      const before = (await loadWatch())?.at
+      await backend.dispatch!(WATCH_EVENT)
+      const until = Date.now() + SYNC_WAIT_MS
+      while (alive.current && Date.now() < until) {
+        await new Promise((ok) => setTimeout(ok, SYNC_POLL_MS))
+        const w = alive.current ? await loadWatch() : null
+        if (w && w.at !== before) {
+          setMsg('')
+          void reload() // neue Werte der Uhr zeigen
+          return
+        }
+      }
+      setMsg('Noch kein Ergebnis. Sieh bei GitHub nach, ob der Abgleich läuft.')
+    } catch (e) {
+      setMsg(`Nicht gestartet: ${(e as Error).message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const state = watch && watchText(watch)
+  return (
+    <div className="card watch-sync">
+      <b>Abgleich mit der Uhr</b>
+      <p className={state?.bad ? 'sub warn' : 'sub'}>{state ? state.text : 'Noch kein Abgleich aufgezeichnet.'}</p>
+      {watch?.errors?.map((e) => (
+        <p key={e} className="error">
+          {e}
+        </p>
+      ))}
+      <div className="actions">
+        <button className="btn small" disabled={busy} onClick={start}>
+          {busy ? 'Läuft …' : 'Jetzt abgleichen'}
+        </button>
+        <a href={`${repo}/actions/workflows/intervals-sync.yml`} target="_blank" rel="noreferrer">
+          Läufe bei GitHub
+        </a>
+      </div>
+      {msg && <p className="hint">{msg}</p>}
+      <p className="hint">Planänderungen gehen von selbst nach wenigen Minuten hinaus.</p>
+    </div>
+  )
+}
+
 /** Anleitung für die Verbindung zur Uhr. Der Schlüssel gehört ins Daten-Repo, nicht in die App. */
 function WatchSettings() {
   const { health, config } = useStore()
@@ -220,6 +283,7 @@ function WatchSettings() {
       <p>
         {last ? `Letzte Werte vom ${shortDate(last)}.` : 'Noch nicht eingerichtet.'} Über das Portal intervals.icu kommen geplante Ausdauereinheiten mit Ablauf auf die Garmin-Uhr, und Schlaf, Ruhepuls und HRV landen auf „Heute“.
       </p>
+      {repo && <WatchSync repo={repo} />}
       <ol className="guide">
         <li>
           Konto auf{' '}
@@ -242,7 +306,7 @@ function WatchSettings() {
           )}{' '}
           mit dem Namen <code>INTERVALS_API_KEY</code> anlegen und den Schlüssel einfügen.
         </li>
-        <li>Beim nächsten Strava-Sync holt die App die Werte, danach mehrmals täglich.</li>
+        <li>„Jetzt abgleichen“ antippen. Danach läuft der Abgleich bei jeder Planänderung und mehrmals täglich.</li>
       </ol>
       <p className="hint">Damit liegen deine Garmin-Daten auch bei intervals.icu. Ohne Verbindung kannst du Schlaf, Ruhepuls und HRV im Tages-Check unter „Sonst etwas?“ eintragen.</p>
     </section>
