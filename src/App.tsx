@@ -1,5 +1,6 @@
 import { Icon, type IconName } from './components/Icon'
 import { useEffect, useReducer, useRef } from 'react'
+import { Conflicts } from './components/Conflicts'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
@@ -169,6 +170,7 @@ export default function App() {
         </button>
       )}
       {error && <p className="error banner">{error}</p>}
+      <Conflicts />
       <main>{view}</main>
       <nav>
         {nav.map((n) => (

@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { RpeInput } from '../components/Rating'
 import { PainInput, PainScale, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
@@ -790,6 +791,7 @@ function Finish({
   save: (s: Session, prev?: Session) => Promise<void>
   plan?: Session
 }) {
+  const [share, setShare] = useState(false)
   const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
@@ -848,6 +850,7 @@ function Finish({
     }
     Object.assign(s, painOrNone(pain))
     if (notes.trim()) s.comment = notes.trim()
+    if (notes.trim() && share) s.stravaNote = true
     delete s.short
     if (live.short) s.shortened = true
     if (strava !== undefined) s.strava = strava
@@ -891,10 +894,7 @@ function Finish({
       {coreNames.length > 0 && <div className="muted">Routinen: {coreNames.join(', ')}</div>}
       <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas(plan ?? { id: '', title: '', type: 'strength' })} value={pain} onChange={setPain} />
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      <NoteField value={notes} onChange={setNotes} share={share} onShare={setShare} />
       <StravaChoice s={{ ...(plan ?? { id: '', date: '', section: 'climbing', type: 'strength', status: 'done', title: '' }), strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>

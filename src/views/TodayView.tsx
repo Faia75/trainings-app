@@ -140,10 +140,11 @@ export function TodayView() {
 }
 
 /** Check sofort anzeigen, aber gebündelt speichern: ein Eintrag statt einer pro Tipp. */
-function useDraftCheck(day: string, stored: DayCheck | undefined, saveCheck: (d: string, c: DayCheck) => Promise<void>): [DayCheck, (c: DayCheck) => void] {
+function useDraftCheck(day: string, stored: DayCheck | undefined, saveCheck: (d: string, c: DayCheck, base?: DayCheck) => Promise<void>): [DayCheck, (c: DayCheck) => void] {
   const [draft, setDraft] = useState<DayCheck | null>(null)
   const pending = useRef<DayCheck | null>(null)
   const timer = useRef(0)
+  const base = useRef<DayCheck | undefined>(undefined) // Stand vor der ersten eigenen Änderung
   const write = useRef(saveCheck)
   useEffect(() => {
     write.current = saveCheck
@@ -151,8 +152,9 @@ function useDraftCheck(day: string, stored: DayCheck | undefined, saveCheck: (d:
   useEffect(() => {
     const flush = () => {
       clearTimeout(timer.current)
-      if (pending.current) void write.current(day, pending.current)
+      if (pending.current) void write.current(day, pending.current, base.current)
       pending.current = null
+      setDraft(null)
     }
     document.addEventListener('visibilitychange', flush)
     return () => {
@@ -161,12 +163,14 @@ function useDraftCheck(day: string, stored: DayCheck | undefined, saveCheck: (d:
     }
   }, [day])
   const set = (c: DayCheck) => {
+    if (!pending.current) base.current = stored ?? {}
     setDraft(c)
     pending.current = c
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       pending.current = null
-      void write.current(day, c)
+      void write.current(day, c, base.current)
+      setDraft(null) // ab jetzt gilt wieder der gespeicherte Stand, auch mit Angaben vom anderen Gerät
     }, 1500)
   }
   return [draft ?? stored ?? {}, set]
@@ -311,7 +315,7 @@ function PlannedCard({
   s: Session
   advice: Advice | null
   warnings: string[]
-  moveTo: string
+  moveTo?: string
   busy: boolean
   onStart: (short?: boolean) => void
   onAccept: (a: Advice) => void
@@ -344,9 +348,9 @@ function PlannedCard({
           {advice.action && (
             <div className="actions">
               <button className="btn small primary" disabled={busy} onClick={() => onAccept(advice)}>
-                {advice.action === 'postpone' ? `Auf ${shortDate(moveTo)} verschieben` : 'Übernehmen'}
+                {advice.action !== 'postpone' ? 'Übernehmen' : moveTo ? `Auf ${shortDate(moveTo)} verschieben` : 'Heute auslassen'}
               </button>
-              {advice.action !== 'postpone' && (
+              {advice.action !== 'postpone' && moveTo && (
                 <button className="btn small" disabled={busy} onClick={onPostpone}>
                   Auf {shortDate(moveTo)}
                 </button>

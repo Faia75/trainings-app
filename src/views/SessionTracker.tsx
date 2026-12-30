@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain, Project } from '../lib/types'
@@ -607,6 +608,7 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
 function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDone: () => void }) {
   const { save, config, saveConfig, get } = useStore()
   const plan = live.planId ? get(live.planId) : undefined
+  const [share, setShare] = useState(false)
   const [pain, setPain] = useState<Pain>({})
   const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
@@ -643,6 +645,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     if (live.board) s.board = live.board
     Object.assign(s, painOrNone(pain))
     if (notes.trim()) s.comment = notes.trim()
+    if (notes.trim() && share) s.stravaNote = true
     if (strava !== undefined) s.strava = strava
     try {
       await save(s, plan)
@@ -679,10 +682,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas({ id: '', title: '', type: live.type })} value={pain} onChange={setPain} />
       <SessionSummary problems={ps} />
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Wie lief's, Haut, Knie …" />
-      </label>
+      <NoteField value={notes} onChange={setNotes} placeholder="Wie lief's, Haut, Knie …" share={share} onShare={setShare} />
       <StravaChoice s={{ id: '', date: '', section: 'climbing', type: live.type, status: 'done', title: '', strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>

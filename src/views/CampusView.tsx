@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { useTrainingMode } from '../lib/training'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
@@ -501,6 +502,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
   const { save, config, saveConfig, get } = useStore()
   const plan = live.planId ? get(live.planId) : undefined
   const [pain, setPain] = useState<Pain>({})
+  const [share, setShare] = useState(false)
   const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [asRoutine, setAsRoutine] = useState(false)
@@ -532,6 +534,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
     }
     Object.assign(s, painOrNone(pain))
     if (notes.trim()) s.comment = notes.trim()
+    if (notes.trim() && share) s.stravaNote = true
     try {
       if (asRoutine && entries.length) {
         // Gleiche Sequenzen zu Sätzen zusammenfassen
@@ -574,10 +577,7 @@ function Finish({ live, onBack, onDone }: { live: Live; onBack: () => void; onDo
       </div>
       <RpeInput value={rpe} onChange={setRpe} />
       <PainInput areas={painAreas({ id: '', title: '', type: 'campus' })} value={pain} onChange={setPain} />
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Finger, Ellbogen, Gefühl …" />
-      </label>
+      <NoteField value={notes} onChange={setNotes} placeholder="Finger, Ellbogen, Gefühl …" share={share} onShare={setShare} />
       {!live.routine && entries.length > 0 && (
         <>
           <label className="check">

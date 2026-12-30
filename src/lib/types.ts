@@ -313,6 +313,8 @@ export interface Session {
   planName?: string // Name des Plans, aus dem die Einheit stammt
   planId?: string // id des Trainingsblocks (config.json planBlocks)
   noCalendar?: boolean // nicht in den Google-Kalender synchronisieren
+  movedFrom?: string // ursprünglich geplanter Tag, falls verschoben
+  stravaNote?: boolean // eigene Notiz (comment) zu Strava mitschicken, ohne = nein
   strava?: boolean // zu Strava hochladen: true/false übersteuert die Kategorie-Einstellung, ohne = Standard
   source?: 'app' | 'claude' | 'strava'
   location?: string

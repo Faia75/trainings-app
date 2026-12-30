@@ -1,3 +1,4 @@
+import { ShareNote } from '../components/NoteField'
 import { normHold } from '../lib/exerciseLog'
 import { allDevices, holdOf } from '../lib/devices'
 import { useState } from 'react'
@@ -59,6 +60,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
         ...(plan ? { planId: plan } : {}),
       },
   )
+  const [opened] = useState(existing) // Stand beim Öffnen: Nur was hier geändert wird, geht hoch
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   if (id && !existing) return <div className="page"><p className="muted">Einheit nicht gefunden.</p></div>
@@ -88,7 +90,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
       if (clean.quality === undefined) delete clean.quality
       if (clean.interval === undefined) delete clean.interval
       if (clean.strava === undefined) delete clean.strava
-      await save(clean, existing)
+      await save(clean, opened ?? existing)
       go(`s/${encodeURIComponent(clean.id)}`)
     } catch (e) {
       setErr(String((e as Error).message ?? e))
@@ -242,6 +244,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
         </label>
       )}
       {s.section === 'endurance' && t !== 'strength' && <StepsEditor ride={t === 'ride' ? { ftp: sessionFtp(s, config) } : undefined} steps={s.steps ?? []} onChange={(x) => set('steps', x)} />}
+      {s.comment && s.source !== 'strava' && <ShareNote on={!!s.stravaNote} onChange={(v) => set('stravaNote', v || undefined)} />}
       <StravaChoice s={s} onChange={(v) => set('strava', v)} />
 
       {showFinger && <FingerEditor blocks={s.finger?.blocks ?? []} onChange={(blocks) => set('finger', { ...s.finger, blocks })} />}

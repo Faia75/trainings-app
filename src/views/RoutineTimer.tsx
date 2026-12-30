@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { RpeInput } from '../components/Rating'
 import { PainInput, PainScale, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
@@ -453,6 +454,7 @@ function Finish({
   const { save } = useStore()
   const core = r.kind === 'core'
   const doneItems = doneCount(log)
+  const [share, setShare] = useState(false)
   const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
   const [busy, setBusy] = useState(false)
@@ -461,7 +463,7 @@ function Finish({
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const s = { ...buildSession(r, log, startedAt, min, rpe, notes, plan, pains), ...painOrNone(pain) }
+    const s = { ...buildSession(r, log, startedAt, min, rpe, notes, plan, pains), ...painOrNone(pain), ...(share && notes.trim() ? { stravaNote: true } : {}) }
     try {
       await save(s, stored)
       writeTimer('routine', null)
@@ -495,10 +497,7 @@ function Finish({
       </div>
       <RpeInput value={rpe} onChange={setRpe} from={1} />
       {plan && <PainInput areas={painAreas(plan)} value={pain} onChange={setPain} />}
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={core ? 'Was war schwer?' : 'Wo war es eng?'} />
-      </label>
+      <NoteField value={notes} onChange={setNotes} placeholder={core ? 'Was war schwer?' : 'Wo war es eng?'} share={share} onShare={setShare} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Speichern'}

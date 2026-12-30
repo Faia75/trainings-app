@@ -539,6 +539,7 @@ function StravaSettings() {
         Erledigte Einheiten dieser Kategorien lädt das Daten-Repo automatisch zu Strava hoch. Beim Speichern einer Einheit lässt sich das für diese eine
         Einheit ändern. Ausdauer ist aus, weil sie schon von Garmin kommt; Einträge, die von Strava stammen, gehen nie zurück.
       </p>
+      <p className="hint">Mit gehen Titel, Dauer, Übungen und Sätze. Plantext, Schmerz, RPE und Ort bleiben in der App, deine Notiz auch, ausser du schickst sie beim Speichern ausdrücklich mit.</p>
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Mobilität & Physio</div>

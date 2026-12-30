@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { useTrainingMode } from '../lib/training'
 import { RpeInput } from '../components/Rating'
 import { safeSet } from '../lib/idb'
@@ -335,6 +336,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
     .filter((x) => x.sets.length > 0)
   const nStretch = done.filter((x) => x.d?.cat === 'stretch').length
   const [type, setType] = useState<'mobility' | 'stretch'>(nStretch > done.length / 2 ? 'stretch' : 'mobility')
+  const [share, setShare] = useState(false)
   const [rpe, setRpe] = useState<number>()
   const [notes, setNotes] = useState('')
   const [strava, setStrava] = useState<boolean | undefined>(undefined)
@@ -374,6 +376,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
       exercises,
     }
     if (notes.trim()) s.comment = notes.trim()
+    if (notes.trim() && share) s.stravaNote = true
     if (strava !== undefined) s.strava = strava
     try {
       await save(s)
@@ -419,10 +422,7 @@ function Finish({ live, min, onBack, onSaved, save }: { live: LiveMobility; min:
         ))}
       </div>
       <RpeInput value={rpe} onChange={setRpe} from={1} />
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      <NoteField value={notes} onChange={setNotes} share={share} onShare={setShare} />
       <StravaChoice s={{ id: '', date: '', section: 'health', type, status: 'done', title: '', strava }} onChange={setStrava} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>

@@ -3,6 +3,7 @@ import { typeInfo } from './categories'
 import { addDays, fmtDuration, fmtSec, fromISO, shortDate } from './dates'
 import { exKey } from './exerciseLog'
 import { exDef } from './exercises'
+import { originalDay } from './plan'
 import type { DayCheck } from './readiness'
 import { isBlackrollOnly } from './strava'
 import type { AppConfig, BodyPart, Exercise, Injury, InjuryQuestion, Pain, Reaction, ReadinessLimits, RehabExercise, Session, SessionType } from './types'
@@ -156,9 +157,14 @@ export function toExercises(list: RehabExercise[]): Exercise[] {
 }
 const keyOf = (e: RehabExercise) => exKey({ name: e.name, code: e.code })
 
-/** Heute noch offene Übungen: am richtigen Wochentag und nicht schon in einer anderen Einheit von heute enthalten. */
+/**
+ * Heute noch offene Übungen: am richtigen Wochentag und nicht schon in einer anderen Einheit von heute enthalten.
+ * Was auf einen anderen Tag verschoben oder heute auf Vorschlag ausgelassen wurde, erscheint nicht nochmals.
+ */
 export function dueExercises(i: Injury, sessions: Session[], day: string): RehabExercise[] {
-  const have = new Set(sessions.filter((s) => s.date === day && s.status !== 'skipped').flatMap((s) => (s.exercises ?? []).filter((e) => s.status !== 'done' || e.done !== false).map(exKey)))
+  const here = (s: Session) =>
+    s.date === day ? s.status !== 'skipped' || (!!s.adjusted && belongsTo(i, s)) : s.status !== 'skipped' && originalDay(s) === day && belongsTo(i, s)
+  const have = new Set(sessions.filter(here).flatMap((s) => (s.exercises ?? []).filter((e) => s.status !== 'done' || e.done !== false).map(exKey)))
   return i.exercises.filter((e) => e.days.includes(weekday(day)) && !have.has(keyOf(e)))
 }
 

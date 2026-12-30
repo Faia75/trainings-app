@@ -3,6 +3,9 @@ import { groupOf } from './categories'
 import { today } from './dates'
 import type { Session } from './types'
 
+/** Tag, an dem eine verschobene Einheit ursprünglich stand. Ältere Einheiten tragen ihn nur in der id (fab-plan-2026-12-30-…). */
+export const originalDay = (s: Pick<Session, 'id' | 'movedFrom'>): string | undefined => s.movedFrom ?? /\d{4}-\d{2}-\d{2}/.exec(s.id)?.[0]
+
 export interface Item {
   s: Session // geplante Einheit, oder ungeplant erledigte
   done?: Session // passende erledigte Einheit

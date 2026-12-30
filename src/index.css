@@ -1362,3 +1362,6 @@ nav button .icon-line { display: block; }
   .hang-run:not(.routine-run) > .timer-ctrl { grid-row: 4; align-self: end; }
 }
 .focus-rest { padding: 8px; } .focus-rest b { font-size: 2rem; } .focus-rest button { padding: 0 9px; } .focus-rest > * { min-width: 0; }
+.conflicts { padding: 8px 14px 0; }
+.conflicts .card { border-color: var(--warn); }
+.conflicts .btn { max-width: 100%; text-align: left; white-space: normal; }
