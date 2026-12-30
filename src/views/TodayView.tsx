@@ -1,10 +1,9 @@
-import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { HabitTicks } from '../components/Habits'
 import { PainScale } from '../components/PainInput'
 import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
-import { sessionColor } from '../lib/categories'
+import { sessionColor, sessionIcon } from '../lib/categories'
 import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
@@ -65,7 +64,7 @@ export function TodayView() {
     <div className="page heute">
       <h2>{dayLabel(t)}</h2>
       {liveEntries().map((e) => (
-        <ResumeCard key={e.key} title={e.title} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
+        <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
       ))}
       {undo && (
         <div className="card undo">
@@ -328,7 +327,7 @@ function PlannedCard({
     <div className="card today-card" style={{ borderLeftColor: sessionColor(s, 'all') }}>
       <button className="today-open" onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
         <b>
-          <TypeIcon type={s.type} /> {s.title}
+          {sessionIcon(s)} {s.title}
         </b>
         <span className="sub clamp3">{[s.time, fmtDuration(s.durationMin), details[0]].filter(Boolean).join(' · ')}</span>
       </button>
@@ -406,7 +405,7 @@ function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }
     return (
       <div key={key} className="card">
         <b>
-          <TypeIcon type={s.type} /> {s.title}
+          {sessionIcon(s)} {s.title}
         </b>
         <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
         {ask.map((k, i) => (

@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
@@ -7,7 +6,7 @@ import {
   FINGER_ZONES, FIXED_DAYS, FRESH, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, setsByRegion, systemValue, tiredState, withFeel,
   type Feel, type Limits, type RegionValues, type Tired,
 } from '../lib/bodyLoad'
-import { CLIMB_TYPES, ENDURANCE_TYPES, GROUPS, groupColor, groupOf, typeInfo } from '../lib/categories'
+import { CLIMB_TYPES, ENDURANCE_TYPES, GROUPS, groupColor, groupOf, sessionIcon, typeInfo } from '../lib/categories'
 import { entriesOf, levelRows } from '../lib/climbStats'
 import { colorInfo, gymOf, gymsOf } from '../lib/climbing'
 import { MONTHS_SHORT, addDays, addMonths, clockOf, dayLabel, fmtDuration, fromISO, monthKey, monthLabel, shortDate, toISO, weekStart } from '../lib/dates'
@@ -466,7 +465,7 @@ function NextDays({ sessions, config, t, plan, withPlan }: P & { plan: Session[]
                   return (
                     <button key={s.id} onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
                       <span>
-                        <TypeIcon type={s.type} /> {s.title}
+                        {sessionIcon(s)} {s.title}
                       </span>
                       <small>
                         {fmtDuration(s.durationMin)}

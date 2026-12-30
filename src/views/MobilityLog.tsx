@@ -113,7 +113,7 @@ export function MobilityLog() {
     const prev = lastItems(sessions)
     return (
       <div className="page tracker">
-        <h2>Freies Mobility-Training</h2>
+        <h2>🧘 Freies Mobility-Training</h2>
         <p className="muted">
           Ohne feste Routine: Übungen wählen, Haltezeit pro Durchgang eintragen und abhaken. Mit ▶ läuft ein Countdown, bei Übungen je Seite erst
           rechts, dann links.
@@ -148,7 +148,7 @@ export function MobilityLog() {
         <button className="trk-back" onClick={() => go('heute')} aria-label="Zurück, Training läuft weiter">
           ‹
         </button>
-        <b>Mobility frei</b>
+        <b>🧘 Mobility frei</b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
       </div>
       {live.items.length > 0 && (

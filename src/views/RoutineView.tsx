@@ -133,7 +133,7 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
   if (kind === 'core')
     return (
       <div className="page tracker">
-        <h2>Rumpf</h2>
+        <h2>💪 Rumpf</h2>
         <p className="muted">Zehn Übungen nacheinander mit Timer. Der Timer zeigt jede Übung als Skizze und die Pause bis zur nächsten.</p>
         {CORE_ROUTINES.map((r) => (
           <RoutineCard key={r.id} r={r} />
@@ -142,7 +142,7 @@ export function RoutineView({ kind, edit }: { kind: 'mobility' | 'core'; edit?: 
     )
   return (
     <div className="page tracker">
-      <h2>Mobilität & Dehnen</h2>
+      <h2>🧘 Mobilität & Dehnen</h2>
       <button className="card free-card" onClick={() => go('mobil')}>
         <span className="free-icon">✍️</span>
         <span>

@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { normHold } from '../lib/exerciseLog'
 import { allDevices, holdOf } from '../lib/devices'
 import { useState } from 'react'
@@ -115,7 +114,7 @@ export function SessionEditor({ id, date, type, plan }: { id?: string; date?: st
             style={{ '--c': typeInfo(x).color } as React.CSSProperties}
             onClick={() => setType(x)}
           >
-            <TypeIcon type={x} /> {typeInfo(x).label}
+            {typeInfo(x).icon} {typeInfo(x).label}
           </button>
         ))}
       </div>

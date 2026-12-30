@@ -1,9 +1,8 @@
-import { TypeIcon } from '../components/Icon'
 import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { SessionCard } from '../components/SessionCard'
 import { Bolt } from '../components/Bolt'
-import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, typeInfo, typesOf } from '../lib/categories'
+import { GROUPS, groupColor, groupLabel, groupOf, isInterval, sessionColor, sessionIcon, typeInfo, typesOf } from '../lib/categories'
 import { addDays, dayLabel, fmtDuration, fromISO, MONTHS_SHORT, monthKey, monthLabel, today, weekStart, WEEKDAYS } from '../lib/dates'
 import { CategoryToggles, useHidden } from '../lib/hidden'
 import { periodEnd, periodShift, periodStart, usePeriod, type Period } from '../lib/period'
@@ -174,7 +173,7 @@ export function CalendarView() {
                     detail ? (
                       <span key={s.id} className={`dchip ${s.status}`} style={{ '--c': sessionColor(s, filter) } as React.CSSProperties} title={s.title}>
                         <b>
-                          <span className="dchip-icon"><TypeIcon type={s.type} size={13} /> </span>
+                          <span className="dchip-icon">{sessionIcon(s)} </span>
                           {s.title}
                         </b>
                         <small>

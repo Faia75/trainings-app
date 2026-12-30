@@ -1,5 +1,4 @@
 import { beep, say, setSound, soundSettings, type SoundMode } from '../lib/sound'
-import { TypeIcon } from '../components/Icon'
 import { activeInjuries } from '../lib/injuries'
 import { InjuryList } from './InjuryView'
 import { useEffect, useRef, useState } from 'react'
@@ -528,7 +527,7 @@ function StravaSettings() {
     <label key={t} className="check strava-row">
       <input type="checkbox" checked={stravaTypeOn(t, config)} disabled={!!busy} onChange={(e) => toggle(t, e.target.checked)} />
       <span>
-        <TypeIcon type={t} /> {typeInfo(t).label}
+        {typeInfo(t).icon} {typeInfo(t).label}
       </span>
       {busy === t && <span className="spinner" />}
     </label>
@@ -612,7 +611,7 @@ function ColorSettings() {
           <input type="color" value={preview[t] ?? typeInfo(t).color} onChange={(e) => pick(t, e.target.value)} aria-label={`Farbe ${typeInfo(t).label}`} />
         </label>
         <span>
-          <TypeIcon type={t} /> {typeInfo(t).label}
+          {typeInfo(t).icon} {typeInfo(t).label}
         </span>
         {busy === t ? <span className="spinner" /> : custom && (
           <button className="btn small" onClick={() => set(t, undefined)}>

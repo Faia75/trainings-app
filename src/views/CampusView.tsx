@@ -80,7 +80,7 @@ function Setup({ onStart }: { onStart: (r?: CampusRoutine) => void }) {
   const list = config.campusRoutines ?? []
   return (
     <div className="page tracker">
-      <h2>Campusboard</h2>
+      <h2>🪜 Campusboard</h2>
       <button className="trk-save" onClick={() => onStart()}>
         ▶ Freie Session
       </button>
@@ -184,7 +184,7 @@ function Logger({ live, setLive, onEnd }: { live: Live; setLive: (l: Live) => vo
         <button className="trk-back" onClick={() => go('tracker')} aria-label="Zurück">
           ‹
         </button>
-        <b>{r ? r.name : 'Campusboard'}</b>
+        <b>🪜 {r ? r.name : 'Campusboard'}</b>
         <span className="muted">Gesamt {clock}</span>
       </div>
       {!live.restUntil && (

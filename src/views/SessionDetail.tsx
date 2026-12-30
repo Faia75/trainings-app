@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { normHold, setText } from '../lib/exerciseLog'
 import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
@@ -22,7 +21,7 @@ import { useEffect, useState } from 'react'
 import { PAIN_LABEL, PainInput, loadsKnee, painAreas, type PainKey } from '../components/PainInput'
 import { curveKey } from '../lib/outbox'
 import { CfChart, ForceCurve } from '../components/Charts'
-import { INTENSITY_LABEL, STATUS_LABEL, isInterval, typeInfo } from '../lib/categories'
+import { INTENSITY_LABEL, STATUS_LABEL, isInterval, sessionIcon, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
@@ -73,7 +72,7 @@ export function SessionDetail({ id }: { id: string }) {
     <div className="page detail">
       <div className="detail-head" style={{ borderColor: t.color }}>
         <span className="type" style={{ color: t.color }}>
-          <TypeIcon type={s.type} /> {t.label}
+          {sessionIcon(s)} {t.label}
           {isInterval(s) && (
             <span className="power">
               <Bolt /> Intervall
