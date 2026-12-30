@@ -43,7 +43,16 @@ const emptyCrimp = (): FingerBlock => ({
 })
 const perHand = (b: FingerBlock) => b.mode === 'lift' || (b.mode === 'pull' && b.hand !== 'both')
 
-export function SessionEditor({ id, date, type, plan }: { id?: string; date?: string; type?: SessionType; plan?: string }) {
+type EditorProps = { id?: string; date?: string; type?: SessionType; plan?: string }
+
+/** Beim Neuladen ist die Einheit noch nicht da: Das Formular erst öffnen, wenn sie geladen ist, sonst wäre es leer. */
+export function SessionEditor(p: EditorProps) {
+  const { get } = useStore()
+  if (p.id && !get(p.id)) return <div className="page"><p className="muted">Einheit nicht gefunden (evtl. noch am Laden).</p></div>
+  return <Editor {...p} />
+}
+
+function Editor({ id, date, type, plan }: EditorProps) {
   const { get, save, config } = useStore()
   const existing = id ? get(id) : undefined
   const initType: SessionType = existing?.type ?? type ?? 'boulder'

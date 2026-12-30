@@ -18,7 +18,7 @@ Ohne Zugangsdaten arbeitet die App nur mit dem Speicher im Gerät. Für den Trai
 
 Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ein Push auf `main` veröffentlicht die App. Weil ein Service Worker sie zwischenspeichert, erscheint ein Update erst nach einem Neustart der App.
 
-**Dieses Repo ist öffentlich.** Keine echten Trainingsdaten, Tokens oder Gesundheitsangaben einchecken, auch nicht in Tests. Die Tests arbeiten mit erfundenen Daten.
+**Dieses Repo ist öffentlich.** Keine echten Trainingsdaten, Tokens oder Gesundheitsangaben einchecken, auch nicht in Tests. Die Tests arbeiten mit erfundenen Daten. Das gilt auch für Texte und Bilder in Pull Requests.
 
 ## Aufbau
 
@@ -29,13 +29,14 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 | `src/components/` | Diagramme, Eingaben, Übungsskizzen |
 | `src/lib/store.tsx` | Laden, Speichern, Abgleich |
 | `src/lib/` | Rechenregeln ohne Oberfläche, getestet in `tests/` |
+| `abgleich/` | Skripte für Strava, Google-Kalender und Garmin. Der Workflow im Daten-Repo lädt sie in einer festen Version. Nach einer Änderung hier dort `ref` anpassen |
 
 ## Daten
 
 | Datei im Daten-Repo | Inhalt |
 | --- | --- |
 | `sessions/YYYY-MM.json` | Geplante und erledigte Einheiten |
-| `strava/YYYY-MM.json` | Importierte Aktivitäten, mit Kennzahlen aus den Sekundenwerten (`scripts/activity-stats.mjs` im Daten-Repo) |
+| `strava/YYYY-MM.json` | Importierte Aktivitäten, mit Kennzahlen aus den Sekundenwerten (`abgleich/activity-stats.mjs`) |
 | `curves/<id>.json` | Kraftkurven einer Einheit, erst beim Öffnen geladen |
 | `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
 | `config.json` | Einstellungen, FTP mit Verlauf, Routinen, Blöcke, Ziele, Projekte |
@@ -47,14 +48,27 @@ Die Typen stehen in `src/lib/types.ts`.
 
 1. Jede Änderung kommt zuerst in eine Warteschlange auf dem Gerät (IndexedDB) und gilt dort sofort als gespeichert.
 2. Danach lädt die App sie im Hintergrund hoch. Ohne Netz oder mit abgelaufenem Token bleibt sie in der Warteschlange.
-3. Hat ein anderes Gerät die Datei inzwischen geändert, wird sie neu gelesen und die eigene Änderung darauf angewendet. Einstellungen werden Feld für Feld zusammengeführt (`merge.ts`).
+3. Hat ein anderes Gerät die Datei inzwischen geändert, wird sie neu gelesen und die eigene Änderung darauf angewendet. Einheiten, Tages-Check und Einstellungen werden Feld für Feld zusammengeführt (`merge.ts`). Haben beide Geräte dasselbe Feld geändert, fragt die App.
 4. Kommt die App nach mehr als fünf Minuten in den Vordergrund, holt sie neue Daten, ausser ein Training läuft.
+5. Weitere Änderungen sammelt die App 30 Sekunden lang. Beim Verlassen der App gehen sie sofort hoch.
+
+### Sicherheit
+
+- Das GitHub-Token liegt nur auf dem Gerät. Es braucht „Contents: Read and write“ für das Daten-Repo und sonst nichts, vor allem nicht „Workflows“.
+- Der Build setzt eine Inhaltsrichtlinie (CSP, `vite.config.ts`): Die App verbindet sich nur mit `api.github.com`. Braucht sie eine weitere Adresse, dort ergänzen.
+- Vollsicherung und Zurückspielen: `fullBackup.ts`. Gerät leeren: `wipeDevice` in `idb.ts`.
 
 ## Trainingsregeln
 
 | Regel | Ort |
 | --- | --- |
 | Vorschläge auf „Heute“ aus Schmerz, Schlaf und Müdigkeit | `readiness.ts` |
+| Tagesurteil (normal, locker, Pause) und Ampel je Sportart | `verdict.ts` |
+| Schmerzort, Hinweis nach über einer Woche | `pain.ts` |
+| Schmerz und Meter bergab | `descent.ts` |
+| Steigerung und Reserve bei Kraftübungen | `exerciseLog.ts` |
+| Aufwärmsätze | `workout.ts` |
+| Wochenrückblick | `weekReview.ts` |
 | Warnungen bei zu wenig Pause zwischen harten Einheiten | `recovery.ts` |
 | Kraft: Reihenfolge im Wechsel, Pausen, letztes Mal, Schmerz je Übung | `sets.ts` |
 | Hinweise, Takt, Last und Kurzfassung aus dem Plan lesen | `planText.ts` |

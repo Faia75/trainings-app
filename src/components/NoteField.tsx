@@ -1,4 +1,4 @@
-/** Notiz am Ende eines Trainings. Sie bleibt in der App, ausser Fabian schickt sie ausdrücklich zu Strava mit. */
+/** Notiz am Ende eines Trainings. Sie bleibt in der App, ausser man schickt sie ausdrücklich zu Strava mit. */
 export function NoteField({ value, onChange, placeholder, share, onShare }: { value: string; onChange: (v: string) => void; placeholder?: string; share: boolean; onShare: (v: boolean) => void }) {
   return (
     <>

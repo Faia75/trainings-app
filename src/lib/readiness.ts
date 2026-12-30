@@ -5,6 +5,8 @@ import { blocksMin, isWarmup } from './fingerSteps'
 import { limitFor, loadHint, trackedParts } from './injuries'
 import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
 import { isBlackrollOnly } from './strava'
+import type { FingerSpot, KneeSpot } from './pain'
+import type { WeekReview } from './weekReview'
 import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from './types'
 
 export interface DayCheck {
@@ -23,6 +25,9 @@ export interface DayCheck {
   hip?: number
   ankle?: number
   other?: number
+  fingerSpot?: FingerSpot // wo am Finger
+  kneeSpot?: KneeSpot // welches Knie und wo
+  week?: WeekReview // Wochenrückblick, steht beim Sonntag
   answers?: Record<string, number | string> // Antworten auf eigene Fragen, Schlüssel = id der Frage
   // Von Hand eingetragen, falls die Uhr nichts liefert
   sleepMin?: number

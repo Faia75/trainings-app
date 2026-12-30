@@ -72,7 +72,7 @@ export const GROUPS: { key: Group; label: string; icon: string }[] = [
   { key: 'health', label: 'Mobilität & Physio', icon: '🧘' },
   { key: 'strength', label: 'Kraft', icon: '🏋️' },
 ]
-export const DEFAULT_GROUP_COLORS: Record<Group, string> = { climbing: '#22c55e', endurance: '#06b6d4', health: '#ec4899', strength: '#94a3b8' }
+export const DEFAULT_GROUP_COLORS: Record<Group, string> = { climbing: '#22c55e', endurance: '#06b6d4', health: '#facc15', strength: '#94a3b8' }
 const groupColors: Record<Group, string> = { ...DEFAULT_GROUP_COLORS }
 const GROUP_KEY = 'ta-group-colors'
 export function applyGroupColors(c: Partial<Record<Group, string>> = {}) {

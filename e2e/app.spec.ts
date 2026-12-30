@@ -269,8 +269,10 @@ test('Werte der Uhr: Schlaf wird vorgeschlagen, hoher Ruhepuls fällt auf', asyn
   await page.goto('/#/heute')
   await expect(page.locator('.watch-sleep')).toContainText('schlecht')
   await expect(page.getByText('Ruhepuls 52 (dein Schnitt 45)')).toBeVisible()
-  await expect(page.getByText('weicht deutlich ab')).toBeVisible()
-  await page.getByRole('button', { name: /Verlauf von Schlaf/ }).click()
+  // Ein einzelner Tag mit hohem Puls zählt nicht, der kurze Schlaf schon
+  await expect(page.locator('.verdict')).toContainText('Heute locker')
+  await expect(page.locator('.verdict')).toContainText('Schlecht geschlafen')
+  await page.getByRole('button', { name: /Ruhepuls 52/}).click()
   await expect(page.getByRole('heading', { name: 'Ruhepuls Ø 46 bpm' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Schlaf Ø 7 h 18' })).toBeVisible()
 })

@@ -12,6 +12,7 @@ export async function fakeGithub(page: Page, initial: Files) {
     trees: 0,
     dispatched: [] as string[],
     get: <T = unknown>(path: string) => files.get(path)?.data as T,
+    clear: () => files.clear(),
     set: (path: string, data: unknown) => files.set(path, { sha: `s${++n}`, data }),
   }
   await page.route('https://api.github.com/**', async (route) => {
@@ -22,6 +23,7 @@ export async function fakeGithub(page: Page, initial: Files) {
       gh.trees++
       return route.fulfill({ json: { truncated: false, tree: [...files].map(([p, f]) => ({ path: p, type: 'blob', sha: f.sha })) } })
     }
+    if (/repos\/[^/]+\/[^/]+$/.test(req.url())) return route.fulfill({ json: { permissions: { push: true } } })
     if (req.url().endsWith('/dispatches')) {
       gh.dispatched.push((req.postDataJSON() as { event_type: string }).event_type)
       return route.fulfill({ status: 204 })
@@ -39,7 +41,8 @@ export async function fakeGithub(page: Page, initial: Files) {
     return route.fulfill({ json: { sha: cur.sha, content: Buffer.from(JSON.stringify(cur.data)).toString('base64') } })
   })
   await page.addInitScript(() => {
-    if (!localStorage.getItem('ta-github')) localStorage.setItem('ta-github', JSON.stringify({ owner: 'test', repo: 'test', token: 'test' }))
+    if (!localStorage.getItem('ta-github') && !sessionStorage.getItem('abgemeldet')) localStorage.setItem('ta-github', JSON.stringify({ owner: 'test', repo: 'test', token: 'test' }))
+    if (!localStorage.getItem('ta-gather-ms')) localStorage.setItem('ta-gather-ms', '0') // Änderungen sofort hochladen
     localStorage.setItem('ta-demo-force', '1') // Demo-Tindeq ohne Bluetooth
   })
   return gh

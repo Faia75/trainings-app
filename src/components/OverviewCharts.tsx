@@ -1,4 +1,5 @@
 // Diagramme der Übersicht am Laptop: füllen die Breite ihrer Karte, Werte erscheinen beim Darüberfahren.
+import { ink } from '../lib/theme'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
@@ -49,7 +50,7 @@ function Tip({ x, w, title, rows }: { x: number; w: number; title: string; rows:
       <b>{title}</b>
       {rows.map((r) => (
         <span key={r.label}>
-          {r.color && <i style={{ background: r.color }} />}
+          {r.color && <i style={{ background: ink(r.color) }} />}
           <strong>{r.value}</strong> {r.label}
         </span>
       ))}
@@ -67,7 +68,7 @@ export function Key({ parts, children }: { parts: Part[]; children?: ReactNode }
     <div className="legend">
       {parts.map((s) => (
         <span key={s.key}>
-          <i style={{ background: s.color }} />
+          <i style={{ background: ink(s.color) }} />
           {s.label}
         </span>
       ))}
@@ -116,7 +117,7 @@ export function Stacks({ rows, parts, unit, height = 190, fmt = (v) => `${num(v)
                   const y0 = y(acc)
                   acc += v
                   const h = Math.max(1, y0 - y(acc) - (acc < sums[i] - 1e-9 ? 2 : 0))
-                  return <rect key={k} x={cx - bar / 2} width={bar} y={y0 - h} height={h} rx={Math.min(2, h / 2)} fill={parts[k].color} />
+                  return <rect key={k} x={cx - bar / 2} width={bar} y={y0 - h} height={h} rx={Math.min(2, h / 2)} fill={ink(parts[k].color)} />
                 })}
                 {(rows.length - 1 - i) % every === 0 && (
                   <text x={Math.min(cx, W - 16)} y={height - 5} textAnchor="middle">
@@ -207,11 +208,11 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
           </text>
           {now !== undefined && now < n - 1 && <rect x={x(now)} y={pad.t} width={W - pad.r - x(now)} height={height - pad.t - pad.b} className="ov-future" />}
           {lines.map((l) => (
-            <g key={l.key} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round">
-              {l.area && <path d={`${path(l.values, 0, n - 1)}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}z`} fill={l.color} opacity={0.14} stroke="none" />}
+            <g key={l.key} fill="none" stroke={ink(l.color)} strokeWidth={2} strokeLinejoin="round">
+              {l.area && <path d={`${path(l.values, 0, n - 1)}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}z`} fill={ink(l.color)} opacity={0.14} stroke="none" />}
               {l.dots !== true && <path d={path(l.values, 0, cut)} />}
               {!l.dots && cut < n - 1 && <path d={path(l.values, cut, n - 1)} strokeDasharray="5 4" />}
-              {l.dots && l.values.map((v, i) => v !== null && <circle key={i} cx={x(i)} cy={y(v)} r={l.dots === true ? 4 : 3} fill={l.color} stroke="var(--card)" strokeWidth={1.5} />)}
+              {l.dots && l.values.map((v, i) => v !== null && <circle key={i} cx={x(i)} cy={y(v)} r={l.dots === true ? 4 : 3} fill={ink(l.color)} stroke="var(--card)" strokeWidth={1.5} />)}
             </g>
           ))}
           {limit && (
@@ -238,7 +239,7 @@ export function Lines({ lines, labels, title, fmt, height = 190, now, limit, max
           {sel !== null && (
             <g>
               <line x1={x(sel)} x2={x(sel)} y1={pad.t} y2={height - pad.b} className="ov-cross" />
-              {lines.map((l) => l.values[sel] !== null && <circle key={l.key} cx={x(sel)} cy={y(l.values[sel]!)} r={4.5} fill={l.color} stroke="var(--card)" strokeWidth={2} />)}
+              {lines.map((l) => l.values[sel] !== null && <circle key={l.key} cx={x(sel)} cy={y(l.values[sel]!)} r={4.5} fill={ink(l.color)} stroke="var(--card)" strokeWidth={2} />)}
             </g>
           )}
         </svg>
@@ -257,7 +258,7 @@ export function Spark({ values, color }: { values: number[]; color: string }) {
   return (
     <span className="ov-spark" aria-hidden="true">
       {values.map((v, i) => (
-        <i key={i} style={{ height: `${Math.max(4, (v / max) * 100)}%`, background: color, opacity: i === values.length - 1 ? 1 : 0.4 }} />
+        <i key={i} style={{ height: `${Math.max(4, (v / max) * 100)}%`, background: ink(color), opacity: i === values.length - 1 ? 1 : 0.4 }} />
       ))}
     </span>
   )

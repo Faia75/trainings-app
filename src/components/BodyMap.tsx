@@ -113,7 +113,7 @@ function Figure({ map, rest, gaps, uid, targets, fill, sel, onPick }: BodyMapPro
 }
 
 const GRADIENTS: [string, string, string][] = [
-  ['base', '#4b5468', '#363d4d'],
+  ['base', 'var(--rim)', 'var(--muscle)'],
   ['stretch', '#fde047', '#eab308'],
   ['strength', '#fb7185', '#dc2626'],
   ['mobile', '#7dd3fc', '#0284c7'],

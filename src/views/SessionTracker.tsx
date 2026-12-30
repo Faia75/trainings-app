@@ -1,3 +1,4 @@
+import { ink } from '../lib/theme'
 import { NoteField } from '../components/NoteField'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
@@ -585,7 +586,7 @@ export function ProblemRow({ p, onTap, onAgain, active }: { p: Problem; onTap?: 
           {[p.projectId && '🎯 Projekt', p.highpoint, steepLabel(p.steepness), p.rope === 'toprope' ? 'Toprope' : p.rope === 'lead' ? 'Vorstieg' : '', p.tags?.join(', '), p.style].filter(Boolean).join(' · ')}
         </span>
       </span>
-      <span className="trk-res" style={{ color: r.color === '#475569' ? 'var(--muted)' : r.color }}>
+      <span className="trk-res" style={{ color: r.color === '#475569' ? 'var(--muted)' : ink(r.color) }}>
         {r.icon} {resultLabel(p)}
         <span className="sub">{p.attempts ?? 1} V.</span>
       </span>

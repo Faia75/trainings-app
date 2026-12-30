@@ -96,7 +96,7 @@ function StartSheet({
   return (
     <Sheet title={`${typeInfo(ask.s.type).label} starten`} onClose={onClose}>
       {ask.parts.map((p) => (
-        <QuickPain key={p} label={`${painLabel(p)} heute`} hint={p === 'knee' ? KNEE_HINT : undefined} value={check[p]} yesterday={yesterday?.[p]} onChange={(v) => setCheck({ ...check, [p]: v })} />
+        <QuickPain key={p} part={p} label={`${painLabel(p)} heute`} hint={p === 'knee' ? KNEE_HINT : undefined} value={check[p]} yesterday={yesterday?.[p]} onChange={(v) => setCheck({ ...check, [p]: v })} />
       ))}
       {ask.painful.map((p) => (
         <div key={p.index} className="quick-pain">

@@ -227,15 +227,21 @@ const EVERY_DAYS = { day: 1, week: 7, twoweeks: 14 } as const
 export const EVERY_LABEL: Record<InjuryQuestion['every'], string> = { day: 'täglich', week: 'jede Woche', twoweeks: 'alle 2 Wochen' }
 export const KIND_LABEL: Record<InjuryQuestion['kind'], string> = { better: 'schlechter / gleich / besser', scale: 'Schmerz 0 bis 10', yesno: 'Ja / Nein', number: 'Zahl', text: 'Text' }
 
-export const answersOf = (q: InjuryQuestion, checks: Checks): { date: string; value: number | string }[] =>
+/** Fragt dasselbe wie der Tages-Check («Knie bei Belastung», also Treppe): Dann zählt dessen Wert, und die Frage entfällt. */
+export const inDailyCheck = (q: InjuryQuestion, part: BodyPart) => part === 'knee' && q.kind === 'scale' && /treppe/i.test(q.text)
+
+export const answersOf = (q: InjuryQuestion, checks: Checks, part?: BodyPart): { date: string; value: number | string }[] =>
   Object.entries(checks)
-    .flatMap(([date, c]) => (c.answers?.[q.id] !== undefined ? [{ date, value: c.answers[q.id] }] : []))
+    .flatMap(([date, c]) => {
+      const value = c.answers?.[q.id] ?? (part && inDailyCheck(q, part) ? c.knee : undefined)
+      return value === undefined ? [] : [{ date, value }]
+    })
     .sort((a, b) => a.date.localeCompare(b.date))
 
 /** Fällig, wenn im Zeitraum davor keine Antwort steht. Heute Beantwortetes bleibt sichtbar, damit es sich ändern lässt. */
 export const dueQuestions = (i: Injury, checks: Checks, day: string): InjuryQuestion[] => {
   const from = (q: InjuryQuestion) => addDays(day, 1 - EVERY_DAYS[q.every])
-  return i.questions.filter((q) => q.text.trim() && !answersOf(q, checks).some((a) => a.date >= from(q) && a.date < day))
+  return i.questions.filter((q) => q.text.trim() && !inDailyCheck(q, i.part) && !answersOf(q, checks).some((a) => a.date >= from(q) && a.date < day))
 }
 
 export function answerText(q: InjuryQuestion, v: number | string): string {

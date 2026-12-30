@@ -1,7 +1,7 @@
 import { conflictLabel, conflictValue } from '../lib/conflicts'
 import { useStore } from '../lib/store'
 
-/** Dieselbe Angabe wurde auf zwei Geräten verschieden geändert: hier entscheidet Fabian. */
+/** Dieselbe Angabe wurde auf zwei Geräten verschieden geändert: hier wird entschieden, was gilt. */
 export function Conflicts() {
   const { conflicts, resolveConflict } = useStore()
   if (!conflicts.length) return null

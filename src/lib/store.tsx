@@ -1,6 +1,7 @@
 import { setCustomDevices } from './devices'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AuthError, ConflictError, createBackend, type Backend } from './backend'
+import { notePending } from './device'
 import { kvDel, kvGet, kvSet } from './idb'
 import { same, merge3, mergeEdit, setAt } from './merge'
 import { originalDay } from './plan'
@@ -112,6 +113,9 @@ export async function loadBoot(): Promise<Boot> {
 
 const checkTitle = (day: string) => `Tages-Check ${shortDate(day)}`
 const REFRESH_MS = 5 * 60_000
+/** So lange sammelt die App nach einem Hochladen weitere Änderungen: Jedes Hochladen startet einen Abgleich bei GitHub. */
+const GATHER_MS = 30_000
+const gatherMs = () => Number(localStorage.getItem('ta-gather-ms') ?? GATHER_MS) // im Klicktest kürzer
 const NETWORK_CODES = /failed to fetch|load failed|networkerror/i
 
 /** Ergänzung zu einer Strava-Aktivität: nur speichern, was von Strava abweicht (Schmerz, RPE, Notiz …). */
@@ -166,6 +170,8 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   const [health, setHealth] = useState(boot.health)
   const healthRef = useRef(health)
   const [watch, setWatch] = useState<WatchStatus | null>(null)
+  /** Letztes erfolgreiches Hochladen (ms). */
+  const flushedAt = useRef(0)
   const [online, setOnline] = useState(() => navigator.onLine)
 
   // Zwischenspeicher gebündelt schreiben; ist kein Platz da, läuft die App ohne ihn weiter
@@ -187,7 +193,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     setConflictsState(l)
     void kvSet(CONFLICTS_KEY, l).catch(() => {})
   }
-  /** Merkt sich Widersprüche zwischen zwei Geräten. Die eigene Angabe gilt, bis Fabian antwortet. */
+  /** Merkt sich Widersprüche zwischen zwei Geräten. Die eigene Angabe gilt, bis die Frage beantwortet ist. */
   const clashIn = (kind: Conflict['kind'], title: (id: string) => string): Clash => (id, path, mine, other) => {
     const key = conflictKey(kind, id, path)
     const old = conflictsRef.current.find((c) => c.key === key)
@@ -298,7 +304,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     }
   }, [backend, versions, report])
 
-  /** Schlaf und Ruhepuls der letzten Wochen (eine kleine Datei pro Tag, geschrieben von scripts/intervals-sync.mjs im Daten-Repo). */
+  /** Schlaf und Ruhepuls der letzten Wochen (eine kleine Datei pro Tag, geschrieben von abgleich/intervals-sync.mjs). */
   const loadHealth = useCallback(async () => {
     try {
       const v = await versions()
@@ -421,6 +427,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       if (configPend.current === p) {
         configPend.current = null
         await kvDel(CONFIG_PENDING_KEY)
+        flushedAt.current = Date.now()
         setConfigPending(false)
       } else {
         // Während des Hochladens weiter geändert: der Rest baut auf dem neuen Stand auf
@@ -433,6 +440,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   }, [backend, showConfig])
 
   const flushing = useRef(false)
+  const waiting = useRef(0)
   /** Lädt alle ausstehenden Änderungen hoch, ein Commit pro Datei. Bricht ohne Netz einfach ab. */
   const sync = useCallback(async () => {
     if (flushing.current || backend.kind !== 'github') return
@@ -449,6 +457,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
         if (isFileOp(first)) await mutateFile(first.file, ops as FileOp[], message)
         else await mutate(first.month, (l) => applyOps(l, ops as MonthOp[], sessionClash(ops as MonthOp[])), message)
         await setOutbox((o) => o.filter((x) => !ops.includes(x)))
+        flushedAt.current = Date.now()
       }
       setError(null)
       setAuthFailed(false)
@@ -458,6 +467,17 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       flushing.current = false
     }
   }, [backend, mutate, mutateFile, flushConfig, report])
+
+  /** Gleich hochladen, oder kurz sammeln, wenn eben erst etwas hochging. */
+  const syncSoon = useCallback(() => {
+    if (!navigator.onLine || waiting.current) return
+    const wait = flushedAt.current + gatherMs() - Date.now()
+    if (wait <= 0) return void sync()
+    waiting.current = window.setTimeout(() => {
+      waiting.current = 0
+      void sync()
+    }, wait)
+  }, [sync])
 
   /** Speichert zuerst in die Warteschlange auf dem Gerät und lädt dann hoch. */
   const commit = useCallback(
@@ -471,9 +491,9 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       }
       await setOutbox((o) => [...o, ...ops])
       for (const op of ops) if (!isFileOp(op)) applyLocal(op)
-      if (navigator.onLine) void sync()
+      syncSoon()
     },
-    [backend, mutate, mutateFile, sync],
+    [backend, mutate, mutateFile, syncSoon],
   )
 
   /** Kraftkurven in eine eigene Datei auslagern (auch auf dem Gerät, damit sie offline sichtbar bleiben). */
@@ -604,9 +624,9 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
       configPend.current = { base: configPend.current ? configPend.current.base : configBase.current, mine: c }
       setConfigPending(true)
       await kvSet(CONFIG_PENDING_KEY, configPend.current)
-      if (navigator.onLine) void sync()
+      syncSoon()
     },
-    [backend, sync],
+    [backend, syncSoon],
   )
 
   const loadedAtRef = useRef(loadedAt)
@@ -622,8 +642,9 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     }
     const down = () => setOnline(false)
     const vis = () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine) return
-      void sync()
+      if (!navigator.onLine) return
+      void sync() // beim Weglegen sofort, nicht erst nach dem Sammeln
+      if (document.visibilityState !== 'visible') return
       // Zurück aus dem Hintergrund: neue Pläne und Strava-Aktivitäten holen, aber nicht mitten im Training
       if (Date.now() - (loadedAtRef.current ?? 0) > REFRESH_MS && !anyLive()) void reload()
     }
@@ -646,6 +667,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
   // iOS meldet "online" nicht immer zuverlässig: solange etwas aussteht, jede Minute nochmal versuchen
   const pending = outbox.length + (configPending ? 1 : 0)
   useEffect(() => {
+    notePending(pending > 0)
     if (!pending) return
     const t = setInterval(() => void sync(), 60_000)
     return () => clearInterval(t)

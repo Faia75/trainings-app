@@ -54,6 +54,7 @@ export interface ExDay {
   sets: SetEntry[] // schwächere Seite, wenn links und rechts getrennt erfasst sind
   kg: number
   reps: number // bei Halteübungen Sekunden
+  rir?: number // Reserve nach dem letzten Satz
 }
 export interface ExHistory {
   key: string
@@ -75,7 +76,7 @@ export function exerciseHistory(sessions: Session[]): ExHistory[] {
       const key = exKey(e)
       const h = out.get(key) ?? { key, name: defOf(key)?.name ?? key, days: [], weighted: false, hold: isHold(e) }
       const sets = setsOf(e)
-      const day: ExDay = { date: s.date, session: s, sets, kg: topKg(sets), reps: reps(sets) }
+      const day: ExDay = { date: s.date, session: s, sets, kg: topKg(sets), reps: reps(sets), ...(e.rir !== undefined ? { rir: e.rir } : {}) }
       const last = h.days[h.days.length - 1]
       if (last?.session.id !== s.id) h.days.push(day)
       else if (day.kg < last.kg || (day.kg === last.kg && day.reps < last.reps)) h.days[h.days.length - 1] = day
@@ -161,6 +162,11 @@ export function exerciseSteps(planned: Session[], all: Session[], checks: Checks
       const src = top && top.v > own ? (top.after ? ` nach ${typeInfo(top.after.type).label} am ${shortDate(top.date)}` : ` am ${shortDate(top.date)}`) : ' zuletzt'
       return step('same', `${part} ${worst}/10${src}`)
     }
+    const latest = last.at(-1)
+    const full = latest && latest.reps >= reps(cur) && latest.kg >= kg
+    if (full && latest.rir === 0) return step('same', `am ${shortDate(latest.date)} ging keine Wiederholung mehr, also erst so festigen`)
+    // Viel Reserve: gleich mehr Gewicht. Bei Beinen und Verletzungen gilt weiter der vorsichtige Weg über zwei Einheiten.
+    if (full && !leg && kg && (latest.rir ?? 0) >= 3 && pains.at(-1) !== undefined) return step('up', `am ${shortDate(latest.date)} wären noch drei oder mehr gegangen`, { kg: kg + 2.5, reps: r })
     if (last.length < 2) return step('same', 'noch keine zwei erfassten Einheiten')
     const missed = last.find((d) => d.reps < reps(cur) || d.kg < kg)
     if (missed) return step('same', `am ${shortDate(missed.date)} nicht alles geschafft`)

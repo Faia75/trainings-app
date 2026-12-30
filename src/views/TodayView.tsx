@@ -5,10 +5,12 @@ import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
 import { sessionColor, sessionIcon } from '../lib/categories'
 import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
+import { backupSnoozed, snoozeBackup } from '../lib/device'
+import { backupDue } from '../lib/fullBackup'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
 import { healthNotes, mergeHealth, sleepGrade, type HealthDay } from '../lib/health'
-import { KNEE_HINT, KNEE_HINT_DURING, loadsPart, painLabel, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
+import { activeInjuries, KNEE_HINT, KNEE_HINT_DURING, loadsPart, painLabel, partLabel, PARTS, reactionOf, REACTION_LABEL, trackedParts, withReaction } from '../lib/injuries'
 import { liveEntries, onLiveChange } from '../lib/live'
 import { matchItems } from '../lib/plan'
 import { advise, applyAdvice, nextFreeDay, type Advice, type DayCheck } from '../lib/readiness'
@@ -16,10 +18,16 @@ import { planWarnings } from '../lib/recovery'
 import { go } from '../lib/router'
 import { useStore } from '../lib/store'
 import { useStarter } from '../components/Start'
+import { SportLights, VerdictCard } from '../components/Verdict'
 import { QuickPain } from '../components/QuickPain'
 import { shortLine, shortOf } from '../lib/planText'
 import { workoutKind } from '../lib/workout'
-import type { BodyPart, Reaction, Session } from '../lib/types'
+import { asksStart, metresText } from '../lib/descent'
+import { StartOfPain } from '../components/StartOfPain'
+import type { BodyPart, Pain, Reaction, Session } from '../lib/types'
+import { FingerWhere, KneeWhere } from '../components/PainSpot'
+import { WeekCard } from '../components/WeekCard'
+import { fingerText, kneeText, lastingPain, lastSpot } from '../lib/pain'
 import { ResumeCard } from './SessionTracker'
 
 /** Startseite: kurzer Check, was heute ansteht (mit Vorschlag), was gemacht ist und was morgen kommt. */
@@ -27,7 +35,7 @@ export function TodayView() {
   const { sessions, ensureRange, config, checks, saveCheck, save, health } = useStore()
   const t = today()
   useEffect(() => {
-    ensureRange(addDays(t, -7), addDays(t, 14))
+    ensureRange(addDays(t, -60), addDays(t, 14)) // acht Wochen zurück für Urteil und Ampel
   }, [t, ensureRange])
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
@@ -63,6 +71,8 @@ export function TodayView() {
   return (
     <div className="page heute">
       <h2>{dayLabel(t)}</h2>
+      <BackupReminder />
+      <WeekCard />
       {liveEntries().map((e) => (
         <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
       ))}
@@ -86,12 +96,14 @@ export function TodayView() {
       )}
       <div className="cols">
         <section>
+          <VerdictCard check={check} />
           <h3>Heute geplant</h3>
           {open.length ? (
-            open.map((s) => (
+            open.map((s, i) => (
               <PlannedCard
                 key={s.id}
                 s={s}
+                first={i === 0}
                 advice={check.keep?.includes(s.id) ? null : advise(s, check, sessions, config, checks)}
                 warnings={warnings.get(s.id) ?? []}
                 moveTo={nextFreeDay(s, sessions, config)}
@@ -103,13 +115,17 @@ export function TodayView() {
               />
             ))
           ) : (
-            <p className="muted">{done.length ? 'Alles erledigt.' : 'Nichts geplant.'}</p>
+            <>
+              <p className="muted">{done.length ? 'Alles erledigt.' : 'Nichts geplant.'}</p>
+              {!done.length && <SportLights check={check} />}
+            </>
           )}
           <button className="btn small" onClick={() => go(`neu?date=${t}`)}>
             + Einheit
           </button>
         </section>
         <CheckCard check={check} onChange={setCheck} vitals={vitals} day={t} fromWatch={stored.sleep === undefined && !!slept} yesterday={checks[addDays(t, -1)]} />
+        <LastingPain check={check} />
         <FollowUps sessions={sessions} check={check} />
         <RehabToday check={check} onCheck={setCheck} />
         <HabitTicks sessions={sessions} />
@@ -135,6 +151,46 @@ export function TodayView() {
         </section>
       </div>
       {sheet}
+    </div>
+  )
+}
+
+/** Schmerzt dieselbe Stelle länger als eine Woche: vorschlagen, sie als Verletzung zu verfolgen. */
+function LastingPain({ check }: { check: DayCheck }) {
+  const { checks, config } = useStore()
+  const tracked = activeInjuries(config).map((i) => i.part)
+  const list = lastingPain({ ...checks, [today()]: check }, today()).filter((x) => !tracked.includes(x.part))
+  return (
+    <>
+      {list.map((x) => (
+        <div key={x.part} className="card">
+          <b>{x.name} schmerzt seit dem {shortDate(x.since)}</b>
+          <span className="sub">Verfolge die Stelle als Verletzung: mit Übungen, eigenen Fragen und Verlauf. Zeig sie der Physio, wenn es nicht besser wird.</span>
+          <button className="btn small" onClick={() => go(`reha/neu?part=${x.part}&name=${encodeURIComponent(x.name)}&seit=${x.since}`)}>
+            Verletzung anlegen
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** Einmal im Monat an die Vollsicherung erinnern. */
+function BackupReminder() {
+  const { backend, config, loadedAt } = useStore()
+  const [later, setLater] = useState(backupSnoozed)
+  if (later || !loadedAt || backend.kind !== 'github' || !backupDue(config.backupAt, today())) return null
+  return (
+    <div className="card backup-due">
+      <span>{config.backupAt ? `Letzte Sicherung am ${dayLabel(config.backupAt)}. Zeit für eine neue.` : 'Du hast noch keine Sicherung deiner Daten.'}</span>
+      <div className="actions">
+        <button className="btn small" onClick={() => go('einstellungen/sicherung')}>
+          Jetzt sichern
+        </button>
+        <button className="btn small" onClick={() => (snoozeBackup(), setLater(true))}>
+          In einer Woche
+        </button>
+      </div>
     </div>
   )
 }
@@ -195,7 +251,7 @@ function Choice<T extends number>({ label, value, options, onChange }: { label: 
 const EXTRA = PARTS.filter((p) => p.key !== 'finger' && p.key !== 'knee')
 
 function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yesterday?: DayCheck; check: DayCheck; onChange: (c: DayCheck) => void; vitals: Record<string, HealthDay>; day: string; fromWatch: boolean }) {
-  const { config } = useStore()
+  const { config, checks } = useStore()
   const tracked = trackedParts(config)
   const watched = EXTRA.filter((x) => tracked.includes(x.key))
   const optional = EXTRA.filter((x) => !tracked.includes(x.key))
@@ -207,12 +263,11 @@ function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yes
   const [parts, setParts] = useState<string[]>(() => extras.map((x) => x.key))
   const set = (p: Partial<DayCheck>) => onChange({ ...check, ...p })
   const slept = vitals[day].sleepMin
-  const notes = healthNotes(day, vitals)
+  const notes = healthNotes(day, vitals) // nur zur Ansicht: Ein einzelner Tag sagt wenig, die Einordnung macht das Tagesurteil
   const body = notes.length > 0 && (
-    <span className={`sub ${notes.some((n) => n.warn) ? 'warn' : ''}`}>
-      {notes.map((n) => n.text).join(' · ')}
-      {notes.some((n) => n.warn) && '. Das weicht deutlich ab: Fühlst du dich auch müde, mach heute weniger.'}
-    </span>
+    <button className="link-more vitals" onClick={() => go('gesundheit/schlaf')}>
+      {notes.map((n) => n.text).join(' · ')} ›
+    </button>
   )
   if (complete && !edit)
     return (
@@ -220,10 +275,12 @@ function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yes
         <b>Check</b>
         <span>
           Schlaf {['', 'gut', 'mittel', 'schlecht'][check.sleep!]} · {['', 'frisch', 'etwas müde', 'sehr müde'][check.tired!]} · Finger {check.finger}
+          {check.fingerSpot ? ` (${fingerText(check.fingerSpot)})` : ''}
           {check.sharp ? ' (stechend)' : ''} · Knie {check.knee}
+          {check.kneeSpot ? ` (${kneeText(check.kneeSpot)})` : ''}
           {check.swollen ? ' (geschwollen)' : ''}
           {[...watched, ...extras].map((x) => ` · ${x.label} ${check[x.key]}`)}
-          {body}
+          {notes.length > 0 && <small>{notes.map((n) => n.text).join(' · ')}</small>}
         </span>
         <span className="muted">ändern</span>
       </button>
@@ -239,24 +296,23 @@ function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yes
         <Choice label={slept ? `Schlaf (${fmtDuration(slept)})` : 'Schlaf'} value={check.sleep} options={[[1, 'gut'], [2, 'mittel'], [3, 'schlecht']]} onChange={(sleep) => set({ sleep })} />
       )}
       {body}
-      <button className="link-more" onClick={() => go('gesundheit/schlaf')}>
-        Verlauf von Schlaf, Ruhepuls und HRV ›
-      </button>
       <Choice label="Müdigkeit" value={check.tired} options={[[1, 'frisch'], [2, 'etwas müde'], [3, 'sehr müde']]} onChange={(tired) => set({ tired, tiredAt: day === today() ? clockOf(Date.now()) : undefined })} />
-      <QuickPain label="Finger" yesterday={yesterday?.finger} value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined }) })} />
+      <QuickPain label="Finger" yesterday={yesterday?.finger} value={check.finger} onChange={(finger) => set({ finger, ...(finger ? {} : { sharp: undefined, fingerSpot: undefined }) })} />
+      {!!check.finger && <FingerWhere value={check.fingerSpot} suggested={lastSpot(checks, day, 'fingerSpot')} onChange={(fingerSpot) => set({ fingerSpot })} />}
       {!!check.finger && (
         <label className="check">
           <input type="checkbox" checked={!!check.sharp} onChange={(e) => set({ sharp: e.target.checked || undefined })} /> stechender Schmerz
         </label>
       )}
-      <QuickPain label={painLabel('knee')} hint={KNEE_HINT} yesterday={yesterday?.knee} value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined }) })} />
+      <QuickPain part="knee" label={painLabel('knee')} hint={KNEE_HINT} yesterday={yesterday?.knee} value={check.knee} onChange={(knee) => set({ knee, ...(knee ? {} : { swollen: undefined, kneeSpot: undefined }) })} />
+      {!!check.knee && <KneeWhere value={check.kneeSpot} suggested={lastSpot(checks, day, 'kneeSpot')} onChange={(kneeSpot) => set({ kneeSpot })} />}
       {!!check.knee && (
         <label className="check">
           <input type="checkbox" checked={!!check.swollen} onChange={(e) => set({ swollen: e.target.checked || undefined })} /> geschwollen
         </label>
       )}
       {watched.map((x) => (
-        <QuickPain key={x.key} label={x.label} yesterday={yesterday?.[x.key]} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+        <QuickPain key={x.key} part={x.key} label={x.label} yesterday={yesterday?.[x.key]} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
       ))}
       <button className="goal-toggle" aria-expanded={more || extras.length > 0} onClick={() => setMore(!more)}>
         {more || extras.length ? '▾' : '▸'} Sonst etwas?
@@ -274,7 +330,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yes
             })}
           </div>
           {optional.filter((x) => parts.includes(x.key)).map((x) => (
-            <PainScale key={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
+            <PainScale key={x.key} part={x.key} label={x.label} value={check[x.key]} onChange={(v) => set({ [x.key]: v })} />
           ))}
           <div className="grid3">
             <label>
@@ -303,6 +359,7 @@ function CheckCard({ check, onChange, vitals, day, fromWatch, yesterday }: { yes
 
 function PlannedCard({
   s,
+  first,
   advice,
   warnings,
   moveTo,
@@ -313,6 +370,7 @@ function PlannedCard({
   onKeep,
 }: {
   s: Session
+  first: boolean // Orange gehört nur dem nächsten Schritt: erst der Vorschlag, dann «Starten» der ersten Einheit
   advice: Advice | null
   warnings: string[]
   moveTo?: string
@@ -347,7 +405,7 @@ function PlannedCard({
           <span>{advice.why}</span>
           {advice.action && (
             <div className="actions">
-              <button className="btn small primary" disabled={busy} onClick={() => onAccept(advice)}>
+              <button className={`btn small ${first ? 'primary' : ''}`} disabled={busy} onClick={() => onAccept(advice)}>
                 {advice.action !== 'postpone' ? 'Übernehmen' : moveTo ? `Auf ${shortDate(moveTo)} verschieben` : 'Heute auslassen'}
               </button>
               {advice.action !== 'postpone' && moveTo && (
@@ -363,7 +421,7 @@ function PlannedCard({
         </div>
       )}
       {kind && (
-        <button className="btn primary today-start" onClick={() => onStart()}>
+        <button className={`btn today-start ${first && !advice?.action ? 'primary' : ''}`} onClick={() => onStart()}>
           Starten
         </button>
       )}
@@ -381,6 +439,7 @@ function PlannedCard({
 function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }) {
   const { save, config } = useStore()
   const t = today()
+  const [starts, setStarts] = useState<Record<string, Pain['start']>>({})
   const [drafts, setDrafts] = useState<Record<string, Reaction>>({})
   const now = Date.now()
   const recent = sessions.filter((s) => s.status === 'done' && s.section !== 'health' && (s.date === t || s.date === addDays(t, -1)))
@@ -411,11 +470,12 @@ function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }
         <b>
           {sessionIcon(s)} {s.title}
         </b>
-        <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
+        <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin), metresText(s)].filter(Boolean).join(' · ')}</span>
         {ask.map((k, i) => (
-          <PainScale key={k} label={`${painLabel(part)}, ${REACTION_LABEL[k]}`} hint={part === 'knee' && i === 0 ? (k === 'during' ? KNEE_HINT_DURING : KNEE_HINT) : undefined} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
+          <PainScale key={k} part={part} label={`${painLabel(part)}, ${REACTION_LABEL[k]}`} hint={part === 'knee' && i === 0 ? (k === 'during' ? KNEE_HINT_DURING : KNEE_HINT) : undefined} value={d[k]} onChange={(v) => setDrafts({ ...drafts, [key]: { ...d, [k]: v } })} />
         ))}
-        <button className="btn small primary" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: withReaction(s.pain, part, d) }, s)}>
+        {asksStart(s, part, d) && <StartOfPain type={s.type} value={starts[key] ?? s.pain?.start} onChange={(v) => setStarts({ ...starts, [key]: v })} />}
+        <button className="btn small" disabled={!ask.some((k) => d[k] !== undefined)} onClick={() => save({ ...s, pain: { ...withReaction(s.pain, part, d), ...(starts[key] ? { start: starts[key] } : {}) } }, s)}>
           Speichern
         </button>
       </div>

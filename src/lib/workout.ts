@@ -1,7 +1,7 @@
 // Geplante Einheit direkt in der passenden Aufzeichnungs-Ansicht starten (Campus, Hangboard, Timer, Kraft-Log).
 import { safeSet } from './idb'
 import { exDef, matchExercise } from './exercises'
-import { isHold, normHold } from './exerciseLog'
+import { isHold, isLeg, normHold } from './exerciseLog'
 import { loadRange, rhythmOf, shortOf, splitNotes } from './planText'
 import { go } from './router'
 import { lastTime, type LastTime } from './sets'
@@ -66,6 +66,7 @@ export interface LiveSet {
   reps?: number
   sec?: number // Halteübung: Sekunden statt Wiederholungen
   done: boolean
+  warm?: boolean // Aufwärmsatz: zählt nicht zum Training
 }
 export interface LiveItem {
   ex: string // Bibliotheks-id oder freier Name
@@ -78,6 +79,8 @@ export interface LiveItem {
   last?: LastTime
   pain?: number
   skipped?: boolean
+  noWarm?: boolean // Aufwärmsätze abgelehnt
+  rir?: number // Reserve nach dem letzten Satz
   sets: LiveSet[]
 }
 
@@ -88,6 +91,35 @@ export function startKg(load: string | undefined, last: LastTime | undefined, k:
   const prev = last && last.sets.length ? (last.sets[k] ?? last.sets[last.sets.length - 1]).kg : undefined
   if (!r) return prev
   return prev === undefined ? r.lo : Math.min(r.hi, Math.max(r.lo, prev))
+}
+
+/** Gewicht im Namen, z.B. «Medizinballstoss 2 kg». */
+const KG_IN_NAME = /\s*[,(]?\s*(\d+(?:[.,]\d+)?)\s*kg\)?/i
+export const kgFromName = (name: string): number | undefined => {
+  const m = KG_IN_NAME.exec(name)
+  return m ? Number(m[1].replace(',', '.')) : undefined
+}
+/** Kurzer Name für die grosse Anzeige: Das Gewicht steht dort schon im Zahlenfeld. */
+export const shortName = (name: string) => name.replace(KG_IN_NAME, '').trim() || name
+
+/** Ab diesem Gewicht lohnen sich Aufwärmsätze. */
+const WARM_FROM = 30
+const WARM = [[0.4, 8], [0.6, 5], [0.8, 3]] as const
+/** Aufwärmsätze zu einem Arbeitsgewicht: 40, 60 und 80 %, auf 2,5 kg gerundet. Unter 50 kg genügen zwei. */
+export function warmupSets(kg: number | undefined): LiveSet[] {
+  if (!kg || kg < WARM_FROM) return []
+  return (kg < 50 ? [WARM[0], WARM[2]] : WARM).map(([p, reps]) => ({ kg: Math.round((kg * p) / 2.5) * 2.5, reps, done: false, warm: true }))
+}
+/**
+ * Aufwärmsätze gehören zur ersten schweren Übung für Oberkörper und Beine, danach ist der Körper bereit.
+ * Nicht bei Halteübungen, im Wechsel oder wenn schon ein Satz erledigt ist.
+ */
+export function suggestWarmup(items: LiveItem[], i: number): LiveSet[] {
+  const heavy = (x: LiveItem) => !x.timed && !x.skipped && (x.sets.find((s) => !s.warm)?.kg ?? 0) >= WARM_FROM
+  const it = items[i]
+  if (!it || !heavy(it) || it.noWarm || it.group || it.sets.some((s) => s.warm || s.done)) return []
+  if (items.slice(0, i).some((x) => heavy(x) && isLeg(x.ex) === isLeg(it.ex))) return []
+  return warmupSets(it.sets[0].kg)
 }
 
 /** Übungen einer Einheit fürs Kraft-Log. */
@@ -101,7 +133,7 @@ export function liveItems(s: Session, sessions: Session[]): LiveItem[] {
     const rhythm = e.rhythm ?? rhythmOf(note)
     const sets = e.setsDetail?.length
       ? e.setsDetail.map((x) => ({ ...x, done: false }))
-      : Array.from({ length: Math.max(1, e.sets ?? 1) }, (_, k) => ({ ...(timed ? { sec: e.durationSec } : { reps: e.reps }), kg: startKg(e.load, last, k), done: false }))
+      : Array.from({ length: Math.max(1, e.sets ?? 1) }, (_, k) => ({ ...(timed ? { sec: e.durationSec } : { reps: e.reps }), kg: startKg(e.load, last, k) ?? kgFromName(e.name), done: false }))
     return {
       ex: d?.id ?? e.name,
       name: e.name,

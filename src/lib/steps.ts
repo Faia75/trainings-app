@@ -1,5 +1,5 @@
 // Geplanter Ablauf einer Ausdauereinheit: Text für die Anzeige und geschätzte Dauer.
-// Die Umrechnung in das Format der Uhr macht scripts/intervals-workout.mjs im Daten-Repo.
+// Die Umrechnung in das Format der Uhr macht abgleich/intervals-workout.mjs.
 import { pair, sessionFtp } from './power'
 import type { AppConfig, Session, WorkoutStep } from './types'
 

@@ -3,6 +3,7 @@ import { FormSection, WeekLoadSection } from '../components/FormCharts'
 import { StackedBars } from '../components/Charts'
 import { LoadCard } from '../components/LoadCard'
 import { SectionNav } from '../components/SectionNav'
+import { VerdictCard } from '../components/Verdict'
 import { GROUPS, groupColor, groupLabel, groupOf } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today } from '../lib/dates'
 import { PeriodSwitch, historyStart, perLabel, periodMinutes, recentLabel, recentRange, usePeriod } from '../lib/period'
@@ -40,6 +41,7 @@ export function StatsView() {
   return (
     <div className="page">
       <SectionNav section="all" tab="" />
+      <VerdictCard />
       <PeriodSwitch value={period} onChange={setPeriod} />
       <div className="cols">
         <section>

@@ -1,11 +1,12 @@
+import { ink } from '../lib/theme'
 import { useMemo, useState } from 'react'
 import { addDays, dayLabel, shortDate, today } from '../lib/dates'
 import { forecastDays, formCurve, formLabel, weekLoads, type FormLabel } from '../lib/form'
 import type { AppConfig, Session } from '../lib/types'
 
-const FIT = '#60a5fa'
-const FAT = '#f472b6'
-const BAR = '#38bdf8'
+const FIT = ink('#60a5fa')
+const FAT = ink('#f472b6')
+const BAR = ink('#38bdf8')
 const STATE: Record<FormLabel, { label: string; text: string }> = {
   fresh: { label: 'Frisch', text: 'Gut für einen Test, ein Projekt oder einen grossen Tag.' },
   even: { label: 'Ausgeglichen', text: 'Du hältst dein Niveau.' },
@@ -163,7 +164,7 @@ export function WeekLoadSection({ sessions, config, back = 8, ahead = 2, free = 
             return (
               <g key={w.week} className="bar-hit" opacity={i === i0 ? 1 : 0.6} onClick={() => setSel(i)}>
                 <rect x={x} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
-                {w.usual > 0 && <rect x={x + 1} width={bw - 2} y={y(w.usual * 1.2)} height={y(w.usual * 0.8) - y(w.usual * 1.2)} fill="#94a3b8" opacity={0.25} />}
+                {w.usual > 0 && <rect x={x + 1} width={bw - 2} y={y(w.usual * 1.2)} height={y(w.usual * 0.8) - y(w.usual * 1.2)} fill="var(--muted)" opacity={0.25} />}
                 {h1 > 0 && <rect x={x + bw * 0.2} width={bw * 0.6} y={base - h1} height={h1} rx={2} fill={BAR} />}
                 {h2 > 0 && <rect x={x + bw * 0.2} width={bw * 0.6} y={base - h1 - h2 - (h1 > 0 ? 2 : 0)} height={h2} rx={2} fill="url(#plan-hatch)" />}
                 {(i % 2 === back % 2 || i === i0) && (

@@ -1,4 +1,5 @@
 import { typeInfo } from '../lib/categories'
+import { downPattern, metres, MIN_TOURS } from '../lib/descent'
 import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
 import { isLegPart, limitFor, loadRows, painLabel, REACTION_LABEL, reactionOf } from '../lib/injuries'
 import { limitsOf } from '../lib/readiness'
@@ -73,8 +74,52 @@ export function PartCharts({ part, days = 84 }: { part: BodyPart; days?: number 
           Letztes halbes Jahr. Reaktion = ab {limit}/10 während der Einheit, danach oder am nächsten Morgen. Der Tages-Check vom Folgetag zählt mit. Ab etwa fünf Einheiten pro Sport siehst du ein Muster.
         </p>
       </section>
+      {isLegPart(part) && <Descents part={part} limit={limit} />}
       {isLegPart(part) && <RunWeeks />}
     </>
+  )
+}
+
+const START = { up: 'im Aufstieg', down: 'bergab', after: 'erst danach' }
+/** Meter bergab neben dem Schmerz, und ab fünf Touren das Muster dazu. */
+function Descents({ part, limit }: { part: BodyPart; limit: number }) {
+  const { sessions, checks } = useStore()
+  const p = downPattern(sessions, checks, part, limit, addDays(today(), -182))
+  if (!p.n) return null
+  const known = (Object.keys(START) as (keyof typeof START)[]).filter((k) => p.starts[k]).map((k) => `${p.starts[k]}× ${START[k]}`)
+  return (
+    <section>
+      <h3>Bergab und Schmerz</h3>
+      <p>
+        {p.n < MIN_TOURS
+          ? `Erst ${p.n} von ${MIN_TOURS} Touren mit Höhenmetern und Schmerzangabe. Danach siehst du hier, ab wie vielen Metern bergab die Stelle reagiert.`
+          : p.react === undefined
+            ? `Bisher keine Reaktion, auch nicht bei ${metres(p.calm!)} bergab.`
+            : `Reaktion bisher ab ${metres(p.react)} bergab${p.calm !== undefined ? `, ruhig bis ${metres(p.calm)}` : ''}.`}
+        {p.n >= MIN_TOURS && p.calm !== undefined && p.react !== undefined && p.calm > p.react && ' Beides überschneidet sich: Die Meter allein erklären es nicht.'}
+        {known.length > 0 && ` Beginn: ${known.join(', ')}.`}
+      </p>
+      <table className="results levels">
+        <thead>
+          <tr>
+            <th>Tour</th>
+            <th>Bergab</th>
+            <th>Schmerz</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.rows.slice(0, 8).map((r) => (
+            <tr key={r.s.id}>
+              <td>
+                {typeInfo(r.s.type).icon} {shortDate(r.s.date)}
+              </td>
+              <td>{metres(r.down)}</td>
+              <td>{r.pain}/10</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   )
 }
 
