@@ -869,3 +869,16 @@ test('Kalender: Balken passt auf dem iPhone in die Breite, auch mit langem Monat
   await page.getByLabel('Zeitraum').selectOption('month')
   expect((await page.locator('.cal-head').boundingBox())!.height).toBeLessThan(50) // eine Zeile
 })
+
+test('Neue Version: Hinweis bei offener Seite, beim ersten Besuch nicht', async ({ page }) => {
+  await fakeGithub(page, {})
+  const change = () => page.evaluate(() => void navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  const hint = page.getByRole('button', { name: /neue Version der App/ })
+  await page.goto('/#/heute')
+  await expect(page.locator('nav')).toBeVisible()
+  await change() // erste Übernahme
+  await expect(hint).toBeHidden()
+  await change()
+  await hint.click()
+  await expect(hint).toBeHidden()
+})

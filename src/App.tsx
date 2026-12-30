@@ -2,6 +2,7 @@ import { Icon, type IconName } from './components/Icon'
 import { useEffect, useReducer, useRef } from 'react'
 import { Conflicts } from './components/Conflicts'
 import { pendingLate, tokenDaysLeft } from './lib/device'
+import { useNewVersion } from './lib/update'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
@@ -51,6 +52,7 @@ export default function App() {
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
   const tokenDays = tokenDaysLeft()
+  const newVersion = useNewVersion()
 
   const { tab, start } = useOverview()
   const nav = tab ? [OVERVIEW, ...NAV] : NAV
@@ -166,6 +168,11 @@ export default function App() {
           {page !== 'einstellungen' && <button className="icon" onClick={() => go('einstellungen')} aria-label="Einstellungen">⚙</button>}
         </span>
       </header>
+      {newVersion && (
+        <button className="notice banner" onClick={() => location.reload()}>
+          Eine neue Version der App ist da. <b>Jetzt neu laden ›</b>
+        </button>
+      )}
       {authFailed && (
         <button className="error banner" onClick={() => go('einstellungen/speicher')}>
           Dein GitHub-Token ist abgelaufen oder ungültig. Änderungen bleiben auf diesem Gerät gespeichert, bis du ein neues einträgst. <b>Token erneuern ›</b>
