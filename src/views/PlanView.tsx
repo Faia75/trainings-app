@@ -11,7 +11,7 @@ import { isHabit } from '../lib/habits'
 import { HabitWeek } from '../components/Habits'
 import { YearPlan } from '../components/YearPlan'
 import { WeekLoadSection } from '../components/FormCharts'
-import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, typeInfo } from '../lib/categories'
+import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, sessionIcon, typeInfo } from '../lib/categories'
 import { acwr } from '../lib/stats'
 import { matchItems, type Item } from '../lib/plan'
 import { sessionDetails } from '../lib/details'
@@ -393,7 +393,7 @@ export function PlanView({ edit }: { edit?: string }) {
                     <button className="plan-s-main" onClick={() => go(`s/${encodeURIComponent((it.done ?? s).id)}`)}>
                       <span className="plan-s-t">
                         <b>
-                          {typeInfo(s.type).icon} {s.title}
+                          {sessionIcon(s)} {s.title}
                         </b>
                         <span className={`plan-st ${it.state}`}>{{ done: '✓', planned: '', missed: '✗', extra: 'ungeplant ✓' }[it.state]}</span>
                       </span>

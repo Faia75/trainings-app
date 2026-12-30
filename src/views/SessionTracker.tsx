@@ -7,7 +7,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { StravaChoice } from '../components/StravaChoice'
 import { liveChanged, liveEntries, onLiveChange } from '../lib/live'
 import { SteepSketch } from '../components/Steepness'
-import { typeInfo } from '../lib/categories'
+import { sessionIcon, typeInfo } from '../lib/categories'
 import {
   GRADES,
   colorRank,
@@ -810,7 +810,7 @@ function PlannedToday() {
       <div className="trk-label">Heute geplant</div>
       {list.map((s) => (
         <button key={s.id} className="card planned-start" style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} onClick={() => start(s)}>
-          <span className="ps-icon">{typeInfo(s.type).icon}</span>
+          <span className="ps-icon">{sessionIcon(s)}</span>
           <span className="ps-body">
             <b>{s.title}</b>
             <span className="muted">

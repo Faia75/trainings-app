@@ -3,7 +3,7 @@ import { HabitTicks } from '../components/Habits'
 import { PainScale } from '../components/PainInput'
 import { RehabToday } from '../components/RehabToday'
 import { SessionCard } from '../components/SessionCard'
-import { sessionColor, typeInfo } from '../lib/categories'
+import { sessionColor, sessionIcon } from '../lib/categories'
 import { addDays, clockOf, dayLabel, fmtDuration, shortDate, today } from '../lib/dates'
 import { sessionDetails } from '../lib/details'
 import { isHabit } from '../lib/habits'
@@ -327,7 +327,7 @@ function PlannedCard({
     <div className="card today-card" style={{ borderLeftColor: sessionColor(s, 'all') }}>
       <button className="today-open" onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
         <b>
-          {typeInfo(s.type).icon} {s.title}
+          {sessionIcon(s)} {s.title}
         </b>
         <span className="sub clamp3">{[s.time, fmtDuration(s.durationMin), details[0]].filter(Boolean).join(' · ')}</span>
       </button>
@@ -405,7 +405,7 @@ function FollowUps({ sessions, check }: { sessions: Session[]; check: DayCheck }
     return (
       <div key={key} className="card">
         <b>
-          {typeInfo(s.type).icon} {s.title}
+          {sessionIcon(s)} {s.title}
         </b>
         <span className="sub">{[dayLabel(s.date), fmtDuration(s.durationMin)].filter(Boolean).join(' · ')}</span>
         {ask.map((k, i) => (

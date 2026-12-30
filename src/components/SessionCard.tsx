@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { STATUS_LABEL, isInterval, sessionColor, typeInfo } from '../lib/categories'
+import { STATUS_LABEL, isInterval, sessionColor, sessionIcon, typeInfo } from '../lib/categories'
 import { dayLabel, fmtDuration } from '../lib/dates'
 import { go } from '../lib/router'
 import { Bolt } from './Bolt'
@@ -41,7 +41,7 @@ export function SessionCard({ s, showDate, mode, details }: { s: Session; showDa
       <span className="bar" style={{ background: sessionColor(s, mode) }} />
       <span className="body">
         <span className="title">
-          {typeInfo(s.type).icon} {s.title}
+          {sessionIcon(s)} {s.title}
           {iv && <Bolt />}
         </span>
         <span className="sub">{sub.join(' · ')}</span>

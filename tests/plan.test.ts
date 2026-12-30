@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { sessionIcon } from '../src/lib/categories'
 import { attemptPace } from '../src/lib/pace'
 import { beatAt, beatShort, loadRange, rhythmOf, shortOf, splitNotes } from '../src/lib/planText'
 import { groupsOf, lastComment, lastTime, nextSet, painfulExercises, restAfter } from '../src/lib/sets'
@@ -67,4 +68,11 @@ test('Tempo beim Klettern braucht drei Einträge mit Uhrzeit', () => {
   const p = (at: string) => ({ grade: '6a', result: 'top', at }) as never
   expect(attemptPace([p('10:00:00'), p('10:05:00')])).toBeUndefined()
   expect(attemptPace([p('10:00:00'), p('10:05:00'), p('10:10:00')])).toEqual({ restMin: 5, perHour: 12 })
+})
+
+test('Symbol: Reha am Bein zeigt ein Bein, an anderen Stellen das Pflaster', () => {
+  expect(sessionIcon({ type: 'rehab' })).toBe('🦵')
+  expect(sessionIcon({ type: 'rehab', part: 'ankle' })).toBe('🦵')
+  expect(sessionIcon({ type: 'rehab', part: 'elbow' })).toBe('🩹')
+  expect(sessionIcon({ type: 'board' })).toBe('🪵')
 })
