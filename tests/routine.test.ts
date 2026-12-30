@@ -9,8 +9,8 @@ const flow = (r: ReturnType<typeof plan>) => routineSteps(r).slice(1).map((s) =>
 
 test('Geplante Sätze laufen alle, mit 30 s dazwischen, und zählen in der Dauer', () => {
   const r = plan([{ name: 'Wandgleiten mit Abheben', code: 'wall-slide', sets: 3, durationSec: 40 }, { name: 'Lat-Dehnung', code: 'chair-lat', sets: 2, durationSec: 60 }])
-  expect(flow(r)).toEqual(['work 40', 'set 30', 'work 40', 'set 30', 'work 40', 'wait 25', 'prep 5', 'work 60', 'set 30', 'work 60'])
-  expect(routineSec(r)).toBe(3 * 40 + 2 * 60 + 3 * 30 + 30)
+  expect(flow(r)).toEqual(['work 40', 'set 30', 'work 40', 'set 30', 'work 40', 'wait 55', 'prep 5', 'work 60', 'set 30', 'work 60'])
+  expect(routineSec(r)).toBe(3 * 40 + 2 * 60 + 3 * 30 + 60) // Übungswechsel zählt 1 min
 })
 
 test('Übung für beide Seiten: geplante Sätze gelten je Seite', () => {
@@ -25,7 +25,7 @@ test('«links» und «rechts» getrennt geplant: nur die genannte Seite, dazwisc
     { name: 'Rotation rechts', code: 'open-book', sets: 2, durationSec: 60 },
     { name: 'Knie zur Wand links', code: 'knee-to-wall', sets: 1, durationSec: 60 },
   ])
-  expect(flow(r)).toEqual(['workL 60', 'set 30', 'workL 60', 'side 10', 'workR 60', 'set 30', 'workR 60', 'wait 25', 'prep 5', 'workL 60'])
+  expect(flow(r)).toEqual(['workL 60', 'set 30', 'workL 60', 'side 10', 'workR 60', 'set 30', 'workR 60', 'wait 55', 'prep 5', 'workL 60'])
   expect(loggedExercise(r.items[0], 0, fullLog(r))).toMatchObject({ sets: 2, done: true })
 })
 

@@ -661,6 +661,8 @@ test('Geplante Mobilität: alle Sätze laufen, übersprungene Zeit wird nicht ge
   await page.goto('/#/routine/plan?plan=mob')
   await expect(page.getByText('3 × 40 s')).toBeVisible()
   await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  // 10 s Vorbereitung, 10 min Übungen, 5 Satzpausen zu 30 s, 2 Seitenwechsel zu 10 s, 3 Übungswechsel zu 1 min
+  await expect(page.locator('.hang-top')).toContainText('noch 16 min')
   const next = page.getByRole('button', { name: 'Überspringen' })
   const side = page.locator('.routine-side')
   const phase = page.locator('.hang-phase')
