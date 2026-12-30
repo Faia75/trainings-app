@@ -39,6 +39,15 @@ function periodTitle(p: Period, start: string) {
     : `${a.getDate()}. ${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()}. ${MONTHS_SHORT[b.getMonth()]} ${b.getFullYear()}`
 }
 
+/** Kurz fürs iPhone, damit der Balken in eine Zeile passt */
+function shortTitle(p: Period, start: string) {
+  const a = fromISO(start)
+  if (p === 'year') return start.slice(0, 4)
+  if (p === 'month') return `${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()}`
+  const b = fromISO(addDays(start, 6))
+  return `${a.getDate()}.${a.getMonth() === b.getMonth() ? '' : `${a.getMonth() + 1}.`}–${b.getDate()}.${b.getMonth() + 1}.`
+}
+
 export function CalendarView() {
   const { sessions, ensureRange, config } = useStore()
   const [period, setPeriod] = usePeriod()
@@ -120,7 +129,10 @@ export function CalendarView() {
         <button className="icon" onClick={() => jump(-1)} aria-label="Zurück">
           ‹
         </button>
-        <h2 onClick={() => setSelected(today())}>{periodTitle(period, start)}</h2>
+        <h2 onClick={() => setSelected(today())}>
+          <span className="cal-long">{periodTitle(period, start)}</span>
+          <span className="cal-short">{shortTitle(period, start)}</span>
+        </h2>
         <button className="icon" onClick={() => jump(1)} aria-label="Weiter">
           ›
         </button>

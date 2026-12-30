@@ -964,7 +964,9 @@ nav button { flex: 1; min-width: 0; font-size: var(--t1); padding: 4px 2px; }
 .stand { font-size: var(--t1); color: var(--muted); white-space: nowrap; }
 header .status { gap: 4px; }
 header .pill { white-space: nowrap; }
-.cal-head { justify-content: flex-start; gap: 2px; }
+.cal-head { justify-content: flex-start; gap: 2px; flex-wrap: wrap; }
+.cal-short { display: none; }
+@media (max-width: 599px) { .cal-long { display: none; } .cal-short { display: inline; } .cal-head .icon { min-width: 36px; } }
 .cal-head h2 { font-size: 1rem; white-space: nowrap; }
 .cal-head .icon { padding: 4px 7px; }
 .cal-tools { margin-left: auto; display: flex; gap: 5px; }
@@ -1493,3 +1495,9 @@ details[open] > summary::before { content: '▾'; }
 .routine-run .wo-next { font-size: 1.15rem; font-weight: 600; opacity: 1; }
 .routine-run .tap-hint { font-size: var(--t1); opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .routine-run .anim-wrap svg { transition: none; } }
+
+/* Kopfzeile: Bei grosser Schrift gibt die Uhrzeit nach, nie die Seitenbreite */
+.status { min-width: 0; }
+.status .stand { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+label, label input { min-width: 0; }
+.trk-types button { min-width: 0; }

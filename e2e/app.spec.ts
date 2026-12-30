@@ -853,3 +853,19 @@ test('Töne: Stimme wählen, bleibt auf dem Gerät gespeichert', async ({ page }
   await page.reload()
   await expect(page.getByRole('button', { name: 'Ton und Stimme' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('Kalender: Balken passt auf dem iPhone in die Breite, auch mit langem Monat und grosser Schrift', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-09-30T08:00:00+02:00') })
+  await fakeGithub(page, {})
+  await page.goto('/#/kalender')
+  for (const font of [15, 17, 19, 23]) {
+    await page.evaluate((f) => (document.documentElement.style.fontSize = `${f}px`), font)
+    for (const period of ['week', 'month', 'year']) {
+      await page.getByLabel('Zeitraum').selectOption(period)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${period} ${font}px`).toBeLessThanOrEqual(0)
+    }
+  }
+  await page.evaluate(() => (document.documentElement.style.fontSize = '17px'))
+  await page.getByLabel('Zeitraum').selectOption('month')
+  expect((await page.locator('.cal-head').boundingBox())!.height).toBeLessThan(50) // eine Zeile
+})
