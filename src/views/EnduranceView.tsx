@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo } from 'react'
 import { BarChart, StackedBars } from '../components/Charts'
 import { BestTable, EfficiencyChart } from '../components/Progress'
@@ -104,7 +103,7 @@ export function EnduranceView({ sport: sportParam }: { sport?: string }) {
                 return (
                   <tr key={t}>
                     <td>
-                      <TypeIcon type={t} /> {typeInfo(t).label}
+                      {typeInfo(t).icon} {typeInfo(t).label}
                     </td>
                     <td>{fmtDuration(p) || '–'}</td>
                     <td>{fmtDuration(d) || '–'}</td>

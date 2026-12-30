@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { safeSet } from '../lib/idb'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, newId } from '../lib/store'
@@ -394,7 +393,7 @@ export function PlanView({ edit }: { edit?: string }) {
                     <button className="plan-s-main" onClick={() => go(`s/${encodeURIComponent((it.done ?? s).id)}`)}>
                       <span className="plan-s-t">
                         <b>
-                          <TypeIcon type={s.type} /> {s.title}
+                          {typeInfo(s.type).icon} {s.title}
                         </b>
                         <span className={`plan-st ${it.state}`}>{{ done: '✓', planned: '', missed: '✗', extra: 'ungeplant ✓' }[it.state]}</span>
                       </span>
@@ -777,7 +776,7 @@ function GoalsCard({ filter }: { filter: Filter }) {
       <div className="goals-head">
         <button className="goals-toggle" onClick={() => (setExpanded(!expanded), expanded && setOpen(false))} aria-expanded={expanded}>
           <span className="goals-caret">{expanded ? '▾' : '▸'}</span>
-          <b>Ziele</b>
+          <b>🎯 Ziele</b>
           <span className="muted small">
             {active.length} aktiv{paused.length ? ` · ${paused.length} pausiert` : ''}{done.length ? ` · ${done.length} erreicht` : ''}
           </span>

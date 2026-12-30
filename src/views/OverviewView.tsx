@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
@@ -466,7 +465,7 @@ function NextDays({ sessions, config, t, plan, withPlan }: P & { plan: Session[]
                   return (
                     <button key={s.id} onClick={() => go(`s/${encodeURIComponent(s.id)}`)}>
                       <span>
-                        <TypeIcon type={s.type} /> {s.title}
+                        {typeInfo(s.type).icon} {s.title}
                       </span>
                       <small>
                         {fmtDuration(s.durationMin)}

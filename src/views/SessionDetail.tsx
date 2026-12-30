@@ -1,4 +1,3 @@
-import { TypeIcon } from '../components/Icon'
 import { normHold, setText } from '../lib/exerciseLog'
 import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
@@ -73,7 +72,7 @@ export function SessionDetail({ id }: { id: string }) {
     <div className="page detail">
       <div className="detail-head" style={{ borderColor: t.color }}>
         <span className="type" style={{ color: t.color }}>
-          <TypeIcon type={s.type} /> {t.label}
+          {typeInfo(s.type).icon} {t.label}
           {isInterval(s) && (
             <span className="power">
               <Bolt /> Intervall

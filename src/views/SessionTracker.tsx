@@ -1,4 +1,3 @@
-import { Icon, TypeIcon } from '../components/Icon'
 import { RpeInput } from '../components/Rating'
 import { PainInput, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain, Project } from '../lib/types'
@@ -155,19 +154,19 @@ function Setup({
       {plan ? <PlanTask plan={plan} open /> : <PlannedToday />}
       {live && (
         <ResumeCard
-          title={`${typeInfo(live.type).label} läuft`}
+          title={`${typeInfo(live.type).icon} ${typeInfo(live.type).label} läuft`}
           sub={`${live.problems.length} erfasst · seit ${Math.round((Date.now() - live.startedAt) / 60000)} min`}
           onResume={onResume}
           onDiscard={onDiscard}
         />
       )}
       {others.map((e) => (
-        <ResumeCard key={e.key} title={e.title} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
+        <ResumeCard key={e.key} title={`${e.icon} ${e.title}`} sub={e.sub} onResume={() => go(e.route)} onDiscard={() => (e.discard(), refresh())} />
       ))}
       <div className="trk-types">
         {(['boulder', 'board', 'rope'] as LiveType[]).map((t) => (
           <button key={t} className={t === type ? 'on' : ''} style={{ '--c': typeInfo(t).color } as React.CSSProperties} onClick={() => setType(t)}>
-            <TypeIcon type={t} size={28} />
+            <span>{typeInfo(t).icon}</span>
             {typeInfo(t).label}
           </button>
         ))}
@@ -228,27 +227,27 @@ function Setup({
       </div>
       <div className="trk-types">
         <button style={{ '--c': typeInfo('campus').color } as React.CSSProperties} onClick={() => go('campus')}>
-          <Icon name="campus" size={28} />
+          <span>🪜</span>
           Campus
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('hangboard')}>
-          <Icon name="hand" size={28} />
+          <span>✋</span>
           Hangboard
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('crimpblock')}>
-          <Icon name="block" size={28} />
+          <span>🧱</span>
           Crimpblock
         </button>
         <button style={{ '--c': typeInfo('finger').color } as React.CSSProperties} onClick={() => go('messen')}>
-          <Icon name="gauge" size={28} />
+          <span>📈</span>
           Kraft messen
         </button>
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('kraft')}>
-          <Icon name="strength" size={28} />
+          <span>🏋️</span>
           Krafttraining
         </button>
         <button style={{ '--c': typeInfo('strength').color } as React.CSSProperties} onClick={() => go('rumpf')}>
-          <Icon name="core" size={28} />
+          <span>💪</span>
           Rumpf
         </button>
       </div>
@@ -257,11 +256,11 @@ function Setup({
       </div>
       <div className="trk-types">
         <button style={{ '--c': typeInfo('mobility').color } as React.CSSProperties} onClick={() => go('mobility')}>
-          <Icon name="mobility" size={28} />
+          <span>🧘</span>
           Mobilität & Dehnen
         </button>
         <button style={{ '--c': typeInfo('stretch').color } as React.CSSProperties} onClick={() => go('uebungen')}>
-          <Icon name="book" size={28} />
+          <span>📖</span>
           Übungen
         </button>
       </div>
@@ -403,9 +402,9 @@ function Logger({ live, setLive, onEnd, onBack }: { live: Live; setLive: (l: Liv
           ‹
         </button>
         <b>
-          {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
+          {info.icon} {live.type === 'board' && live.board ? `${live.board.name}${live.board.angle ? ` ${live.board.angle}°` : ''}` : info.label}
         </b>
-        <span className="trk-clock">{clock}</span>
+        <span className="trk-clock">⏱ {clock}</span>
       </div>
       {plan && <PlanTask plan={plan} />}
       {lastAt && <SinceLast key={lastAt} at={lastAt} rope={live.type === 'rope'} />}
@@ -811,7 +810,7 @@ function PlannedToday() {
       <div className="trk-label">Heute geplant</div>
       {list.map((s) => (
         <button key={s.id} className="card planned-start" style={{ '--c': typeInfo(s.type).color } as React.CSSProperties} onClick={() => start(s)}>
-          <TypeIcon type={s.type} size={26} />
+          <span className="ps-icon">{typeInfo(s.type).icon}</span>
           <span className="ps-body">
             <b>{s.title}</b>
             <span className="muted">

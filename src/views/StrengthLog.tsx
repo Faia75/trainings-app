@@ -145,7 +145,7 @@ export function StrengthLog() {
     const prev = lastItems(sessions)
     return (
       <div className="page tracker">
-        <h2>Krafttraining</h2>
+        <h2>🏋️ Krafttraining</h2>
         <p className="muted">Übungen wählen, pro Satz Gewicht und Wiederholungen (bei Halteübungen Sekunden) eintragen und abhaken. Nach jedem Satz läuft die Pause.</p>
         <button className="trk-save" onClick={() => (setLive({ startedAt: Date.now(), items: [], restSec: 120 }), setPicker(true))}>
           ▶ Neues Training
@@ -286,7 +286,7 @@ export function StrengthLog() {
           ‹
         </button>
         <b>
-          {live.title ?? 'Krafttraining'}
+          {live.planId ? '📋' : '🏋️'} {live.title ?? 'Krafttraining'}
           {live.short && <small> · Kurzfassung</small>}
         </b>
         <span className="trk-clock">{fmtDuration(mins)}</span>
@@ -387,7 +387,7 @@ export function StrengthLog() {
           <div key={`core${i}`} className="card str-item">
             <div className="str-head">
               <span>
-                <b>{r.name}</b>
+                <b>{r.kind === 'core' ? '💪' : '🧘'} {r.name}</b>
                 <span className="sub">
                   {c.done}/{r.items.length} Übungen · {r.items[0].sec}/{r.restSec} s{c.done === r.items.length ? ' · komplett ✓' : ''}
                 </span>

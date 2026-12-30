@@ -1,4 +1,3 @@
-import { TypeIcon } from './Icon'
 import { typeInfo } from '../lib/categories'
 import { addDays, fmtDuration, shortDate, today, weekStart } from '../lib/dates'
 import { isLegPart, limitFor, loadRows, painLabel, REACTION_LABEL, reactionOf } from '../lib/injuries'
@@ -58,7 +57,7 @@ export function PartCharts({ part, days = 84 }: { part: BodyPart; days?: number 
               {rows.map((r) => (
                 <tr key={r.type}>
                   <td>
-                    <TypeIcon type={r.type} /> {typeInfo(r.type).label} <span className="muted">{r.n}×</span>
+                    {typeInfo(r.type).icon} {typeInfo(r.type).label} <span className="muted">{r.n}×</span>
                   </td>
                   <td>{fmtDuration(r.calmMax) || '–'}</td>
                   <td>{fmtDuration(r.reactMin) || '–'}</td>
