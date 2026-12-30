@@ -69,6 +69,8 @@ export interface Exercise {
   code?: string // id aus der Übungsbibliothek (src/lib/exercises.ts), für Skizze
   stravaType?: string // Strava exercise_type für den Upload
   setsDetail?: { kg?: number; reps?: number; sec?: number }[] // einzelne Sätze (Krafttraining), sec bei Halteübungen
+  warmup?: { kg?: number; reps?: number }[] // Aufwärmsätze, zählen weder zum Volumen noch zur Steigerung
+  rir?: number // Reserve nach dem letzten Satz: so viele Wiederholungen wären noch gegangen (0–3, 3 = drei oder mehr)
   group?: string // gleicher Buchstabe = im Wechsel, Pause erst nach der Runde (z.B. "A")
   rhythm?: Beat[] // Takt innerhalb eines Satzes, z.B. drücken 10 s, sinken lassen 20 s, wiederholt bis zum Satzende
   pain?: number // Schmerz bei dieser Übung 0–10
@@ -189,12 +191,14 @@ export interface EnduranceData {
   laps?: Lap[]
   stravaId?: number
   workoutType?: number // Strava workout_type (Lauf 3 / Rad 12 = Workout)
-  // Aus den Sekundenwerten, gerechnet im Daten-Repo (scripts/activity-stats.mjs)
+  // Aus den Sekundenwerten, gerechnet im Daten-Repo (abgleich/activity-stats.mjs)
   hrSec?: string // Sekunden je Pulsschlag-Wert: "92:4,10,0" = 4 s bei 92, 10 s bei 93 …
   hr20?: number // höchster Durchschnittspuls über 20 min
   bestW?: Record<string, number> // Dauer in s -> beste Watt
   bestRun?: Record<string, number> // Strecke in m -> schnellste Sekunden
   bestClimb?: Record<string, number> // Dauer in s -> grösster Höhengewinn in m
+  downM?: number // Abstiegs- bzw. Abfahrtsmeter
+  statsV?: number // Version der Auswertung
   drift?: number // Entkopplung in %, 2. gegen 1. Hälfte
 }
 
@@ -253,6 +257,7 @@ export interface Pain {
   knee?: number
   knee1h?: number
   kneeNext?: number
+  start?: 'up' | 'down' | 'after' // Touren und Läufe: begann im Aufstieg, in der Abfahrt bzw. im Abstieg, oder erst danach
   parts?: Partial<Record<BodyPart, Reaction>> // alle anderen Stellen und bei Finger/Ellbogen die Zeit danach
 }
 export interface Reaction {
@@ -313,6 +318,8 @@ export interface Session {
   planName?: string // Name des Plans, aus dem die Einheit stammt
   planId?: string // id des Trainingsblocks (config.json planBlocks)
   noCalendar?: boolean // nicht in den Google-Kalender synchronisieren
+  movedFrom?: string // ursprünglich geplanter Tag, falls verschoben
+  stravaNote?: boolean // eigene Notiz (comment) zu Strava mitschicken, ohne = nein
   strava?: boolean // zu Strava hochladen: true/false übersteuert die Kategorie-Einstellung, ohne = Standard
   source?: 'app' | 'claude' | 'strava'
   location?: string
@@ -349,7 +356,7 @@ export interface FtpEntry {
 export interface AppConfig {
   hrEasyMax: number // Puls bis zu dem eine Einheit als "locker" zählt (Laufen, Langlauf, Berg)
   hrZones?: HrZones // Grenzen für mittel/hart und eigene Werte fürs Velo; ohne Eintrag geschätzt
-  ftp?: FtpEntry[] // FTP mit Verlauf; scripts/intervals-sync.mjs im Daten-Repo überträgt sie zu intervals.icu
+  ftp?: FtpEntry[] // FTP mit Verlauf; abgleich/intervals-sync.mjs überträgt sie zu intervals.icu
   bodyKg?: number // Körpergewicht, für Fingerkraft in % davon
   readiness?: Partial<ReadinessLimits> // Grenzen der Vorschläge auf der Seite "Heute"
   injuries?: Injury[] // Verletzungen mit Übungen und Fragen
@@ -368,7 +375,8 @@ export interface AppConfig {
   strengthRoutines?: StrengthRoutine[] // gespeicherte Krafttrainings (Übungen mit Sätzen)
   finger?: FingerProfile // Maximalkraft/Critical Force pro Hand (Tindeq)
   devices?: GripDevice[] // eigene Crimpblöcke mit Griffen (zusätzlich zu src/lib/devices.ts)
-  strava?: StravaSettings // Upload zu Strava (liest scripts/strava-push.mjs im Daten-Repo)
+  backupAt?: string // letzte Vollsicherung, YYYY-MM-DD
+  strava?: StravaSettings // Upload zu Strava (liest abgleich/strava-push.mjs)
 }
 
 /** Pulszonen: Z1 bis z1, Z2 bis easy (= locker), Z3 dazwischen, Z4 ab hard (= hart) bis z4, darüber Z5. */

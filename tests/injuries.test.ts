@@ -100,3 +100,13 @@ test('Auswertung: Zuordnung zur Verletzung und vorgesehene Tage im Zeitraum', ()
   const done = rehabSession(i, [i.exercises[0]], '2026-03-02', 'd', 'done')
   expect([7, 30].map((n) => doneDays(i.exercises[0], [done], '2026-03-09', n))).toEqual([0, 1])
 })
+test('verschobene Reha meldet sich am alten Tag nicht nochmals', () => {
+  const i = injury()
+  const own = (o: object) => ({ ...rehabSession(i, [i.exercises[0]], '2026-03-09', 'x', 'planned'), ...o })
+  const due = (s: ReturnType<typeof own>) => dueExercises(i, [s], '2026-03-09').map((e) => e.id)
+  expect(due(own({ date: '2026-03-10', movedFrom: '2026-03-09' }))).toEqual(['b'])
+  expect(due(own({ date: '2026-03-10', id: 'fab-plan-2026-03-09-reha' }))).toEqual(['b'])
+  expect(due(own({ date: '2026-03-10' }))).toEqual(['a', 'b'])
+  // Auf Vorschlag ausgelassen: heute nicht gleich wieder anbieten
+  expect(due(own({ status: 'skipped', adjusted: 'Beine pausieren' }))).toEqual(['b'])
+})

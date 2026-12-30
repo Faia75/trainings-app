@@ -1,3 +1,4 @@
+import { downOf, downWord, metres } from '../lib/descent'
 import { normHold, setText } from '../lib/exerciseLog'
 import { Sketch } from '../components/Sketch'
 import { StravaChoice } from '../components/StravaChoice'
@@ -25,6 +26,7 @@ import { INTENSITY_LABEL, STATUS_LABEL, isInterval, sessionIcon, typeInfo } from
 import { dayLabel, fmtDuration, fmtSec } from '../lib/dates'
 import { back, go } from '../lib/router'
 import { enduranceIntensity } from '../lib/stats'
+import { ink } from '../lib/theme'
 import { withBlocks } from '../lib/climbing'
 import { ProblemRow, SessionSummary } from './SessionTracker'
 import { useStore } from '../lib/store'
@@ -71,7 +73,7 @@ export function SessionDetail({ id }: { id: string }) {
   return (
     <div className="page detail">
       <div className="detail-head" style={{ borderColor: t.color }}>
-        <span className="type" style={{ color: t.color }}>
+        <span className="type" style={{ color: ink(t.color) }}>
           {sessionIcon(s)} {t.label}
           {isInterval(s) && (
             <span className="power">
@@ -98,6 +100,7 @@ export function SessionDetail({ id }: { id: string }) {
         {s.location ? <Stat label="Ort" value={s.location} /> : null}
         {s.board ? <Stat label="Board" value={`${s.board.name}${s.board.angle ? ` ${s.board.angle}°` : ''}`} /> : null}
         {s.endurance?.distanceKm ? <Stat label="Distanz" value={`${s.endurance.distanceKm.toFixed(1)} km`} /> : null}
+        {downOf(s) ? <Stat label={downWord(s.type)} value={metres(downOf(s)!)} /> : null}
         {s.endurance?.elevationM ? <Stat label="Höhenmeter" value={`${Math.round(s.endurance.elevationM)} hm`} /> : null}
         {s.endurance?.movingTimeMin ? <Stat label="Bewegungszeit" value={fmtDuration(s.endurance.movingTimeMin)} /> : null}
         {s.endurance?.avgHr ? <Stat label="Ø Puls" value={`${Math.round(s.endurance.avgHr)}`} /> : null}
@@ -235,7 +238,7 @@ function ExerciseRow({ e: raw, planned, disabled, onToggle }: { e: Exercise; pla
       <strong>{e.name}</strong>
       <span className="sub">
         {e.setsDetail?.length
-          ? e.setsDetail.map(setText).join(' · ')
+          ? e.setsDetail.map(setText).join(' · ') + (e.rir !== undefined ? ` · ${e.rir >= 3 ? '3+' : e.rir} in Reserve` : '') + (e.warmup?.length ? ` · aufgewärmt mit ${e.warmup.map(setText).join(', ')}` : '')
           : [e.sets && (e.sets > 1 || !e.durationSec || (planned && d?.perSide && !sideOf(e.name))) && setsText(e, planned, d ? !!d.perSide : undefined), e.reps && `${e.reps} Wdh.`, e.durationSec && fmtSec(e.durationSec), e.load].filter(Boolean).join(' · ')}
       </span>
       {e.pain !== undefined && <span className={`sub ${e.pain >= 3 ? 'warn' : ''}`}>Schmerz {e.pain}/10</span>}

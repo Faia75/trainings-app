@@ -1,4 +1,4 @@
-// Welche App-Einheiten lädt das Daten-Repo (scripts/strava-push.mjs) zu Strava hoch?
+// Welche App-Einheiten lädt der Abgleich (abgleich/strava-push.mjs) zu Strava hoch?
 // Gleiche Regeln wie im Skript: Kategorie-Schalter in den Einstellungen, pro Einheit übersteuerbar.
 import type { AppConfig, Session, SessionType } from './types'
 

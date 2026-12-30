@@ -3,6 +3,7 @@ import { typeInfo } from './categories'
 import { addDays, fmtDuration, fmtSec, fromISO, shortDate } from './dates'
 import { exKey } from './exerciseLog'
 import { exDef } from './exercises'
+import { originalDay } from './plan'
 import type { DayCheck } from './readiness'
 import { isBlackrollOnly } from './strava'
 import type { AppConfig, BodyPart, Exercise, Injury, InjuryQuestion, Pain, Reaction, ReadinessLimits, RehabExercise, Session, SessionType } from './types'
@@ -156,9 +157,14 @@ export function toExercises(list: RehabExercise[]): Exercise[] {
 }
 const keyOf = (e: RehabExercise) => exKey({ name: e.name, code: e.code })
 
-/** Heute noch offene Übungen: am richtigen Wochentag und nicht schon in einer anderen Einheit von heute enthalten. */
+/**
+ * Heute noch offene Übungen: am richtigen Wochentag und nicht schon in einer anderen Einheit von heute enthalten.
+ * Was auf einen anderen Tag verschoben oder heute auf Vorschlag ausgelassen wurde, erscheint nicht nochmals.
+ */
 export function dueExercises(i: Injury, sessions: Session[], day: string): RehabExercise[] {
-  const have = new Set(sessions.filter((s) => s.date === day && s.status !== 'skipped').flatMap((s) => (s.exercises ?? []).filter((e) => s.status !== 'done' || e.done !== false).map(exKey)))
+  const here = (s: Session) =>
+    s.date === day ? s.status !== 'skipped' || (!!s.adjusted && belongsTo(i, s)) : s.status !== 'skipped' && originalDay(s) === day && belongsTo(i, s)
+  const have = new Set(sessions.filter(here).flatMap((s) => (s.exercises ?? []).filter((e) => s.status !== 'done' || e.done !== false).map(exKey)))
   return i.exercises.filter((e) => e.days.includes(weekday(day)) && !have.has(keyOf(e)))
 }
 
@@ -221,15 +227,21 @@ const EVERY_DAYS = { day: 1, week: 7, twoweeks: 14 } as const
 export const EVERY_LABEL: Record<InjuryQuestion['every'], string> = { day: 'täglich', week: 'jede Woche', twoweeks: 'alle 2 Wochen' }
 export const KIND_LABEL: Record<InjuryQuestion['kind'], string> = { better: 'schlechter / gleich / besser', scale: 'Schmerz 0 bis 10', yesno: 'Ja / Nein', number: 'Zahl', text: 'Text' }
 
-export const answersOf = (q: InjuryQuestion, checks: Checks): { date: string; value: number | string }[] =>
+/** Fragt dasselbe wie der Tages-Check («Knie bei Belastung», also Treppe): Dann zählt dessen Wert, und die Frage entfällt. */
+export const inDailyCheck = (q: InjuryQuestion, part: BodyPart) => part === 'knee' && q.kind === 'scale' && /treppe/i.test(q.text)
+
+export const answersOf = (q: InjuryQuestion, checks: Checks, part?: BodyPart): { date: string; value: number | string }[] =>
   Object.entries(checks)
-    .flatMap(([date, c]) => (c.answers?.[q.id] !== undefined ? [{ date, value: c.answers[q.id] }] : []))
+    .flatMap(([date, c]) => {
+      const value = c.answers?.[q.id] ?? (part && inDailyCheck(q, part) ? c.knee : undefined)
+      return value === undefined ? [] : [{ date, value }]
+    })
     .sort((a, b) => a.date.localeCompare(b.date))
 
 /** Fällig, wenn im Zeitraum davor keine Antwort steht. Heute Beantwortetes bleibt sichtbar, damit es sich ändern lässt. */
 export const dueQuestions = (i: Injury, checks: Checks, day: string): InjuryQuestion[] => {
   const from = (q: InjuryQuestion) => addDays(day, 1 - EVERY_DAYS[q.every])
-  return i.questions.filter((q) => q.text.trim() && !answersOf(q, checks).some((a) => a.date >= from(q) && a.date < day))
+  return i.questions.filter((q) => q.text.trim() && !inDailyCheck(q, i.part) && !answersOf(q, checks).some((a) => a.date >= from(q) && a.date < day))
 }
 
 export function answerText(q: InjuryQuestion, v: number | string): string {

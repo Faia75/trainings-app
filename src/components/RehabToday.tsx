@@ -5,7 +5,7 @@ import type { DayCheck } from '../lib/readiness'
 import { go } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import { startWorkout } from '../lib/workout'
-import type { Injury, InjuryQuestion } from '../lib/types'
+import type { BodyPart, Injury, InjuryQuestion } from '../lib/types'
 import { PainScale } from './PainInput'
 
 /** Reha auf "Heute": fällige Übungen zum Abhaken und eigene Fragen, je Verletzung eine Karte. */
@@ -26,7 +26,7 @@ export function RehabToday({ check, onCheck }: { check: DayCheck; onCheck: (c: D
           </button>
           {ex.length > 0 && <Exercises key={ex.map((e) => e.id).join()} injury={i} due={ex} />}
           {qs.map((q) => (
-            <Question key={q.id} q={q} value={check.answers?.[q.id]} last={answersOf(q, checks).filter((a) => a.date < t).pop()} onChange={(v) => onCheck({ ...check, answers: setAnswer(check.answers, q.id, v) })} />
+            <Question key={q.id} part={i.part} q={q} value={check.answers?.[q.id]} last={answersOf(q, checks, i.part).filter((a) => a.date < t).pop()} onChange={(v) => onCheck({ ...check, answers: setAnswer(check.answers, q.id, v) })} />
           ))}
         </div>
       ))}
@@ -84,7 +84,7 @@ function Exercises({ injury, due }: { injury: Injury; due: Injury['exercises'] }
         )
       })}
       <div className="actions">
-        <button className="btn small primary" disabled={busy} onClick={finish}>
+        <button className="btn small" disabled={busy} onClick={finish}>
           {on.length && on.length < due.length ? `${on.length} von ${due.length} erledigt` : due.length > 1 ? 'Alles erledigt' : 'Erledigt'}
         </button>
         <button className="btn small" disabled={busy} onClick={start}>
@@ -96,12 +96,12 @@ function Exercises({ injury, due }: { injury: Injury; due: Injury['exercises'] }
 }
 
 /** Eine Frage mit passender Eingabe. */
-export function Question({ q, value, last, onChange }: { q: InjuryQuestion; value?: number | string; last?: { date: string; value: number | string }; onChange: (v: number | string | undefined) => void }) {
+export function Question({ part, q, value, last, onChange }: { part?: BodyPart; q: InjuryQuestion; value?: number | string; last?: { date: string; value: number | string }; onChange: (v: number | string | undefined) => void }) {
   const hint = last && <span className="sub">zuletzt {answerText(q, last.value)} ({dayLabel(last.date)})</span>
   if (q.kind === 'scale')
     return (
       <div className="rehab-q">
-        <PainScale label={q.text} value={value as number | undefined} onChange={onChange} />
+        <PainScale part={part} label={q.text} value={value as number | undefined} onChange={onChange} />
         {hint}
       </div>
     )

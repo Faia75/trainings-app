@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { advise, applyAdvice, fewerSets, nextFreeDay } from '../src/lib/readiness'
+import { planWarnings } from '../src/lib/recovery'
 import { block, cfg, run, session } from './data'
 
 const action = (...a: Parameters<typeof advise>) => advise(...a)?.action
@@ -57,4 +58,18 @@ test('Knie hat nach langer Ausdauer reagiert: Hinweis nur ab dieser Dauer', () =
   const past = run({ id: 'p', date: '2026-03-05', status: 'done', durationMin: 90, pain: { knee: 0, kneeNext: 4 } })
   expect(advise(run({ durationMin: 100 }), undefined, [past], cfg)).toMatchObject({ text: 'Besser unter 1 h 30 bleiben', why: expect.stringContaining('Knie 4/10') })
   expect(advise(run({ durationMin: 60 }), undefined, [past], cfg)).toBeNull()
+})
+test('Knie-Kraft: Ersatztag mit Ruhetag dazwischen, sonst auslassen', () => {
+  const knee = (id: string, date: string) => session({ id, date, type: 'rehab', section: 'health', part: 'knee', title: 'Knie-Kraft', finger: undefined, intensity: undefined })
+  const mon = knee('mo', '2026-03-09')
+  // Mo/Mi/Fr: kein Platz, darum auslassen
+  const all = [mon, knee('mi', '2026-03-11'), knee('fr', '2026-03-13')]
+  expect(nextFreeDay(mon, all, cfg)).toBeUndefined()
+  expect(applyAdvice(mon, { action: 'postpone', text: 'x', why: 'y' }, all, cfg)).toMatchObject({ status: 'skipped', date: '2026-03-09' })
+  expect(nextFreeDay(mon, [mon, knee('fr', '2026-03-13')], cfg)).toBe('2026-03-10')
+  // Am Tag nach einem langen Bergtag nicht
+  expect(nextFreeDay(mon, [mon, run({ id: 'b', date: '2026-03-10', type: 'skitour', durationMin: 240 })], cfg)).toBe('2026-03-12')
+  const warn = planWarnings([knee('a', '2026-03-10'), knee('b', '2026-03-11')], cfg)
+  expect(warn.get('b')?.[0]).toContain('Ruhetag')
+  expect(warn.has('a')).toBe(false)
 })

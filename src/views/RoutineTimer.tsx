@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { RpeInput } from '../components/Rating'
 import { PainInput, PainScale, painAreas, painOrNone } from '../components/PainInput'
 import type { Pain } from '../lib/types'
@@ -33,6 +34,7 @@ const PHASE = {
   wait: { label: 'Nächste Übung', bg: '#334155' },
 }
 const REMIND_SEC = 60 // «Weiter» vergessen: einmal leise erinnern
+const SLIM_SEC = 5 // so lange ist das Bild gross, danach zählt das Kommando
 const LEAD_SEC = 10 // Vorbereitung vor einer wiederholten Übung, höchstens
 const MOB_WORK = '#0f766e' // Mobilität/Dehnen: ruhigeres Grün
 
@@ -343,25 +345,32 @@ function Runner({
   })
 
   if (!step) return null
+  const slim = step.kind === 'work' && step.sec - left > SLIM_SEC && pausedLeft === null
+  const togglePause = () => {
+    if (pausedLeft === null) return setPausedLeft(left)
+    unlockSound()
+    setEndAt(Date.now() + pausedLeft * 1000)
+    setPausedLeft(null)
+  }
+  // Die Wartezeit auf «Weiter» ist offen und zählt nicht mit
+  const minLeft = Math.ceil((steps.slice(idx + 1).reduce((a, s) => a + (s.kind === 'wait' ? 0 : s.sec), 0) + (waiting ? 0 : left)) / 60)
   const item = r.items[step.item ?? 0]
   const def = item && exDef(item.ex)
   const ph = PHASE[step.kind]
   const bg = step.kind === 'work' && r.kind !== 'core' ? MOB_WORK : ph.bg
   const progress = step.sec ? 1 - left / step.sec : 1
   const nextSide = step.kind !== 'work' ? steps[idx + 1]?.side : undefined
-  const itemNo = (step.item ?? 0) + 1
   const afterIdx = step.kind === 'work' ? steps.slice(idx + 1).find((t) => t.item !== undefined && t.item !== step.item)?.item : undefined
   const after = afterIdx !== undefined ? r.items[afterIdx] : undefined
   const hint = item?.note ?? def?.cue
   const beats = item?.rhythm
 
   return (
-    <div className="hang-run routine-run" style={{ background: bg }}>
+    // Antippen irgendwo pausiert, ausser auf Tasten, dem Bild (startet die Bewegung) und in offenen Fenstern
+    <div className={`hang-run routine-run ${slim ? 'slim' : ''}`} style={{ background: bg }} onClick={(e) => !waiting && !hurts && !(e.target as Element).closest('button, .sheet, .timer-ctrl') && togglePause()}>
       <div className="hang-top">
         <span>{r.name}</span>
-        <span>
-          {itemNo}/{r.items.length}
-        </span>
+        <span>{minLeft > 1 ? `noch ${minLeft} min` : 'letzte Minute'}</span>
       </div>
       <WorkoutProgress dark items={r.items.map((x, i) => ({ label: itemName(x), total: x.sets ?? 1, done: i < (step.item ?? 0) ? (x.sets ?? 1) : i === step.item ? (step.set ?? 0) : 0 }))} current={step.item ?? 0} />
       <div className={`hang-phase ${beat ? 'beat' : ''}`} aria-live="polite">{beat ? beats![beat.i].text : step.kind === 'work' ? (r.kind === 'core' ? 'Los' : 'Halten / bewegen') : ph.label}</div>
@@ -391,14 +400,15 @@ function Runner({
           <div className="hang-bar">
             <i style={{ width: `${progress * 100}%` }} />
           </div>
+          {!beat && <small className="tap-hint">{pausedLeft !== null ? 'Angehalten, antippen zum Weitermachen' : 'Antippen zum Anhalten'}</small>}
           {beat && <small className="beat-total">Satz: noch {secLeft} s</small>}
         </>
       )}
       <TimerControls
         paused={pausedLeft !== null}
         main={waiting ? { label: 'Weiter', onClick: () => goTo(idx + 1) } : undefined}
-        onPause={() => setPausedLeft(left)}
-        onResume={() => (unlockSound(), setEndAt(Date.now() + (pausedLeft ?? 0) * 1000), setPausedLeft(null))}
+        onPause={togglePause}
+        onResume={togglePause}
         onSkip={skip}
         more={[
           { label: '↺ Satz', aria: `${redoName}Satz wiederholen`, onClick: () => redo(false), disabled: redoIdx < 0 },
@@ -453,6 +463,7 @@ function Finish({
   const { save } = useStore()
   const core = r.kind === 'core'
   const doneItems = doneCount(log)
+  const [share, setShare] = useState(false)
   const [rpe, setRpe] = useState<number>()
   const [pain, setPain] = useState<Pain>({})
   const [busy, setBusy] = useState(false)
@@ -461,7 +472,7 @@ function Finish({
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const s = { ...buildSession(r, log, startedAt, min, rpe, notes, plan, pains), ...painOrNone(pain) }
+    const s = { ...buildSession(r, log, startedAt, min, rpe, notes, plan, pains), ...painOrNone(pain), ...(share && notes.trim() ? { stravaNote: true } : {}) }
     try {
       await save(s, stored)
       writeTimer('routine', null)
@@ -495,10 +506,7 @@ function Finish({
       </div>
       <RpeInput value={rpe} onChange={setRpe} from={1} />
       {plan && <PainInput areas={painAreas(plan)} value={pain} onChange={setPain} />}
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={core ? 'Was war schwer?' : 'Wo war es eng?'} />
-      </label>
+      <NoteField value={notes} onChange={setNotes} placeholder={core ? 'Was war schwer?' : 'Wo war es eng?'} share={share} onShare={setShare} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Speichern'}

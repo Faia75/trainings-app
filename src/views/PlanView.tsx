@@ -9,6 +9,7 @@ import { applyExStep, exerciseSteps, type ExStep } from '../lib/exerciseLog'
 import { goalState, goalWork, metricOf } from '../lib/goals'
 import { isHabit } from '../lib/habits'
 import { HabitWeek } from '../components/Habits'
+import { VerdictCard } from '../components/Verdict'
 import { YearPlan } from '../components/YearPlan'
 import { WeekLoadSection } from '../components/FormCharts'
 import { GROUPS, INTENSITY_LABEL, groupColor, groupOf, sessionColor, sessionIcon, typeInfo } from '../lib/categories'
@@ -79,6 +80,7 @@ export function PlanView({ edit }: { edit?: string }) {
     return (
       <div className="page plan">
         <h2>Planung</h2>
+        <VerdictCard />
         <GoalsCard filter={filter} />
         <YearPlan />
         <div className="card">
@@ -207,6 +209,7 @@ export function PlanView({ edit }: { edit?: string }) {
 
   return (
     <div className="page plan">
+      <VerdictCard />
       <GoalsCard filter={filter} />
       <YearPlan />
       <div className="card plan-head">

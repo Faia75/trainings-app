@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { TimerControls } from '../components/TimerControls'
 import { unlockSound } from '../lib/sound'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -385,6 +386,7 @@ function Finish({
   const total = buildSteps(blocks).filter((s) => s.kind === 'work').length
   const [quality, setQuality] = useState<number>()
   const [rpe, setRpe] = useState<number>()
+  const [share, setShare] = useState(false)
   const [pain, setPain] = useState<Pain>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -404,6 +406,7 @@ function Finish({
       finger: { ...session.finger, blocks, progress: { done: doneReps, total } },
     }
     if (notes.trim()) next.comment = notes.trim()
+    if (notes.trim() && share) next.stravaNote = true
     try {
       await save(next, stored)
       if (isDraft) localStorage.removeItem(HANG_DRAFT)
@@ -439,10 +442,7 @@ function Finish({
       </div>
       <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
       <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
-      <label>
-        Deine Notiz fürs nächste Mal (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />
-      </label>
+      <NoteField value={notes} onChange={setNotes} placeholder="Haut, Finger, Gefühl …" share={share} onShare={setShare} />
       {err && <p className="error">{err}</p>}
       <button className="trk-save" disabled={busy} onClick={submit}>
         {busy ? 'Speichere …' : '✓ Training speichern'}

@@ -8,6 +8,8 @@ export interface Backend {
   write(path: string, data: unknown, message: string, sha?: string): Promise<string | undefined>
   /** Versionsnummern (sha) aller Dateien in einer Abfrage. null, wenn der Speicher das nicht kann. */
   versions(): Promise<Map<string, string> | null>
+  /** Pfade aller Dateien, für die Vollsicherung. */
+  paths(): Promise<string[]>
   /** Dateinamen in einem Ordner. */
   list(dir: string): Promise<string[]>
   /** Startet einen Workflow im Daten-Repo über repository_dispatch. Fehlt, wenn der Speicher das nicht kann. */
@@ -19,6 +21,7 @@ export interface GithubSettings {
   repo: string
   token: string
   branch?: string
+  expires?: string // Ablauf des Tokens, YYYY-MM-DD
 }
 
 export class ConflictError extends Error {}
@@ -109,6 +112,12 @@ export class GithubBackend implements Backend {
     return j.truncated ? null : new Map(j.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]))
   }
 
+  async paths() {
+    const v = await this.versions()
+    if (!v) throw new Error('Dateiliste nicht verfügbar')
+    return [...v.keys()]
+  }
+
   async list(dir: string) {
     const r = await fetch(this.url(dir) + this.ref(), { headers: this.headers(), cache: 'no-store' })
     if (r.status === 404) return []
@@ -151,6 +160,9 @@ export class LocalBackend implements Backend {
   }
   async versions() {
     return null
+  }
+  async paths() {
+    return Object.keys(localStorage).flatMap((k) => (k.startsWith(LS_PREFIX) ? [k.slice(LS_PREFIX.length)] : []))
   }
   async list(dir: string) {
     const out: string[] = []

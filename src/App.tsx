@@ -1,5 +1,7 @@
 import { Icon, type IconName } from './components/Icon'
 import { useEffect, useReducer, useRef } from 'react'
+import { Conflicts } from './components/Conflicts'
+import { pendingLate, tokenDaysLeft } from './lib/device'
 import { anyLive, onLiveChange } from './lib/live'
 import { useRoute, go, back } from './lib/router'
 import { useStore } from './lib/store'
@@ -48,6 +50,7 @@ export default function App() {
   const [, refresh] = useReducer((x: number) => x + 1, 0)
   useEffect(() => onLiveChange(refresh), [])
   const live = anyLive()
+  const tokenDays = tokenDaysLeft()
 
   const { tab, start } = useOverview()
   const nav = tab ? [OVERVIEW, ...NAV] : NAV
@@ -153,7 +156,7 @@ export default function App() {
           {backend.kind === 'local' && <span className="pill warn" onClick={() => go('einstellungen/speicher')}>lokal</span>}
           {!online && <span className="pill warn">offline</span>}
           {pending > 0 && (
-            <span className="pill warn" onClick={() => void sync()} title="Wird hochgeladen, sobald wieder Netz da ist">
+            <span className="pill warn" onClick={() => void sync()} title="Wird gleich hochgeladen, ohne Netz später. Antippen: jetzt">
               ⏳ {pending} offen
             </span>
           )}
@@ -168,7 +171,18 @@ export default function App() {
           Dein GitHub-Token ist abgelaufen oder ungültig. Änderungen bleiben auf diesem Gerät gespeichert, bis du ein neues einträgst. <b>Token erneuern ›</b>
         </button>
       )}
+      {tokenDays !== undefined && !authFailed && (
+        <button className="notice banner" onClick={() => go('einstellungen/speicher')}>
+          {tokenDays < 0 ? 'Dein GitHub-Token ist laut Einstellung abgelaufen.' : tokenDays === 0 ? 'Dein GitHub-Token läuft heute ab.' : `Dein GitHub-Token läuft in ${tokenDays} ${tokenDays === 1 ? 'Tag' : 'Tagen'} ab.`} <b>Neues eintragen ›</b>
+        </button>
+      )}
+      {pending > 0 && pendingLate() && (
+        <button className="notice banner" onClick={() => void sync()}>
+          Seit über einem Tag nur auf diesem Gerät: {pending} {pending === 1 ? 'Änderung' : 'Änderungen'}. Sobald du Netz hast, <b>jetzt hochladen ›</b>
+        </button>
+      )}
       {error && <p className="error banner">{error}</p>}
+      <Conflicts />
       <main>{view}</main>
       <nav>
         {nav.map((n) => (

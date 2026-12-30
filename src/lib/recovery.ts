@@ -71,6 +71,8 @@ export function planWarnings(all: Session[], cfg: AppConfig): Map<string, string
     if (isLegStrength(s)) {
       const p = on(s.date, (x) => hardLegs(x, cfg)) ?? on(y, (x) => hardLegs(x, cfg))
       if (p) add(s, `Harte Beinbelastung ${p.date === s.date ? 'am selben Tag' : 'am Vortag'} (${p.title}): Knie-Kraft besser davor oder mit Abstand`)
+      const k = on(y, isLegStrength)
+      if (k) add(s, `${k.title} schon am Vortag: ein Ruhetag dazwischen, oder diese Einheit auslassen`)
     }
   }
   return out

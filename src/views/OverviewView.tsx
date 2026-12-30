@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BodyMap, REGION_LABEL, type Region } from '../components/BodyMap'
 import { Lines, Spark, Stacks, type Part } from '../components/OverviewCharts'
+import { VerdictCard } from '../components/Verdict'
 import { ZoneRows } from '../components/Zones'
 import {
   FINGER_ZONES, FIXED_DAYS, FRESH, MUSCLES, SYSTEMS, cardioAt, fatigueAt, fingerZoneSec, hoursToFresh, impulses, learnFeel, periodLoad, personalLimits, setsByRegion, systemValue, tiredState, withFeel,
@@ -48,7 +49,7 @@ function when(at: number, now: number) {
 /** Farbe auf einer Skala mit einem Farbton, dunkel = wenig, hell = viel. */
 const heat = (v: number, hue: 'load' | 'tired') => {
   const x = Math.max(0, Math.min(1, v))
-  return `color-mix(in oklab, ${hue === 'load' ? '#38bdf8' : '#fb923c'} ${Math.round(18 + x * 82)}%, #343b49)`
+  return `color-mix(in oklab, ${hue === 'load' ? '#38bdf8' : '#fb923c'} ${Math.round(18 + x * 82)}%, var(--heat0))`
 }
 
 type Span = '4w' | '12w' | '12m'
@@ -142,6 +143,7 @@ export function OverviewView() {
           <p>{headline(tired, cardioAt(recent, now), plan, withPlan, now)}</p>
         </div>
       </div>
+      <VerdictCard />
       <Weeks {...p} />
       <div className="ov-grid12">
         <TiredCard {...p} tired={tired} cardio={cardioAt(recent, now)} limits={limits} feel={feel} />

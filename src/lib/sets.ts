@@ -60,6 +60,7 @@ export interface LastTime {
   date: string
   sets: { kg?: number; reps?: number; sec?: number }[]
   pain?: number
+  rir?: number
 }
 /** Dieselbe Übung (und Seite) im letzten erledigten Training. */
 export function lastTime(sessions: Session[], e: Exercise, exceptId?: string): LastTime | undefined {
@@ -67,7 +68,7 @@ export function lastTime(sessions: Session[], e: Exercise, exceptId?: string): L
   const side = sideOf(e.name)
   for (const s of sessions.filter((x) => x.status === 'done' && x.id !== exceptId && x.exercises?.length).sort(byDate)) {
     const hit = s.exercises!.find((x) => (x.done || x.pain !== undefined) && exKey(x) === key && (!side || !sideOf(x.name) || sideOf(x.name) === side))
-    if (hit) return { date: s.date, sets: hit.done ? setsOf(hit) : [], pain: hit.pain }
+    if (hit) return { date: s.date, sets: hit.done ? setsOf(hit) : [], pain: hit.pain, ...(hit.rir !== undefined ? { rir: hit.rir } : {}) }
   }
   return undefined
 }

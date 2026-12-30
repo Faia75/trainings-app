@@ -57,8 +57,21 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
   return parse<T>(localStorage.getItem(key))
 }
 
+let wiped = false
+/** Löscht alles, was die App auf diesem Gerät abgelegt hat. Danach wird nichts mehr geschrieben, bis die Seite neu lädt. */
+export async function wipeDevice() {
+  wiped = true
+  try {
+    await run('readwrite', (s) => s.clear())
+  } catch {
+    /* IndexedDB nicht verfügbar */
+  }
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ta-')) localStorage.removeItem(k)
+}
+
 /** Speichert dauerhaft; wirft nur, wenn weder IndexedDB noch localStorage den Wert aufnehmen. */
 export async function kvSet(key: string, value: unknown) {
+  if (wiped) return
   try {
     await run('readwrite', (s) => s.put(value, key))
   } catch {
@@ -79,6 +92,7 @@ export async function kvDel(key: string) {
 
 /** localStorage-Schreiben, das bei vollem Speicher nie die App abstürzen lässt. */
 export function safeSet(key: string, value: string): boolean {
+  if (wiped) return false
   try {
     localStorage.setItem(key, value)
     return true

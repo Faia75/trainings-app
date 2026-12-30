@@ -22,7 +22,7 @@ import {
   rehabText,
   toExercises,
 } from '../lib/injuries'
-import { back, go } from '../lib/router'
+import { back, go, useRoute } from '../lib/router'
 import { newId, useStore } from '../lib/store'
 import type { BodyPart, Injury, InjuryQuestion, RehabExercise } from '../lib/types'
 
@@ -146,7 +146,7 @@ export function Answers({ injury }: { injury: Injury }) {
     <section>
       <h3>Deine Fragen</h3>
       {injury.questions.map((q) => {
-        const a = answersOf(q, checks)
+        const a = answersOf(q, checks, injury.part)
         const chart = (q.kind === 'scale' || q.kind === 'number') && a.length > 1
         return (
           <div key={q.id} className="card">
@@ -175,7 +175,8 @@ export function Answers({ injury }: { injury: Injury }) {
 const num = (v: string) => (v === '' || Number.isNaN(Number(v)) ? undefined : Number(v))
 
 function InjuryEditor({ injury, busy, onSave, onDelete }: { injury?: Injury; busy: boolean; onSave: (i: Injury) => void; onDelete?: () => void }) {
-  const [i, setI] = useState<Injury>(() => injury ?? { id: newId(), name: '', part: 'knee', since: today(), exercises: [], questions: BASE_QUESTIONS.map((q) => ({ ...q, id: newId() })) })
+  const { query: preset } = useRoute() // Vorschlag von «Heute»: Stelle, Name und Beginn
+  const [i, setI] = useState<Injury>(() => injury ?? { id: newId(), name: preset.get('name') ?? '', part: PARTS.find((p) => p.key === preset.get('part'))?.key ?? 'knee', since: preset.get('seit') ?? today(), exercises: [], questions: BASE_QUESTIONS.map((q) => ({ ...q, id: newId() })) })
   const upd = (p: Partial<Injury>) => setI((x) => ({ ...x, ...p }))
   const updEx = (id: string, p: Partial<RehabExercise>) => upd({ exercises: i.exercises.map((e) => (e.id === id ? { ...e, ...p } : e)) })
   const updQ = (id: string, p: Partial<InjuryQuestion>) => upd({ questions: i.questions.map((q) => (q.id === id ? { ...q, ...p } : q)) })

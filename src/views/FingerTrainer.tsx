@@ -1,3 +1,4 @@
+import { NoteField } from '../components/NoteField'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { beep, bluetoothAvailable, useProgressor, useWakeLock, type Sample } from '../lib/progressor'
 import { back, go } from '../lib/router'
@@ -104,6 +105,7 @@ export function FingerTrainer({ id }: { id?: string }) {
   const [endedAt, setEndedAt] = useState((saved?.data?.endedAt as number | undefined) ?? 0)
   const [quality, setQuality] = useState<number>()
   const [rpe, setRpe] = useState<number>()
+  const [share, setShare] = useState(false)
   const [pain, setPain] = useState<Pain>({})
   const [notes, setNotes] = useState('')
   const [sureCancel, setSureCancel] = useState(false)
@@ -386,6 +388,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         },
       }
       if (notes.trim()) next.comment = notes.trim()
+      if (notes.trim() && share) next.stravaNote = true
       await save(next, stored)
       if (draft) localStorage.removeItem(HANG_DRAFT)
       writeTimer('finger', null)
@@ -471,10 +474,7 @@ export function FingerTrainer({ id }: { id?: string }) {
         </div>
         <Rating quality={quality} setQuality={setQuality} rpe={rpe} setRpe={setRpe} />
         <PainInput areas={['finger', 'elbow']} value={pain} onChange={setPain} />
-        <label>
-          Deine Notiz fürs nächste Mal (optional)
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Haut, Finger, Gefühl …" />
-        </label>
+        <NoteField value={notes} onChange={setNotes} placeholder="Haut, Finger, Gefühl …" share={share} onShare={setShare} />
         {err && <p className="error">{err}</p>}
         <button className="trk-save" disabled={saving} onClick={saveResults}>
           {saving ? 'Speichere …' : '✓ Training speichern'}

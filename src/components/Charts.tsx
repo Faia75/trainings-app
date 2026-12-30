@@ -1,3 +1,4 @@
+import { ink } from '../lib/theme'
 import { cleanCurve } from '../lib/forceCurve'
 import { useState, type ReactNode } from 'react'
 import { shortDate } from '../lib/dates'
@@ -70,7 +71,7 @@ export function StackedBars({
                 const y1 = y(acc + v)
                 const y0 = y(acc)
                 acc += v
-                return <rect key={s.key} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - 1)} rx={2} fill={s.color} />
+                return <rect key={s.key} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - 1)} rx={2} fill={ink(s.color)} />
               })}
               {labelled(i, rows.length, sel) && (
                 <text x={Math.min(x + bw * 0.35, W - 15)} y={H - pad.b + 12} className={`axis ${i === sel ? 'on' : ''}`} textAnchor="middle">
@@ -95,7 +96,7 @@ export function StackedBars({
             .filter((s) => r.values[s.key])
             .map((s) => (
               <span key={s.key}>
-                <i style={{ background: s.color }} />
+                <i style={{ background: ink(s.color) }} />
                 {s.label} {fmt(conv(r.values[s.key]))}
               </span>
             ))}
@@ -172,7 +173,7 @@ export function BarChart({
           return (
             <g key={b.key} className="bar-hit" opacity={i0 !== null && i0 !== i ? 0.35 : 1} onClick={() => setSel(i0 === i ? null : i)}>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
-              {b.value ? <rect x={x} y={top} width={Math.max(2, bw * 0.7)} height={H - pad.b - top} rx={2} fill={b.color} /> : null}
+              {b.value ? <rect x={x} y={top} width={Math.max(2, bw * 0.7)} height={H - pad.b - top} rx={2} fill={ink(b.color)} /> : null}
               {labelled(i, bars.length, i0) && (
                 <text x={Math.min(x + bw * 0.35, W - 15)} y={H - pad.b + 12} className={`axis ${i === i0 ? 'on' : ''}`} textAnchor="middle">
                   {b.x}
@@ -203,7 +204,7 @@ export function Legend({ series }: { series: Series[] }) {
     <div className="legend">
       {series.map((s) => (
         <span key={s.key}>
-          <i style={{ background: s.color }} />
+          <i style={{ background: ink(s.color) }} />
           {s.label}
         </span>
       ))}
@@ -251,9 +252,9 @@ export function DateLines({ series, unit, min, max, digits = 1 }: { series: Line
         ))}
         {shown.map((s) => (
           <g key={s.key}>
-            <path d={s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)},${y(p.value)}`).join(' ')} fill="none" stroke={s.color} strokeWidth={2} />
+            <path d={s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)},${y(p.value)}`).join(' ')} fill="none" stroke={ink(s.color)} strokeWidth={2} />
             {s.points.map((p, i) => (
-              <circle key={i} cx={x(p.date)} cy={y(p.value)} r={4} fill={s.color} stroke="var(--bg)" strokeWidth={1.5}>
+              <circle key={i} cx={x(p.date)} cy={y(p.value)} r={4} fill={ink(s.color)} stroke="var(--bg)" strokeWidth={1.5}>
                 <title>{`${s.label}, ${shortDate(p.date)}: ${p.value.toFixed(digits)} ${unit}`}</title>
               </circle>
             ))}
@@ -301,13 +302,13 @@ export function SplitBar({ parts }: { parts: { label: string; value: number; col
     <div>
       <div className="splitbar">
         {parts.map((p) =>
-          p.value ? <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} title={p.label} /> : null,
+          p.value ? <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: ink(p.color) }} title={p.label} /> : null,
         )}
       </div>
       <div className="legend">
         {parts.map((p) => (
           <span key={p.label}>
-            <i style={{ background: p.color }} />
+            <i style={{ background: ink(p.color) }} />
             {p.label} {Math.round((p.value / total) * 100)}%
           </span>
         ))}
@@ -362,33 +363,33 @@ export function CfChart({
       </defs>
       {ticks.map((k) => (
         <g key={k}>
-          <line x1={L} x2={W} y1={y(k)} y2={y(k)} stroke="rgba(255,255,255,.08)" />
-          <text x={L - 4} y={y(k) + 3} textAnchor="end" fontSize={8} fill="#8b93a5">
+          <line x1={L} x2={W} y1={y(k)} y2={y(k)} stroke="var(--line)" />
+          <text x={L - 4} y={y(k) + 3} textAnchor="end" fontSize={8} fill="var(--muted)">
             {k}
           </text>
         </g>
       ))}
-      <line x1={L} x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.2)" />
+      <line x1={L} x2={W} y1={y(0)} y2={y(0)} stroke="var(--muted)" />
       {/* Fläche über CF = W′ */}
       <path d={d} fill="#f59e0b" opacity={0.45} clipPath={`url(#${id})`} />
       <path d={d} fill="none" stroke={color} strokeWidth={1.3} />
       {reps.map((r, i) =>
-        r.avgKg > 0 ? <circle key={i} cx={x(i * period + hangSec / 2)} cy={y(r.avgKg)} r={1.8} fill="#fff" /> : null,
+        r.avgKg > 0 ? <circle key={i} cx={x(i * period + hangSec / 2)} cy={y(r.avgKg)} r={1.8} fill="var(--text)" /> : null,
       )}
       {mvc ? (
         <g>
-          <line x1={L} x2={W} y1={y(mvc)} y2={y(mvc)} stroke="#94a3b8" strokeDasharray="2 3" />
-          <text x={W - 2} y={y(mvc) - 3} textAnchor="end" fontSize={8} fill="#94a3b8" stroke="#151821" strokeWidth={3} paintOrder="stroke">
+          <line x1={L} x2={W} y1={y(mvc)} y2={y(mvc)} stroke="var(--muted)" strokeDasharray="2 3" />
+          <text x={W - 2} y={y(mvc) - 3} textAnchor="end" fontSize={8} fill="var(--muted)" stroke="var(--bg)" strokeWidth={3} paintOrder="stroke">
             MVC {mvc.toFixed(1)}
           </text>
         </g>
       ) : null}
-      <line x1={L} x2={W} y1={y(cf)} y2={y(cf)} stroke="#22c55e" strokeWidth={1.5} strokeDasharray="5 3" />
-      <text x={W - 2} y={y(cf) - 3} textAnchor="end" fontSize={9} fontWeight={700} fill="#22c55e" stroke="#151821" strokeWidth={3} paintOrder="stroke">
+      <line x1={L} x2={W} y1={y(cf)} y2={y(cf)} stroke="var(--ok)" strokeWidth={1.5} strokeDasharray="5 3" />
+      <text x={W - 2} y={y(cf) - 3} textAnchor="end" fontSize={9} fontWeight={700} fill="var(--ok)" stroke="var(--bg)" strokeWidth={3} paintOrder="stroke">
         CF {cf.toFixed(1)} kg
       </text>
       {[0, 60, 120, 180, 240].filter((s) => s <= total).map((s) => (
-        <text key={s} x={x(s)} y={H - 4} textAnchor={s === 0 ? 'start' : x(s) > W - 20 ? 'end' : 'middle'} fontSize={8} fill="#8b93a5">
+        <text key={s} x={x(s)} y={H - 4} textAnchor={s === 0 ? 'start' : x(s) > W - 20 ? 'end' : 'middle'} fontSize={8} fill="var(--muted)">
           {s / 60} min
         </text>
       ))}

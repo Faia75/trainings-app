@@ -1,5 +1,5 @@
 // Leistung geplanter Radeinheiten: gültige FTP und Watt aus Prozent.
-// Dieselben Regeln stehen im Daten-Repo in scripts/power.mjs (Kalender und intervals.icu).
+// Dieselben Regeln stehen in abgleich/power.mjs (Kalender und intervals.icu).
 import { today } from './dates'
 import type { AppConfig, FtpEntry, Session, WorkoutStep } from './types'
 

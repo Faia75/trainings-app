@@ -2,11 +2,10 @@ import { beep, say, setSound, soundSettings, type SoundMode } from '../lib/sound
 import { activeInjuries } from '../lib/injuries'
 import { InjuryList } from './InjuryView'
 import { useEffect, useRef, useState } from 'react'
-import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
+import { loadGithubSettings } from '../lib/backend'
 import { bluetoothAvailable } from '../lib/progressor'
 import { useStore } from '../lib/store'
-import { downloadBackup } from '../lib/backup'
-import { kvDel } from '../lib/idb'
+import { BackupSettings, StorageSettings } from './StorageSettings'
 import { DEFAULT_LIMITS, limitsOf } from '../lib/readiness'
 import { topHr20 } from '../lib/perf'
 import { ZONES, zoneLimits, zonesFromThreshold, type ZoneLimits } from '../lib/zones'
@@ -15,6 +14,7 @@ import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
 import { WATCH_EVENT, isStale, watchText } from '../lib/watch'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
+import { THEMES, setTheme, themePref } from '../lib/theme'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
 import { FtpSettings } from '../components/FtpSettings'
@@ -46,7 +46,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         value: ({ backend }) => (backend.kind === 'github' ? 'GitHub' : 'nur lokal'),
         view: () => <StorageSettings />,
       },
-      { key: 'sicherung', label: 'Sicherung', icon: '💾', bg: '#64748b', value: () => 'Export / Import', view: () => <BackupSettings /> },
+      { key: 'sicherung', label: 'Sicherung', icon: '💾', bg: '#64748b', value: ({ config }) => (config.backupAt ? `zuletzt ${shortDate(config.backupAt)}` : 'noch keine'), view: () => <BackupSettings /> },
     ],
   },
   {
@@ -103,9 +103,29 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
   },
   {
     title: 'Darstellung',
-    pages: [{ key: 'farben', label: 'Farben der Kategorien', icon: '🎨', bg: '#db2777', view: () => <ColorSettings /> }],
+    pages: [
+      { key: 'darstellung', label: 'Hell oder dunkel', icon: '🌗', bg: '#475569', value: () => THEMES.find(([k]) => k === themePref())![1], view: () => <ThemePage /> },
+      { key: 'farben', label: 'Farben der Kategorien', icon: '🎨', bg: '#db2777', view: () => <ColorSettings /> },
+    ],
   },
 ]
+
+function ThemePage() {
+  const [cur, setCur] = useState(themePref)
+  return (
+    <section>
+      <div className="seg" role="group" aria-label="Darstellung">
+        {THEMES.map(([k, l]) => (
+          <button key={k} className={cur === k ? 'on' : ''} aria-pressed={cur === k} onClick={() => (setTheme(k), setCur(k))}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <p className="hint">Hell hat starke Kontraste und liest sich draussen in der Sonne besser. Gilt nur für dieses Gerät. Die Vollbild-Timer behalten ihre Farben.</p>
+      <p className="hint">Die Schriftgrösse folgt auf iPhone und iPad der Einstellung unter Anzeige & Helligkeit › Textgrösse.</p>
+    </section>
+  )
+}
 
 export const SETTINGS_PAGES = GROUPS_SETTINGS.flatMap((g) => g.pages)
 
@@ -148,67 +168,6 @@ export function SettingsView({ sub }: { sub?: string }) {
         </div>
       ))}
     </div>
-  )
-}
-
-function StorageSettings() {
-  const { backend } = useStore()
-  const cur = loadGithubSettings()
-  const [owner, setOwner] = useState(cur?.owner ?? 'Faia75')
-  const [repo, setRepo] = useState(cur?.repo ?? 'trainings-daten')
-  const [token, setToken] = useState(cur?.token ?? '')
-  const [msg, setMsg] = useState<string | null>(null)
-  const connect = async () => {
-    setMsg('Prüfe Zugriff…')
-    try {
-      const s = { owner: owner.trim(), repo: repo.trim(), token: token.trim() }
-      await new GithubBackend(s).check()
-      saveGithubSettings(s)
-      await Promise.all(['ta-cache-v1', 'ta-config-v1'].map(kvDel))
-      location.reload()
-    } catch (e) {
-      setMsg('Fehler: ' + (e as Error).message)
-    }
-  }
-  return (
-    <section>
-      <p className="muted">
-        Aktuell: <strong>{backend.kind === 'github' ? `GitHub (${cur?.owner}/${cur?.repo})` : 'nur lokal auf diesem Gerät'}</strong>
-      </p>
-      <p className="hint">
-        Für Sync zwischen iPhone und iPad: GitHub-Token mit Schreibzugriff auf das Daten-Repo erstellen (github.com → Settings → Developer settings →
-        Fine-grained tokens → nur Repo „trainings-daten“, Berechtigung „Contents: Read and write“).
-      </p>
-      <label>
-        GitHub-Benutzer
-        <input value={owner} onChange={(e) => setOwner(e.target.value)} autoCapitalize="off" />
-      </label>
-      <label>
-        Daten-Repo
-        <input value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" />
-      </label>
-      <label>
-        Token
-        <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoCapitalize="off" autoComplete="off" />
-      </label>
-      <div className="actions">
-        <button className="btn primary" onClick={connect} disabled={!owner || !repo || !token}>
-          Verbinden
-        </button>
-        {cur && (
-          <button
-            className="btn"
-            onClick={() => {
-              saveGithubSettings(null)
-              location.reload()
-            }}
-          >
-            Trennen (lokal weiter)
-          </button>
-        )}
-      </div>
-      {msg && <p className="hint">{msg}</p>}
-    </section>
   )
 }
 
@@ -263,7 +222,7 @@ function WatchSync({ repo }: { repo: string }) {
         <button className="btn small" disabled={busy} onClick={start}>
           {busy ? 'Läuft …' : 'Jetzt abgleichen'}
         </button>
-        <a href={`${repo}/actions/workflows/intervals-sync.yml`} target="_blank" rel="noreferrer">
+        <a href={`${repo}/actions/workflows/abgleich.yml`} target="_blank" rel="noreferrer">
           Läufe bei GitHub
         </a>
       </div>
@@ -468,42 +427,7 @@ function TindeqSettings() {
   )
 }
 
-function BackupSettings() {
-  const { saveMany } = useStore()
-  const [importText, setImportText] = useState('')
-  const [msg, setMsg] = useState<string | null>(null)
-  const importJson = async () => {
-    try {
-      const data = JSON.parse(importText) as Session[] | { sessions?: Session[] }
-      const list = Array.isArray(data) ? data : data.sessions
-      if (!Array.isArray(list)) throw new Error('Erwartet eine Liste von Einheiten')
-      await saveMany(list, `Import: ${list.length} Einheiten`)
-      setMsg(`${list.length} Einheiten importiert.`)
-      setImportText('')
-    } catch (e) {
-      setMsg('Import fehlgeschlagen: ' + (e as Error).message)
-    }
-  }
-  return (
-    <section>
-      <div className="actions">
-        <button className="btn" onClick={() => void downloadBackup()}>
-          Export (JSON)
-        </button>
-      </div>
-      <label>
-        Import (Inhalt einer Exportdatei einfügen, übernimmt die Einheiten)
-        <textarea rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} />
-      </label>
-      <button className="btn small" onClick={importJson} disabled={!importText.trim()}>
-        Importieren
-      </button>
-      {msg && <p className="hint">{msg}</p>}
-    </section>
-  )
-}
-
-/** Pro Kategorie wählen, ob erledigte Einheiten zu Strava gehen (liest scripts/strava-push.mjs im Daten-Repo). */
+/** Pro Kategorie wählen, ob erledigte Einheiten zu Strava gehen (liest abgleich/strava-push.mjs). */
 function StravaSettings() {
   const { config, saveConfig } = useStore()
   const [busy, setBusy] = useState<string | null>(null)
@@ -539,6 +463,7 @@ function StravaSettings() {
         Erledigte Einheiten dieser Kategorien lädt das Daten-Repo automatisch zu Strava hoch. Beim Speichern einer Einheit lässt sich das für diese eine
         Einheit ändern. Ausdauer ist aus, weil sie schon von Garmin kommt; Einträge, die von Strava stammen, gehen nie zurück.
       </p>
+      <p className="hint">Mit gehen Titel, Dauer, Übungen und Sätze. Plantext, Schmerz, RPE und Ort bleiben in der App, deine Notiz auch, ausser du schickst sie beim Speichern ausdrücklich mit.</p>
       <div className="color-group">Klettern</div>
       {CLIMB_TYPES.map(row)}
       <div className="color-group">Mobilität & Physio</div>

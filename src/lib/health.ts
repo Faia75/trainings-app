@@ -73,3 +73,37 @@ export const SLEEP_GRADES = [
   { key: 'g2', label: 'mittel (ab 6 h)', color: '#fbbf24' },
   { key: 'g3', label: 'zu kurz', color: '#ef4444' },
 ]
+
+export interface VitalTrend {
+  low: boolean // HRV mehrere Tage tiefer oder Ruhepuls mehrere Tage höher als sonst
+  text?: string // was auffällt, oder dass der Vergleich noch fehlt
+}
+const TREND_DAYS = 7
+const TREND_MIN = 4
+/**
+ * Letzte sieben Tage gegen die vier Wochen davor. Ein einzelner Tag sagt bei HRV und Ruhepuls wenig,
+ * darum zählt nur der Schnitt, und erst wenn er klar aus der üblichen Schwankung fällt.
+ */
+export function vitalTrend(day: string, all: Record<string, HealthDay>): VitalTrend {
+  const values = (k: 'restHr' | 'hrv', from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => cleanHealth(all[addDays(day, -from - i)])[k]).filter((v): v is number => v !== undefined)
+  const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length
+  // Mittlerer Wert der letzten Tage: Eine einzelne schlechte Nacht kippt ihn nicht
+  const mid = (l: number[]) => { const o = [...l].sort((a, b) => a - b); return (o[(o.length - 1) >> 1] + o[o.length >> 1]) / 2 }
+  let compared = false
+  let any = false
+  for (const k of ['hrv', 'restHr'] as const) {
+    const now = values(k, 0, TREND_DAYS - 1)
+    const base = values(k, TREND_DAYS, TREND_DAYS + HEALTH_DAYS - 1)
+    any ||= now.length > 0
+    if (now.length < TREND_MIN || base.length < MIN_DAYS) continue
+    compared = true
+    const m = avg(base)
+    const sd = Math.sqrt(avg(base.map((v) => (v - m) ** 2)))
+    const cur = mid(now)
+    const diff = cur - m
+    if (k === 'hrv' && diff < -Math.max(sd / 2, m * 0.05)) return { low: true, text: `HRV seit Tagen tiefer (meist ${Math.round(cur)} statt ${Math.round(m)} ms)` }
+    if (k === 'restHr' && diff > Math.max(sd / 2, 3)) return { low: true, text: `Ruhepuls seit Tagen höher (meist ${Math.round(cur)} statt ${Math.round(m)})` }
+  }
+  return { low: false, text: any && !compared ? 'HRV und Ruhepuls: noch kein Vergleich' : undefined }
+}

@@ -5,6 +5,8 @@ import { blocksMin, isWarmup } from './fingerSteps'
 import { limitFor, loadHint, trackedParts } from './injuries'
 import { hardFinger, hardLegs, isLegStrength, isTest } from './recovery'
 import { isBlackrollOnly } from './strava'
+import type { FingerSpot, KneeSpot } from './pain'
+import type { WeekReview } from './weekReview'
 import type { AppConfig, HangRoutine, Intensity, ReadinessLimits, Session } from './types'
 
 export interface DayCheck {
@@ -23,6 +25,9 @@ export interface DayCheck {
   hip?: number
   ankle?: number
   other?: number
+  fingerSpot?: FingerSpot // wo am Finger
+  kneeSpot?: KneeSpot // welches Knie und wo
+  week?: WeekReview // Wochenrückblick, steht beim Sonntag
   answers?: Record<string, number | string> // Antworten auf eigene Fragen, Schlüssel = id der Frage
   // Von Hand eingetragen, falls die Uhr nichts liefert
   sleepMin?: number
@@ -192,8 +197,22 @@ export function easyRoutine(cfg: AppConfig): HangRoutine {
   )
 }
 
-/** Nächster passender Tag: kein harter Fingerreiz am Vortag, selben Tag oder Folgetag bzw. keine andere harte Einheit. */
-export function nextFreeDay(s: Session, all: Session[], cfg: AppConfig): string {
+/** So weit voraus sucht die App einen Ersatztag für die Knie-Kraft. Danach kommt ohnehin die nächste. */
+const LEG_AHEAD = 4
+
+/**
+ * Nächster passender Tag: kein harter Fingerreiz am Vortag, selben Tag oder Folgetag bzw. keine andere harte Einheit.
+ * Knie-Kraft braucht einen Ruhetag zur nächsten und zur vorigen. Geht das nicht auf: undefined, also besser auslassen.
+ */
+export function nextFreeDay(s: Session, all: Session[], cfg: AppConfig): string | undefined {
+  if (isLegStrength(s)) {
+    const on = (d: string, f: (x: Session) => boolean) => all.some((x) => x.id !== s.id && x.date === d && x.status !== 'skipped' && f(x))
+    for (let i = 1; i <= LEG_AHEAD; i++) {
+      const d = addDays(s.date, i)
+      if (![-1, 0, 1].some((n) => on(addDays(d, n), isLegStrength)) && ![-1, 0].some((n) => on(addDays(d, n), (x) => hardLegs(x, cfg)))) return d
+    }
+    return undefined
+  }
   const fingers = hardFinger(s)
   const busy = (d: string) =>
     all.some((x) => x.id !== s.id && x.date === d && x.status !== 'skipped' && (fingers ? hardFinger(x) : x.intensity === 'hard' || hardLegs(x, cfg)))
@@ -216,8 +235,10 @@ export function applyAdvice(s: Session, a: Advice, all: Session[], cfg: AppConfi
       return { ...fewerSets(s), adjusted }
     case 'lighterLegs':
       return { ...fewerSets(s), adjusted, notes: ['Nur so tief, wie es schmerzfrei geht.', s.notes].filter(Boolean).join('\n') }
-    case 'postpone':
-      return { ...s, date: nextFreeDay(s, all, cfg), adjusted }
+    case 'postpone': {
+      const date = nextFreeDay(s, all, cfg)
+      return date ? { ...s, date, adjusted } : { ...s, status: 'skipped', adjusted: `Ausgelassen, kein Tag mit genug Abstand frei (${a.why})` }
+    }
     case 'skip':
       return { ...s, status: 'skipped', adjusted }
     default:
