@@ -352,8 +352,8 @@ function Runner({
     setEndAt(Date.now() + pausedLeft * 1000)
     setPausedLeft(null)
   }
-  // Die Wartezeit auf «Weiter» ist offen und zählt nicht mit
-  const minLeft = Math.ceil((steps.slice(idx + 1).reduce((a, s) => a + (s.kind === 'wait' ? 0 : s.sec), 0) + (waiting ? 0 : left)) / 60)
+  // Übungswechsel zählen mit ihrem Richtwert, wie in der Dauer vor dem Start
+  const minLeft = Math.ceil((steps.slice(idx + 1).reduce((a, s) => a + s.sec, 0) + left) / 60)
   const item = r.items[step.item ?? 0]
   const def = item && exDef(item.ex)
   const ph = PHASE[step.kind]

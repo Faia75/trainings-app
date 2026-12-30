@@ -661,13 +661,16 @@ test('Geplante Mobilität: alle Sätze laufen, übersprungene Zeit wird nicht ge
   await page.goto('/#/routine/plan?plan=mob')
   await expect(page.getByText('3 × 40 s')).toBeVisible()
   await page.getByRole('button', { name: 'Start mit Timer' }).click()
+  // 10 s Vorbereitung, 10 min Übungen, 5 Satzpausen zu 30 s, 2 Seitenwechsel zu 10 s, 3 Übungswechsel zu 1 min
+  await expect(page.locator('.hang-top')).toContainText('noch 16 min')
   const next = page.getByRole('button', { name: 'Überspringen' })
   const side = page.locator('.routine-side')
   const phase = page.locator('.hang-phase')
   await page.clock.runFor(10_200 + 40_200)
   await expect(phase).toHaveText('Satzpause')
+  await expect(page.locator('.routine-sec')).toHaveText(/^(30|29)$/)
   await expect(page.getByText('Satz 2/3')).toBeVisible()
-  await page.clock.runFor(10_200 + 40_200 + 10_200 + 40_200) // Sätze 2 und 3
+  await page.clock.runFor(30_200 + 40_200 + 30_200 + 40_200) // je 30 s Pause, Sätze 2 und 3
   await expect(phase).toHaveText('Nächste Übung')
   await onward(page).click()
   await next.click()

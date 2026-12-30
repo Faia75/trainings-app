@@ -88,7 +88,7 @@ test('Wechselzeiten: Mobilität und Dehnen «Weiter» vor der nächsten Übung u
   for (const r of DEFAULT_ROUTINES) {
     const finger = r.id === 'warmup-finger'
     expect(secs(r, 'rest'), r.id).toEqual(finger ? [5] : [])
-    expect(secs(r, 'wait'), r.id).toEqual(finger ? [] : [25])
+    expect(secs(r, 'wait'), r.id).toEqual(finger ? [] : [55])
     for (const s of secs(r, 'side')) expect(s, r.id).toBe(finger ? 5 : 10)
   }
   for (const r of CORE_ROUTINES) expect(secs(r, 'rest'), r.id).toEqual([15])
