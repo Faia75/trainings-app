@@ -10,7 +10,7 @@ export interface TypeInfo {
 
 export const TYPES: Record<SessionType, TypeInfo> = {
   boulder: { label: 'Bouldern', color: '#22c55e', section: 'climbing', icon: '🧗' },
-  board: { label: 'Board', color: '#ef4444', section: 'climbing', icon: '🪵' },
+  board: { label: 'Board', color: '#ef4444', section: 'climbing', icon: '🔲' },
   finger: { label: 'Fingerkraft', color: '#a855f7', section: 'climbing', icon: '✋' },
   technique: { label: 'Technik', color: '#3b82f6', section: 'climbing', icon: '🎯' },
   rope: { label: 'Seilklettern', color: '#f97316', section: 'climbing', icon: '🪢' },
