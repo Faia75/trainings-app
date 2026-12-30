@@ -232,7 +232,8 @@ export interface TimedRoutine {
 // Wechselzeiten bei Mobilität und Dehnen
 export const MOB_REST_SEC = 30 // zur nächsten Übung: Richtwert für die Dauer, der Timer wartet auf «Weiter»
 const READY_SEC = 5 // nach «Weiter»: in Position gehen
-export const MOB_SIDE_SEC = 10 // von rechts nach links, auch zwischen zwei Sätzen
+export const MOB_SIDE_SEC = 10 // von rechts nach links, auch zwischen zwei Sätzen einer Übung je Seite
+export const MOB_SET_SEC = 30 // zwischen zwei Sätzen ohne Seitenwechsel
 
 const it = (ex: string, sec?: number): RoutineItem => ({ ex, sec: sec ?? exDef(ex)?.sec ?? 45 })
 
@@ -349,7 +350,7 @@ export function routineSteps(r: TimedRoutine, prepSec = 10): TimerStep[] {
   r.items.forEach((x, i) => {
     const per = isPerSide(x)
     for (let set = 0; set < (x.sets ?? 1); set++) {
-      if (set) steps.push(per ? { kind: 'side', sec: sideSecOf(r), item: i, set } : { kind: 'set', sec: r.kind === 'core' ? r.restSec : MOB_SIDE_SEC, item: i, set })
+      if (set) steps.push(per ? { kind: 'side', sec: sideSecOf(r), item: i, set } : { kind: 'set', sec: r.kind === 'core' ? r.restSec : MOB_SET_SEC, item: i, set })
       if (per) steps.push({ kind: 'work', sec: x.sec, item: i, set, side: 'R' }, { kind: 'side', sec: sideSecOf(r), item: i, set }, { kind: 'work', sec: x.sec, item: i, set, side: 'L' })
       else steps.push({ kind: 'work', sec: x.sec, item: i, set, side: x.side })
     }
