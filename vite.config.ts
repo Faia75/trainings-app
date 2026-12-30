@@ -38,6 +38,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Sonst wartet eine neue Version, bis alle Fenster der App zu sind (Hinweis dazu: src/lib/update.ts)
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
