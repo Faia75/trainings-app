@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { ExternalSync } from '../components/ExternalSync'
 import { GithubBackend, loadGithubSettings, saveGithubSettings } from '../lib/backend'
 import { downloadBackup } from '../lib/backup'
-import { addDays, clockOf, dayLabel, toISO, today } from '../lib/dates'
+import { addDays, dayLabel, today } from '../lib/dates'
 import { TOKEN_DAYS, isPersisted } from '../lib/device'
 import { compareBackup, createBackup, restoreBackup, type RestoreFile } from '../lib/fullBackup'
 import { kvDel, wipeDevice } from '../lib/idb'
@@ -43,7 +44,7 @@ export function StorageSettings() {
       <p className="muted">
         Aktuell: <strong>{backend.kind === 'github' ? `GitHub (${cur?.owner}/${cur?.repo})` : 'nur lokal auf diesem Gerät'}</strong>
       </p>
-      {cur && <SyncStatus />}
+      {cur && <ExternalSync full />}
       {persisted !== undefined && (
         <p className="hint">{persisted ? 'Dieses Gerät behält die Daten der App dauerhaft.' : 'Dieses Gerät darf die Daten der App bei wenig Speicher löschen. Leg die App auf den Home-Bildschirm und öffne sie von dort, dann bleiben sie.'}</p>
       )}
@@ -153,56 +154,6 @@ function SignOut({ connected }: { connected: boolean }) {
         </div>
       )}
       <p className="hint">Für ein Gerät, das du weitergibst oder nicht mehr brauchst.</p>
-    </div>
-  )
-}
-
-interface ServiceRun {
-  at: string
-  ok: boolean
-  okAt?: string
-  error?: string
-}
-const SERVICES = [
-  ['strava', 'Strava, Aktivitäten holen'],
-  ['upload', 'Strava, Einheiten hochladen'],
-  ['kalender', 'Google-Kalender'],
-  ['garmin', 'Garmin'],
-] as const
-const when = (iso?: string) => {
-  if (!iso) return 'noch nie'
-  const d = new Date(iso)
-  const day = toISO(d)
-  return `${day === today() ? 'heute' : day === addDays(today(), -1) ? 'gestern' : dayLabel(day)}, ${clockOf(d.getTime())}`
-}
-
-/** Letzter erfolgreicher Abgleich je Dienst. */
-function SyncStatus() {
-  const { backend } = useStore()
-  const [status, setStatus] = useState<Record<string, ServiceRun> | null>(null)
-  useEffect(() => {
-    let alive = true
-    backend
-      .read<Record<string, ServiceRun>>('sync-status.json')
-      .then((r) => alive && setStatus(r?.data ?? null))
-      .catch(() => {})
-    return () => void (alive = false)
-  }, [backend])
-  if (!status) return null
-  return (
-    <div className="card sync-status">
-      <b>Zuletzt abgeglichen</b>
-      <ul>
-        {SERVICES.filter(([k]) => status[k]).map(([k, label]) => (
-          <li key={k} className={status[k].ok ? '' : 'bad'}>
-            <span>
-              {status[k].ok ? '✓' : '⚠'} {label}
-            </span>
-            <span>{when(status[k].okAt)}</span>
-            {!status[k].ok && <small>Letzter Versuch {when(status[k].at)}: {status[k].error}</small>}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

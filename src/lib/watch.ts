@@ -1,9 +1,8 @@
-// Abgleich mit der Garmin-Uhr über intervals.icu. Er läuft im Daten-Repo (Workflow «Garmin-Abgleich»),
-// die App liest nur das Ergebnis und kann ihn anstossen.
+// Abgleich mit der Garmin-Uhr über intervals.icu. Er läuft im Daten-Repo (Workflow «Abgleich»),
+// die App liest hier nur das Ergebnis. Anstossen: external.ts
 import { clockOf, shortDate, toISO } from './dates'
 
 export const WATCH_FILE = 'intervals-status.json'
-export const WATCH_EVENT = 'intervals-sync'
 
 export interface WatchStatus {
   at: string // letzter Abgleich

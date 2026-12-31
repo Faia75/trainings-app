@@ -289,9 +289,38 @@ test('Garmin: Fehler beim Abgleich ist sichtbar, «Jetzt abgleichen» holt das n
   await card.getByRole('button', { name: 'Jetzt abgleichen' }).click()
   await expect.poll(() => gh.dispatched).toEqual(['intervals-sync'])
   gh.set('intervals-status.json', { at: `${DAY}T07:01:00Z`, ok: true, okAt: `${DAY}T07:01:00Z`, planned: 2, changed: 1 })
+  gh.set('sync-status.json', { garmin: { at: `${DAY}T07:01:00Z`, ok: true, okAt: `${DAY}T07:01:00Z` } })
   await page.clock.runFor(6000)
   await expect(card).toContainText('Abgeglichen heute 08:01. 2 Workouts in den nächsten zwei Wochen.')
   await expect(card.getByRole('button', { name: 'Jetzt abgleichen' })).toBeEnabled()
+})
+
+test('Einstellungen: «Jetzt synchronisieren» holt neue Strava-Aktivitäten, auch wenn man weitergeht', async ({ page }) => {
+  const gh = await setup(page)
+  const run = (at: string, o = {}) => ({ at, ok: true, okAt: at, ...o })
+  gh.set('sync-status.json', { strava: run(`${DAY}T05:00:00Z`), garmin: run('2026-03-09T20:00:00Z', { at: `${DAY}T05:00:00Z`, ok: false, error: '503 weg' }) })
+  await page.goto('/#/einstellungen')
+  const card = page.locator('.sync-status')
+  await expect(card).toContainText('Fehler bei: Garmin')
+  await card.getByRole('button', { name: 'Jetzt synchronisieren' }).click()
+  await expect.poll(() => gh.dispatched).toEqual(['intervals-sync'])
+  await expect(card.getByRole('button', { name: 'Synchronisiert …' })).toBeDisabled()
+  await page.clock.runFor(6000) // noch nichts Neues
+  await expect(card.getByRole('button')).toBeDisabled()
+
+  await page.evaluate(() => void (location.hash = '#/heute'))
+  await expect(card).toHaveCount(0)
+  gh.set('strava/2026-03.json', [{ id: 'strava-1', date: DAY, section: 'endurance', type: 'run', status: 'done', title: 'Testlauf aus Strava', durationMin: 30, source: 'strava' }])
+  gh.set('sync-status.json', { strava: run(`${DAY}T07:01:00Z`), garmin: run(`${DAY}T07:01:00Z`) })
+  await page.clock.runFor(6000)
+  await expect(page.getByText('Testlauf aus Strava').first()).toBeVisible()
+
+  await page.evaluate(() => void (location.hash = '#/einstellungen'))
+  await expect(card).toContainText('Zuletzt heute, 08:01')
+  await expect(card).toContainText('Fertig, die neuen Daten sind da.')
+  await expect(card.getByRole('button', { name: 'Jetzt synchronisieren' })).toBeEnabled()
+  await page.goto('/#/einstellungen/speicher')
+  await expect(card).toContainText('Strava, Aktivitäten holen')
 })
 
 test('Knie: Nachfrage nach langem Langlauf, Auswertung zeigt ab wann es reagiert', async ({ page }) => {
