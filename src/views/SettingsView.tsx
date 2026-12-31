@@ -12,12 +12,12 @@ import { ZONES, zoneLimits, zonesFromThreshold, type ZoneLimits } from '../lib/z
 import { addDays, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
+import { hasFailed } from '../lib/external'
 import { isStale, watchText } from '../lib/watch'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { THEMES, setTheme, themePref } from '../lib/theme'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
-import { ExternalSync } from '../components/ExternalSync'
 import { FtpSettings } from '../components/FtpSettings'
 import { ftpOn } from '../lib/power'
 import { DeviceSettings } from './DeviceSettings'
@@ -44,7 +44,7 @@ const GROUPS_SETTINGS: { title?: string; pages: Page[] }[] = [
         label: 'Datenspeicher & Sync',
         icon: '☁️',
         bg: '#2563eb',
-        value: ({ backend }) => (backend.kind === 'github' ? 'GitHub' : 'nur lokal'),
+        value: ({ backend, external }) => (backend.kind !== 'github' ? 'nur lokal' : external.busy ? 'synchronisiert …' : hasFailed(external.status) ? '⚠️ Fehler' : 'GitHub'),
         view: () => <StorageSettings />,
       },
       { key: 'sicherung', label: 'Sicherung', icon: '💾', bg: '#64748b', value: ({ config }) => (config.backupAt ? `zuletzt ${shortDate(config.backupAt)}` : 'noch keine'), view: () => <BackupSettings /> },
@@ -133,8 +133,12 @@ export const SETTINGS_PAGES = GROUPS_SETTINGS.flatMap((g) => g.pages)
 /** Einstellungen wie in iOS: Übersicht mit gruppierten Zeilen, Details auf eigener Seite (#/einstellungen/<key>). */
 export function SettingsView({ sub }: { sub?: string }) {
   const ctx = useStore()
-  const { config, loadWatch } = ctx
-  useEffect(() => void loadWatch(), [loadWatch])
+  const { config, loadWatch, external } = ctx
+  const loadStatus = external.load
+  useEffect(() => {
+    void loadWatch()
+    void loadStatus()
+  }, [loadWatch, loadStatus])
   const page = sub ? SETTINGS_PAGES.find((p) => p.key === sub) : undefined
   if (page)
     return (
@@ -151,7 +155,6 @@ export function SettingsView({ sub }: { sub?: string }) {
   return (
     <div className="page settings">
       <h2>Einstellungen</h2>
-      <ExternalSync />
       {GROUPS_SETTINGS.map((g, i) => (
         <div key={i}>
           {g.title && <div className="set-group-title">{g.title}</div>}

@@ -44,7 +44,7 @@ export function StorageSettings() {
       <p className="muted">
         Aktuell: <strong>{backend.kind === 'github' ? `GitHub (${cur?.owner}/${cur?.repo})` : 'nur lokal auf diesem Gerät'}</strong>
       </p>
-      {cur && <ExternalSync full />}
+      {cur && <ExternalSync />}
       {persisted !== undefined && (
         <p className="hint">{persisted ? 'Dieses Gerät behält die Daten der App dauerhaft.' : 'Dieses Gerät darf die Daten der App bei wenig Speicher löschen. Leg die App auf den Home-Bildschirm und öffne sie von dort, dann bleiben sie.'}</p>
       )}
