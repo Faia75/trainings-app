@@ -12,11 +12,12 @@ import { ZONES, zoneLimits, zonesFromThreshold, type ZoneLimits } from '../lib/z
 import { addDays, shortDate, today } from '../lib/dates'
 import { go } from '../lib/router'
 import { gymsOf } from '../lib/climbing'
-import { WATCH_EVENT, isStale, watchText } from '../lib/watch'
+import { isStale, watchText } from '../lib/watch'
 import { STRAVA_DEFAULT_OFF, stravaTypeOn } from '../lib/strava'
 import { THEMES, setTheme, themePref } from '../lib/theme'
 import { GymSettings } from './GymSettings'
 import { allDevices } from '../lib/devices'
+import { ExternalSync } from '../components/ExternalSync'
 import { FtpSettings } from '../components/FtpSettings'
 import { ftpOn } from '../lib/power'
 import { DeviceSettings } from './DeviceSettings'
@@ -150,6 +151,7 @@ export function SettingsView({ sub }: { sub?: string }) {
   return (
     <div className="page settings">
       <h2>Einstellungen</h2>
+      <ExternalSync />
       {GROUPS_SETTINGS.map((g, i) => (
         <div key={i}>
           {g.title && <div className="set-group-title">{g.title}</div>}
@@ -171,43 +173,10 @@ export function SettingsView({ sub }: { sub?: string }) {
   )
 }
 
-const SYNC_POLL_MS = 5000
-const SYNC_WAIT_MS = 3 * 60_000
-
 /** Letzter Abgleich mit intervals.icu und «Jetzt abgleichen». */
 function WatchSync({ repo }: { repo: string }) {
-  const { backend, watch, loadWatch, sync, reload } = useStore()
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  const alive = useRef(true)
-  useEffect(() => {
-    alive.current = true
-    return () => void (alive.current = false)
-  }, [])
-  const start = async () => {
-    setBusy(true)
-    setMsg('Abgleich läuft, das dauert etwa eine Minute …')
-    try {
-      await sync() // Ungesendetes zuerst hochladen, sonst fehlt es im Abgleich
-      const before = (await loadWatch())?.at
-      await backend.dispatch!(WATCH_EVENT)
-      const until = Date.now() + SYNC_WAIT_MS
-      while (alive.current && Date.now() < until) {
-        await new Promise((ok) => setTimeout(ok, SYNC_POLL_MS))
-        const w = alive.current ? await loadWatch() : null
-        if (w && w.at !== before) {
-          setMsg('')
-          void reload() // neue Werte der Uhr zeigen
-          return
-        }
-      }
-      setMsg('Noch kein Ergebnis. Sieh bei GitHub nach, ob der Abgleich läuft.')
-    } catch (e) {
-      setMsg(`Nicht gestartet: ${(e as Error).message}`)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { watch, external } = useStore()
+  const { busy, msg, start } = external
   const state = watch && watchText(watch)
   return (
     <div className="card watch-sync">
@@ -219,7 +188,7 @@ function WatchSync({ repo }: { repo: string }) {
         </p>
       ))}
       <div className="actions">
-        <button className="btn small" disabled={busy} onClick={start}>
+        <button className="btn small" disabled={busy} onClick={() => void start()}>
           {busy ? 'Läuft …' : 'Jetzt abgleichen'}
         </button>
         <a href={`${repo}/actions/workflows/abgleich.yml`} target="_blank" rel="noreferrer">

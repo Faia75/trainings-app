@@ -12,6 +12,7 @@ import { anyLive } from './live'
 import { addDays, monthKey, monthsBetween, shortDate, today } from './dates'
 import { applyColors, applyGroupColors, normalize } from './categories'
 import { HEALTH_LOAD, healthFile, type HealthDay } from './health'
+import { useExternalSync, type ExternalSync } from './external'
 import { WATCH_FILE, type WatchStatus } from './watch'
 import { DEFAULT_CONFIG, type AppConfig, type Session } from './types'
 
@@ -63,6 +64,8 @@ interface StoreValue {
   /** Letzter Abgleich mit intervals.icu, null = noch keiner. */
   watch: WatchStatus | null
   loadWatch: () => Promise<WatchStatus | null>
+  /** Strava, Google-Kalender und Garmin abgleichen. */
+  external: ExternalSync
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -629,6 +632,13 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
     [backend, syncSoon],
   )
 
+  /** Nach dem Abgleich alles Neue zeigen, aber nicht mitten im Training. */
+  const afterExternal = useCallback(async () => {
+    await loadWatch()
+    if (!anyLive()) await reload()
+  }, [loadWatch, reload])
+  const external = useExternalSync(backend, sync, afterExternal)
+
   const loadedAtRef = useRef(loadedAt)
   useEffect(() => {
     loadedAtRef.current = loadedAt
@@ -690,7 +700,7 @@ export function StoreProvider({ children, boot }: { children: ReactNode; boot: B
 
   const healthDays = useMemo(() => Object.fromEntries(Object.entries(health).map(([d, h]) => [d, h.data])), [health])
 
-  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck, health: healthDays, watch, loadWatch, conflicts, resolveConflict }
+  const value: StoreValue = { backend, sessions, loading, error, authFailed, config, ensureRange, save, saveMany, remove, reload, get, saveConfig, pending, online, sync, loadedAt, loadCurves, checks, saveCheck, health: healthDays, watch, loadWatch, external, conflicts, resolveConflict }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

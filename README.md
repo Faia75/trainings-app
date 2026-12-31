@@ -41,6 +41,7 @@ Jeder Pull Request führt Tests und Build aus (`.github/workflows/test.yml`). Ei
 | `checkins/YYYY.json` | Tages-Check (Schlaf, Müdigkeit, Schmerz) |
 | `config.json` | Einstellungen, FTP mit Verlauf, Routinen, Blöcke, Ziele, Projekte |
 | `intervals-status.json` | Letzter Abgleich mit intervals.icu, gezeigt unter Einstellungen → Garmin (`watch.ts`) |
+| `sync-status.json` | Letzter Lauf je Dienst, gezeigt unter Einstellungen; „Jetzt synchronisieren“ startet den Abgleich (`external.ts`) |
 
 Die Typen stehen in `src/lib/types.ts`.
 
