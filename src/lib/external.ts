@@ -31,14 +31,8 @@ export const runTime = (iso?: string) => {
   return `${day === today() ? 'heute' : day === addDays(today(), -1) ? 'gestern' : dayLabel(day)}, ${clockOf(d.getTime())}`
 }
 
-/** Eine Zeile für die Übersicht der Einstellungen. */
-export function statusLine(s: ServiceStatus | null): { text: string; bad: boolean } {
-  const known = SERVICES.filter(([k]) => s?.[k])
-  if (!s || !known.length) return { text: 'Noch nie synchronisiert.', bad: false }
-  const failed = known.filter(([k]) => !s[k].ok)
-  if (failed.length) return { text: `Fehler bei: ${failed.map(([, label]) => label).join('; ')}`, bad: true }
-  return { text: `Zuletzt ${runTime(known.map(([k]) => s[k].at).sort().at(-1))}`, bad: false }
-}
+/** Hat bei einem Dienst der letzte Versuch nicht geklappt? */
+export const hasFailed = (s: ServiceStatus | null) => SERVICES.some(([k]) => s?.[k]?.ok === false)
 
 /** Zeitstempel aller Dienste: ändert er sich, ist ein Lauf fertig. */
 const stamp = (s: ServiceStatus | null) => JSON.stringify(Object.values(s ?? {}).map((r) => r.at))
@@ -85,7 +79,7 @@ export function useExternalSync(backend: Backend, upload: () => Promise<void>, d
         const s = await load() // ein Funkloch beim Warten bricht nichts ab
         if (!s || stamp(s) === before) continue
         await done()
-        setMsg(statusLine(s).bad ? '' : 'Fertig, die neuen Daten sind da.')
+        setMsg(hasFailed(s) ? '' : 'Fertig, die neuen Daten sind da.')
         return
       }
       setMsg('Noch kein Ergebnis. Sieh bei GitHub nach, ob der Abgleich läuft.')

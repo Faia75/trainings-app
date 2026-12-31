@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { statusLine } from '../src/lib/external'
+import { hasFailed } from '../src/lib/external'
 
-test('Externe Daten: eine Zeile über alle Dienste', () => {
-  const at = new Date().toISOString()
-  expect(statusLine(null)).toEqual({ text: 'Noch nie synchronisiert.', bad: false })
-  expect(statusLine({ strava: { at, ok: true, okAt: at } }).text).toMatch(/^Zuletzt heute, \d\d:\d\d$/)
-  expect(statusLine({ strava: { at, ok: true }, garmin: { at, ok: false, error: 'weg' } })).toEqual({ text: 'Fehler bei: Garmin', bad: true })
+test('Externe Daten: Fehler eines Dienstes', () => {
+  const at = '2026-03-10T07:00:00Z'
+  expect(hasFailed(null)).toBe(false)
+  expect(hasFailed({ strava: { at, ok: true } })).toBe(false)
+  expect(hasFailed({ strava: { at, ok: true }, garmin: { at, ok: false, error: 'weg' } })).toBe(true)
 })
